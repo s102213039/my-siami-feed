@@ -248,4 +248,72 @@ API key 比較前先轉小寫，所以大小寫不同仍算同一把鑰匙。比
 - 本機 clone 的 `README.md` 與 `router/src/server.rs`
 ', 'https://github.com/huggingface/text-generation-inference', timestamptz '2026-12-15 19:10:00+00');
 
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '原始碼導讀：LiteLLM proxy 在啟動時拒絕空的主鑰匙', 'proxy_server.py 的 FastAPI 在生命週期裡檢查 LITELLM_MASTER_KEY。沒設、空白或公開已知的雜湊會拒絕啟動，除非打開危險覆寫。', '這次讀的是當日淺層 clone 裡的 `litellm/proxy/proxy_server.py` 與 `litellm/proxy/auth/master_key_boot_check.py`。稀疏檢出只帶了 `litellm/proxy`。`app` 是 FastAPI。建構時 `docs_url` 與 `redoc_url` 都是空，註解寫 FastAPI 會在建構當下註冊 Swagger，必須先空著，Scalar 才能佔住文件網址。`openapi_url` 來自 `get_openapi_url()`。`lifespan` 是 `proxy_startup_event`。`strict_content_type` 是假。OpenTelemetry 的註解寫 `instrument_fastapi_app` 必須在應用建立時呼叫，生命週期一跑，中介層就凍結，之後再加會丟不能在啟動後加中介層。閘門 `LITELLM_OTEL_V2` 關掉或套件不在時，那個呼叫是空操作。
+
+## 生命週期先看鑰匙
+
+`proxy_startup_event` 包在 `GracefulShutdownManager.capture_sigterm()` 裡，再用 `AsyncExitStack` 跑 `_proxy_lifespan`。提示快取警報預設關。文件寫只有 `general_settings.prompt_cache_alerts` 是真、有資料庫、而且有共享鹽時才開。鹽來自 `get_salt_key`。沒有鹽就返回。生命週期結束時把回呼從清單拿掉。
+
+`PROMETHEUS_MULTIPROC_DIR` 有值就 `mark_dead_workers`。`LITELLM_WORKER_STARTUP_HOOKS` 用逗號切開。每一段必須含冒號，格式是模組路徑加函式名，否則 `ValueError`。函式不可呼叫就 `TypeError`。掛鉤失敗會記錄並把例外再丟出去，啟動不會繼續。`premium_user` 若是假，改問 `_license_check.is_premium()`。
+
+主鑰匙先用 `get_secret_str("LITELLM_MASTER_KEY")`。設定檔路徑是 `CONFIG_FILE_PATH`。檔案存在且是 YAML 才 `load_config`，這次呼叫把 `attach_coordination_redis` 設成假。另一條載入在 `ProxyConfig` 裡：`general_settings` 的 `master_key` 優先，否則 `get_secret("LITELLM_MASTER_KEY", None)`。值若以 `os.environ/` 開頭，再經秘密管理器解析。是非空字串就 `hash_token` 存進 `litellm_master_key_hash`。否則記一條 critical：主鑰匙沒設，所有請求會被當成 `INTERNAL_USER`，沒有管理員權限，正式環境要設 `LITELLM_MASTER_KEY`。資料庫網址同樣可以是 `os.environ/` 前綴。
+
+## 三種不安全與覆寫
+
+`master_key_boot_verdict` 用 `_unsafe_reason`。鑰匙是 `None` 就是 `NOT_SET`。去掉空白後是空字串就是 `EMPTY`。`sha256` 的十六進位若在 `PUBLICLY_KNOWN_MASTER_KEY_SHA256_DIGESTS` 裡就是 `PUBLICLY_KNOWN`。這個集合我讀到一筆摘要。其餘回傳空，判定是 `SafeMasterKey`，`enforce` 直接返回。
+
+不安全時，若環境覆寫開著，或 `general_settings.dangerously_permit_weak_or_unset_master_key` 是真，判定是 `UnsafeMasterKeyAllowed`。警告寫這個設定開著，所以代理帶著不安全狀態啟動，絕不要在本機開發以外這樣跑。對應句子：沒有鑰匙會接受每一個不帶認證的請求、空鑰匙、或公開已知的鑰匙。沒有覆寫就是 `UnsafeMasterKeyRefused`。`enforce` 先把拒絕文字交給 announce，再丟 `UnsafeMasterKeyError`。例外訊息是 `LiteLLM proxy refused to start:` 加上標題，並寫修復方式會在伺服器離開時印一次。
+
+標題三句：沒設鑰匙所以每個請求都會在沒有認證下被接受、鑰匙是空的、鑰匙是公開已知的預設。來源若是設定檔，空白或指向沒設的環境變數時，句子寫 `general_settings.master_key` 是空白或指向未設定的變數。否則寫鑰匙來自該檔的 `general_settings.master_key`。修復步驟包含產生 `sk-$(openssl rand -hex 32)` 並寫進 `.env`，或在 docker、Kubernetes、pip 安裝時改傳環境變數。已匯出的環境變數贏過 `.env`，所以不要只在 `.env` 再追加一行。資料庫已設定、有舊鑰匙、而且沒有 `LITELLM_SALT_KEY` 時，判定帶遷移物件。計數為 0 就拿掉遷移。重新啟動會用新鑰匙重加密，然後日誌說 `LITELLM_MIGRATE_FROM_MASTER_KEY` 可以移除。覆寫提示寫本機開發才設 `LITELLM_DANGEROUSLY_PERMIT_WEAK_OR_UNSET_MASTER_KEY=true`。`announce_on_stderr_at_exit` 的文件寫一般日誌會把像鑰匙的命令遮掉，生命週期的 traceback 也會把它埋住，所以改在離開時寫標準錯誤。
+
+環境來源且沒設鑰匙時，句子是設定檔與 `LITELLM_MASTER_KEY` 都沒有。其他環境來源則寫鑰匙來自那個環境變數。設定檔來源的修復步驟要求檔案改成從環境讀：`general_settings` 底下 `master_key: os.environ/LITELLM_MASTER_KEY`。環境來源沒有這一步。步驟會編號。有遷移時，編號前面再加一段遷移說明。`with_stored_secrets_counted` 只在拒絕且已有遷移物件時去數資料庫裡用舊鑰匙加密的筆數。數到 0 就把遷移拿掉，避免對空資料庫還印重加密步驟。
+
+`ProxyConfig` 那段在主鑰匙之前還看兩個旗標。`use_google_kms` 為真就用 Google KMS 初始化秘密管理器。`use_azure_key_vault` 不是假就用 Azure Key Vault。註解把 Azure 這條標成舊做法。我沒有讀這兩個初始化函式的本體，所以不描述金鑰怎麼被取出，只確認旗標會把管理器接上，然後主鑰匙才解析 `os.environ/` 前綴。`user_api_key_cache_ttl` 有設時，記憶體與從認證快取拆出去的快取都會套同一個秒數，Redis 那層也用同一個 TTL。`user_api_key_cache_max_size` 在設定裡才會調整認證快取大小。這兩個都不是主鑰匙本身。
+
+工作啟動掛鉤的失敗會中止啟動，和主鑰匙拒絕是兩條路。掛鉤錯在匯入或執行，主鑰匙錯在判定之後的 `UnsafeMasterKeyError`。資料庫網址的 `os.environ/` 只是解析，解析失敗會怎樣這篇沒有往下讀。`load_config` 那次把協調用的 Redis 附件關掉，不代表整個代理沒有 Redis。提示快取警報若開了，仍會讀共享 Redis。鹽沒有就根本不註冊那個警報。
+
+FastAPI 的文件網址被刻意留空，是為了讓別的 UI 佔住路徑，不是沒有文件。OpenTelemetry 必須在凍結前裝上。閘門關閉時那個呼叫不做任何事，不會因為沒裝套件而讓代理起不來。這篇沒有執行 `openssl`，也沒有把範例鑰匙寫進環境。摘要集合裡的那一筆十六進位是程式用來辨認公開預設值的雜湊，不是這篇建議你設定的鑰匙。正式環境要自己產生，並把覆寫留在本機。critical 日誌那句把沒設鑰匙描述成請求會變成 `INTERNAL_USER`。啟動判定則是直接拒絕，除非覆寫開著。兩段都在這次讀的檔裡。部署時以會丟例外的判定為準，不要只看日誌還在不在。
+
+這篇沒有啟動代理，也沒有連資料庫。更早的種子只在別的工具的發版裡點到 LiteLLM 的設定 schema。這裡讀的是代理自己的啟動拒絕。覆寫旗標的名字裡就有 dangerously，警告也寫不要拿到本機開發以外。設定檔若仍寫死一把鑰匙，修復步驟要改成 `os.environ/` 那種引用，而不是把新鑰匙再提交進倉庫。空字串與沒設是兩種拒絕原因，請分開看。
+
+## 參考來源
+
+- https://github.com/BerriAI/litellm
+- 本機 clone 的 `litellm/proxy/proxy_server.py` 與 `litellm/proxy/auth/master_key_boot_check.py`
+', 'https://github.com/BerriAI/litellm', timestamptz '2026-12-15 19:20:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '原始碼導讀：llamafile 用一個檔案帶走 llama.cpp', '0.10 改用新的建置以便跟上 llama.cpp。專案授權是 Apache 2.0，對 llama.cpp 的修改維持 MIT。Windows 上超過 4GB 的執行檔不能跑。', '根目錄 README 寫 llamafile 用單一檔案散發並執行大型語言模型。它是 Mozilla Builders 的專案，後來由 Mozilla.ai 改版。做法是把 llama.cpp 與 Cosmopolitan Libc 收成一個不用安裝的執行檔，在多數作業系統與 CPU 架構上本機跑。同一套包裝還有 whisperfile，建在 whisper.cpp 上，做語音轉文字與翻譯。徽章寫基於 llama.cpp 的提交 `7f5ee54`，以及 whisper.cpp 的 `2eeeba5`。授權徽章是 Apache 2.0。
+
+## 0.10 與舊版分開
+
+`v0.10.*` 一節寫從 0.10.0 起換了建置系統，為了更容易對齊最新的 llama.cpp，因此支援較新的模型與功能，也可能少了你習慣的舊功能。細節指向 `README_0.10.0.md`。想要舊體驗就去 releases。預編的 llamafile 會標它包的是哪一版伺服器。Windows 要先把檔名加上 `.exe`。註記寫只有小於 4GB 的執行檔能在 Windows 跑，超過的要另下載 llamafile 二進位，再配外部的 GGUF。
+
+授權段寫專案本身是 Apache 2.0，對 llama.cpp 與 whisper.cpp 的修改則用 MIT，以便和上游相容、將來送得回去。這兩句不要合成一個授權。`llama.cpp.patches/llamafile-files/README.llamafile` 另寫一份更早的來源說明：llama.cpp 授權 MIT，origin 提交是 `8b3befc0e2ed8fb18b903735831496b8b0c80949`，日期 2024-08-16。根 README 的徽章與 0.10 文件寫的是 `7f5ee54`。兩份檔案說的提交不同，這篇不把它們說成同一個版本。那份修改清單包括：拿掉 `MAP_POPULATE`，因為它會讓 mmap 一個小模型擋住 100 毫秒；用 `llamafile_open()`；把 main、server 與 llava-cli 收成一支 llamafile 程式；用 tinyBLAS 讓 cuBLAS 與 hipBLAS 變成可選；支援 Cosmo 的 `/zip/.args`；用 `pledge()` 做 SECCOMP；`GGML_ASSERT` 失敗時 `exit` 而不是 `abort`；在送進 K 量化前夾住 bf16 與 f32；伺服器避開連接埠 8080 的 `bind` 衝突。
+
+## 補丁在對齊呼叫慣例
+
+`llama.cpp.patches/README.md` 寫這些補丁讓 llama.cpp 配 Cosmopolitan，變成不用安裝、可在 Windows、macOS、Linux 與 BSD 跑的單一檔案。`apply-patches.sh` 把補丁打上子模組。還原是在 llama.cpp 目錄 `git reset --hard` 與 `git clean -fdx`。
+
+`GGML_CALL` 這一節解釋為什麼要標呼叫慣例。GPU 後端用原生編譯器做成共享程式庫，主程式卻用 Cosmopolitan，在所有平台都走 System V AMD64 ABI，包含 Windows。主程式透過介面結構裡的函式指標呼叫後端時，慣例必須一致。`GGML_MULTIPLATFORM` 時，`GGML_CALL` 是 `__attribute__((__ms_abi__))`，標在後端介面的函式指標與實作上。補丁表寫 `ggml-backend-impl.h` 給五個介面結構的函式指標加上這個屬性，並含 v0.8.0 的 `alloc_buffer_n` 與 v1.1.1 的 `set_tensor_n`、`get_tensor_n`、`cpy_tensor_n`，另外有 `free_struct`。註解方向是跨模組記憶體：共享程式庫配置的緩衝要由它自己釋放。CPU 的 repack 補丁在 `GGML_CPU_GENERIC` 下編譯掉上游沒有 dotprod 的 Q4_0 與 Q8_0 分支，因為 `ggml_cpu_has_dotprod()` 看的是編譯旗標，基準建置會在每顆 AArch64 都走那條，而通用核心並沒有被編進來，也會繞過 `llamafile_sgemm`。
+
+`README_0.10.0.md` 寫目標是從頭做出 cosmopolitan 的 llama.cpp 建置，同時留住把權重打進執行檔、以及跨系統的可攜性，並跟上較新的 llama.cpp。它列的更新包括 2026-03-17 把 llama.cpp 更新到 `7f5ee54` 並支援 qwen3.5、加上 whisper、以及 chat、cli、server 三種用法。2026-02-19 寫修了伺服器逾時，以及載入內嵌模型時的 mmap 錯誤。2025-12-18 寫 Metal：macOS ARM64 的 GPU 要先裝 Xcode 命令列工具，編一個小模組。Metal 同時用於當作 TUI 或加 `--server` 的 llamafile，以及 llama-server。2025-12-15 寫可以用 `--server` 跑 llama.cpp 的伺服器，或在終端機直接聊天。2025-12-09 寫建置用 cosmocc 4.0.2，依賴取自 llama.cpp 的 vendor，Linux 與 Mac 都能編，並用 `BUILD.mk` 而不用 cmake。
+
+## 權重怎麼塞進執行檔
+
+同倉庫的 `transcribefile/README.md` 寫模型可以照 llamafile 的方式嵌進執行檔，用 `.args` 當預設參數。例子先 `printf` 出 `-m` 與 `/zip/` 底下的 GGUF 路徑，複製執行檔，再呼叫 `zipalign -j0` 把 GGUF 與 `.args` 接上去。接好之後執行不必再給 `-m`。命令列參數仍會蓋過內嵌預設。`main.cpp` 的說明寫進入點處理當機回報、`--version`、`/zip/.args`，註冊 GPU 後端，再把 argv 交給上游 CLI。GPU 日誌預設關掉，`--verbose` 與 llamafile 同一個旗標。這段是語音檔工具的捆綁方式，不是我重新打出來的 llamafile。它說明兩套產品共用 zip 與 `.args` 這套做法。
+
+補丁索引還寫到 CUDA、Metal、Vulkan 的實作都要帶 `GGML_CALL`，否則宣告與定義的慣例不一致。Vulkan 在 b11100 被拆成多個編譯單元，介面結構移到 `ggml-vulkan-buffers.cpp`，回呼不再是 static，所以標頭裡的宣告也要同一套屬性。Metal 的融合補丁把 `add_alloc_dep` 的函式指標也標上，並引入 `ggml-backend.h` 才能看到巨集。註解寫 lambda 不能帶這個屬性，所以排程器的 lambda 被改成有檔案範圍狀態的具名函式，Metal 後端從共享程式庫呼叫它們。`free_struct` 讓緩衝的釋放留在配置它的那個模組。
+
+0.10 文件寫 2026-02-02 把 zipalign 加成子模組，以便跟上 Justine 的倉庫，並在 Linux 恢復 CUDA。同一天寫 TUI 接上 mtmd，可以直接用較新的多模態模型。測試過工具呼叫的模型例子包含 Qwen3 與 gpt-oss-20b，多模態例子包含 llava 1.6、Qwen3-VL 與 Ministral 3。這些是文件裡的測試句子，不是這篇重跑的結果。2025-12-08 還寫過更早的 llama.cpp 提交 `dbc15a79672e72e0b9c1832adddf3334f5c9229c`。之後又更新到徽章上的 `7f5ee54`。讀版本時要看你下載的檔案標的是哪一版，而不是把文件裡每一次更新都當成現在的執行檔。
+
+`transcribefile` 的進入點說明寫 `/zip/.args` 提供預設參數，命令列仍可覆蓋。捆綁命令用 `zipalign -j0`，`-j0` 是那條範例裡的旗標，這篇沒有另讀 zipalign 的說明來解釋對齊位元組。`.args` 的例子把模型路徑寫成 `/zip/` 開頭，因為權重在執行檔自己的 zip 裡，不是在目前工作目錄。語音工具與 llamafile 分屬兩個進入點，但補丁說明都指向同一類 `GGML_CALL` 與 cosmocc 的 `BUILD.mk`。whisper 的 GGML 註解寫它自帶一份，API 已經和 llama.cpp 分叉，所以不要假設兩棵樹的標頭可以互換。
+
+這篇沒有執行那個 Qwen 範例，也沒有在 Windows 上試 4GB 限制。根 README 的快速開始是下載 `Qwen3.5-0.8B-Q8_0.llamafile`，`chmod +x` 再執行。選這個檔是因為它是他們打好的最小一個。更大的模型要另看文件。0.10 文件自己寫還有功能想加回來，舊的 releases 仍可下載。跟上游 llama.cpp 伺服器比，這裡多出來的是單一檔案、呼叫慣例補丁，以及權重可以放在 `/zip`。伺服器路由本身不在這份補丁說明裡重寫。Metal 需要 Xcode 命令列工具，沒有那些工具就不要把 macOS GPU 當成已經可用。Windows 的 4GB 是 README 的限制句，超過就改走外部 GGUF，而不是把檔案改名。
+
+## 參考來源
+
+- https://github.com/mozilla-ai/llamafile
+- 本機 clone 的 `README.md`、`README_0.10.0.md`、`llama.cpp.patches/README.md` 與 `llama.cpp.patches/llamafile-files/README.llamafile`
+', 'https://github.com/mozilla-ai/llamafile', timestamptz '2026-12-15 19:30:00+00');
+
 COMMIT;
