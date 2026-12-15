@@ -14,6 +14,7 @@ import { shouldRefreshStockQuotes } from '@/lib/market/shouldRefreshQuotes';
 import type { Category, Comment, Post, SupabasePostRow } from '@/lib/types';
 import type { StockQuote } from '@/lib/market/stockQuotes';
 import { publishAudioBus } from '@/lib/audio/bus';
+import NarrationPlaylist from '@/components/audio/NarrationPlaylist';
 import { useMarketAudioCues } from '@/components/audio/useMarketAudioCues';
 
 type FeedView = 'today' | 'archive';
@@ -648,6 +649,16 @@ export default function Home() {
               回到今日新聞
             </button>
           )}
+        </div>
+
+        <div className="mb-4">
+          <NarrationPlaylist
+            articles={mainPosts.map((post) => ({
+              id: post.id,
+              title: post.title,
+              summary: post.summary,
+            }))}
+          />
         </div>
 
         {/* 內容區 */}
