@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase';
 import type { XPost } from '@/lib/types';
 import XDailyDigest from '@/components/XDailyDigest';
+import XTopicTrend from '@/components/XTopicTrend';
 import XPostCard from '@/components/XPostCard';
 import XFeedToolbar from '@/components/XFeedToolbar';
 import XTopicSidebar, { XFeedSkeleton } from '@/components/XTopicSidebar';
@@ -422,6 +423,7 @@ export default function LiveXFeed() {
           </button>
         ))}
       </div>
+      <XTopicTrend />
       <XDailyDigest posts={highlights} />
 
       <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-6">
