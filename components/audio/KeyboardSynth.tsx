@@ -83,8 +83,12 @@ export default function KeyboardSynth() {
               type="button"
               aria-label={`${note.name}，鍵盤 ${note.key.toUpperCase()}`}
               onPointerDown={(event) => {
-                event.currentTarget.setPointerCapture(event.pointerId);
                 press(note.key, note.hz);
+                try {
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                } catch {
+                  // A synthetic pointer has no id to capture. Releasing the key still stops the note.
+                }
               }}
               onPointerUp={() => release(note.key, note.hz)}
               onPointerCancel={() => release(note.key, note.hz)}
