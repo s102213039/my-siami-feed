@@ -15,14 +15,19 @@ function parseHexRgb(hex: string): [number, number, number] {
   ];
 }
 
+function channelLuminance(channel: number): number {
+  const srgb = channel / 255;
+  return srgb <= 0.03928
+    ? srgb / 12.92
+    : Math.pow((srgb + 0.055) / 1.055, 2.4);
+}
+
 function relativeLuminance(r: number, g: number, b: number): number {
-  const [rs, gs, bs] = [r, g, b].map((channel) => {
-    const srgb = channel / 255;
-    return srgb <= 0.03928
-      ? srgb / 12.92
-      : Math.pow((srgb + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
+  return (
+    0.2126 * channelLuminance(r)
+    + 0.7152 * channelLuminance(g)
+    + 0.0722 * channelLuminance(b)
+  );
 }
 
 function contrastRatio(l1: number, l2: number): number {
