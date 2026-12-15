@@ -1,6 +1,9 @@
 import React from 'react';
+import dynamic from 'next/dynamic';
 import { Clock, ExternalLink, MessageCircle } from 'lucide-react';
-import MarkdownContent from '@/components/MarkdownContent';
+import { formatTaipeiDate } from '@/lib/dates/taipei';
+
+const MarkdownContent = dynamic(() => import('@/components/MarkdownContent'));
 
 interface PostCardProps {
     title: string;
@@ -64,7 +67,7 @@ export default function PostCard({
                 </span>
                 <span className="flex items-center gap-1 text-xs text-zinc-500">
                     <Clock size={12} />
-                    {new Date(createdAt).toLocaleDateString()}
+                    {formatTaipeiDate(createdAt)}
                 </span>
             </div>
 
