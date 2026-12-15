@@ -1,6 +1,6 @@
 BEGIN;
 
--- 2026-12-15 第三批 AI 開源深度解析，第一組三篇。
+-- 2026-12-15 第三批 AI 開源深度解析，前兩組共六篇。
 -- SGLang、Ollama、ComfyUI、Dify、Haystack 已在既有 seed，這批不重複。
 -- 架構與程式片段來自當日淺層 clone 後打開的原始碼。
 
@@ -197,5 +197,196 @@ faster_whisper/vad.py
 
 GPU 要 CUDA 12 與 cuDNN 9。README 寫 CUDA 11 須把 ctranslate2 降到 3.24.0，CUDA 12 配 cuDNN 8 則降到 4.4.0。VAD 要 onnxruntime，且固定跑在 CPU。批次模式沒有溫度回退，時間戳預設關閉。產生器不迭代就不會解碼。多 GPU 的編碼器輸出要回 CPU。這裡預設 beam 為 5，openai/whisper 的 `transcribe` 預設 beam 為 1。
 ', 'https://github.com/SYSTRAN/faster-whisper', timestamptz '2026-12-15 13:10:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'DSPy 3.5：簽名編譯成可優化程式', 'DSPy 3.5 用簽名描述輸入輸出，Module 串起預測、推理與工具迴圈，Adapter 編成 lm15 訊息，再由 Teleprompter 以軌跡與搜尋改寫提示或權重。', '## 架構
+
+DSPy 3.5.0（`dspy/__metadata__.py`）在 README 稱為 Declarative Self-improving Python：用可組合 Python 描述任務，再優化提示與權重，涵蓋分類器、檢索增強管線與 agent 迴圈。LICENSE 為 MIT，著作權人 Stanford Future Data Systems（2023）。
+
+`Signature` 是 Pydantic 模型，欄位須為 `InputField` 或 `OutputField`。`instructions` 放在 `__doc__`。字串簽名經 `make_signature` 建立，未標型別預設 `str`。`Module.__call__` 記錄 `caller_modules` 後執行 `forward`；`ProgramMeta` 讓 `_compiled` 從 False 開始。`Predict.forward` 把簽名與 `demos` 交給 Adapter，`dspy.LM` 送出內嵌 lm15 的 `Request`。`engine="auto"` 優先 lm15，README 寫明不以 LiteLLM 為執行期依賴。`ChatAdapter` 以 `[[ ## field_name ## ]]` 分段，解析失敗且未 fallback 時改交 `JSONAdapter`。
+
+`Teleprompter.compile(student, *, trainset, ...)` 回傳 `Module`。`named_parameters` 遇到 `_compiled` 的子模組就不再展開。
+
+## 核心模組
+
+`Predict` 把示範、簽名與 LM 寫進 state；載入時預設拿掉 `api_base`、`base_url`、`model_list`。位置參數會被拒絕。`ChainOfThought` 在輸出欄最前面插入 `reasoning`（預設 `dspy.Reasoning`）再呼叫 `Predict`。`ReAct` 保留工具 `submit`，以 `turn_budget` 記錄剩餘回合，`max_iters` 預設 20。`Flex` 優化程式碼 `module_src`，在 Deno 的 `PythonInterpreter` 執行，LM 經 `BridgeRuntime` 回宿主，預設最多 100 次預測。
+
+`Evaluate` 用 `ParallelExecutor` 對 devset 計分，metric 為 `(example, prediction)`。優化器都實作 `Teleprompter`，含 `BootstrapFewShot`、`MIPROv2`、`SIMBA`、`BootstrapFinetune` 與 `GEPA`。`gepa` 套件要求 Python 小於 3.15，否則 `GEPA()` 無法建構。
+
+## 關鍵程式
+
+`BootstrapFewShot.compile` 把做對的軌跡收成 few-shot。學生 `reset_copy`，老師 `deepcopy`；沒給老師就拷貝學生，且學生必須尚未編譯。
+
+dspy/teleprompt/bootstrap.py
+
+```
+    def compile(self, student, *, teacher=None, trainset):
+        self.trainset = trainset
+
+        self._prepare_student_and_teacher(student, teacher)
+        self._prepare_predictor_mappings()
+        self._bootstrap()
+
+        self.student = self._train()
+        self.student._compiled = True
+
+        return self.student
+```
+
+預設最多留下 4 條 bootstrapped 示範與 16 條 labeled 示範，然後把 `_compiled` 設為 True。第 2 輪起把 LM 複製成 `temperature=1.0` 並換 `rollout_id`，以避開快取。有門檻時用 `>=` 比較；門檻為 0 時布林 `False` 仍算通過。沒有 metric 則未拋錯即成功。
+
+`MIPROv2.compile` 先做 `create_n_fewshot_demo_sets`，再用 `GroundedProposer` 依程式、資料、示範與隨機 tip 提議指令，最後以 Optuna `TPESampler` 在驗證集上選組合。`auto="light"` 是 6 個候選與 100 筆驗證子集；medium、heavy 為 12/300 與 18/1000。沒給 valset 時從訓練集切出約八成、最多 1000 筆。optuna 需另裝 `dspy[optuna]`。選中的指令用 `with_instructions` 寫回：
+
+dspy/teleprompt/mipro_optimizer_v2.py
+
+```
+        for i, predictor in enumerate(candidate_program.predictors()):
+            # Select instruction
+            instruction_idx = trial.suggest_categorical(
+                f"{i}_predictor_instruction", range(len(instruction_candidates[i]))
+            )
+            selected_instruction = instruction_candidates[i][instruction_idx]
+            updated_signature = get_signature(predictor).with_instructions(selected_instruction)
+            set_signature(predictor, updated_signature)
+            trial_logs[trial_num][f"{i}_predictor_instruction"] = instruction_idx
+            chosen_params.append(f"Predictor {i}: Instruction {instruction_idx}")
+            raw_chosen_params[f"{i}_predictor_instruction"] = instruction_idx
+            # Select demos if available
+```
+
+`BootstrapFinetune` 用軌跡微調權重。`GEPA.compile` 不接受 teacher，訓練集做反思更新，驗證集追 Pareto；Flex 子模組改的是原始碼。
+
+## 適用情境
+
+每步一個 `Predict` 或 `ChainOfThought` 時，呼叫端 `forward` 不變，優化器只改 `instructions` 與 `demos`。已有 metric 的小訓練集用 `BootstrapFewShot`；還要改說明用 `MIPROv2`。工具迴圈用 `ReAct`，要搜程式結構用 `Flex` 與 GEPA，要改權重用 `BootstrapFinetune`。`save` 可存 JSON 狀態，或用 cloudpickle 保存整支程式。
+
+## 限制
+
+品質綁在 metric：沒有 metric 時，沒丟例外的軌跡都會留下。學生與老師的 predictor 數量、名稱、簽名必須一致，已編譯子模組則被凍結。`MIPROv2` 的驗證呼叫隨 trials 上升，分數來自抽樣後的子集。Python 3.15 以上預設不能用 GEPA，且它不接受 teacher。自訂型別最多沿堆疊找 100 層。`Flex` 的預設沙盒需要 Deno。載入不受信任狀態時不應打開 `allow_unsafe_lm_state`。
+', 'https://github.com/stanfordnlp/dspy', timestamptz '2026-12-15 13:15:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Axolotl：YAML 編排的後訓練框架', 'Axolotl 用一份 YAML 串起前處理、模型載入與訓練。CLI 先驗證設定與 GPU 能力，再依監督微調或偏好學習載入資料，交給 Hugging Face Trainer。', '## 架構
+
+Axolotl 用一份 YAML 編排後訓練，底下呼叫 Transformers、PEFT、TRL 與 Accelerate。入口是 `axolotl = "axolotl.cli.main:main"`。`train` 預設把行程換成 `accelerate launch -m axolotl.cli.train`（`os.execvpe`）；多組掃描才改子行程。`--launcher python` 與 `use_ray` 直接進入 `do_cli`。Ray worker 把 dict 轉回 `DictDefault` 再驗證。
+
+`load_cfg` 對 `https://` 先下載，再 `yaml.safe_load` 成 `DictDefault`。平鋪鍵覆寫頂層，`__` 鍵（如 `trl__beta`）寫入巢狀並依既有型別轉換。非 Ray 時 `gpu_capabilities` 回報 bf16、fp8、tf32、`WORLD_SIZE` 與算力；fp8 要求算力至少 (9, 0)。`validate_config` 把資料集收成 SFT、DPO、KTO 或合成模型，以 `AxolotlConfigWCapabilities` 傾印後解析 mesh。失敗則 `on_config_validation_error`。
+
+`do_train` 先問外掛要資料。沒有回傳時，`cfg.rl` 載偏好資料，否則載監督資料。`train` 經 `setup_model_and_trainer` 載入模型與 Trainer，`execute_training` 呼叫 `trainer.train` 後存權重與 tokenizer。
+
+## 核心模組
+
+`ModelLoader` 預設 `AutoModelForCausalLM`，多模態沒有對照時用 `AutoModelForImageTextToText`。`load` 依序做 patch、`pre_model_load`、`_build_model` 與 LoRA 鉤子。
+
+`_build_model`：階段式 NF4 先放 CPU，交 `load_nf4_model`。FSDP 的 `cpu_ram_efficient_loading` 讓 rank 0 用 `device_map=cpu`、其餘用 `meta`。QLoRA 分片走 `load_sharded_model_quant`。`reinit_weights` 用 `from_config`，否則 `from_pretrained`。張量平行大於 1 寫入 `DistributedConfig`。
+
+`load_datasets` 載 tokenizer 後呼叫 `prepare_datasets`，一般 SFT 用 `FileLockLoader`。來源依序為本機、Hub、`s3://`、`gs://`、Azure、OCI、https 與 `data_files`。Hub 是否存在用 `snapshot_download`，`ignore_patterns` 為 `["*"]`。
+
+`setup_trainer` 依 `cfg.rl` 選擇 `HFRLTrainerBuilder` 或 `HFCausalTrainerBuilder`（預設 `AxolotlTrainer`）。GRPO 與 GDPO 用 `GRPOStrategy`，DPO 與 IPO 用 `DPOStrategy`，ORPO、KTO、SimPO、EBFT 各有對應 trainer。參考模型只在非 ORPO 的 RL 載入；adapter 未設 `rl_adapter_ref_model` 時留空。`trl.beta` 為 0 的 GRPO 或 EBFT 不載第二份權重。
+
+## 關鍵程式
+
+src/axolotl/cli/train.py
+
+```
+    dataset_meta = None
+    if cfg.get("plugins") or get_builtin_plugins():
+        plugin_manager = PluginManager.get_instance()
+        dataset_meta = plugin_manager.load_datasets(cfg, preprocess=False)
+
+    if dataset_meta is None:
+        if cfg.rl:
+            dataset_meta = load_preference_datasets_fn(cfg=cfg, cli_args=cli_args)
+        else:
+            dataset_meta = load_datasets_fn(cfg=cfg, cli_args=cli_args)
+```
+
+外掛可先交出資料。沒有回傳才按 `cfg.rl` 分開偏好與監督載入。
+
+src/axolotl/loaders/model.py
+
+```
+        if (
+            self.cfg.tensor_parallel_size or 1
+        ) > 1 and _is_native_nvfp4_quantization_config(quantization_config):
+            from axolotl.monkeypatch.torchao_tp import (
+                native_nvfp4_tp_checkpoint_loading,
+            )
+
+            with native_nvfp4_tp_checkpoint_loading(self.device_mesh):
+                return loader.from_pretrained(self.base_model, **kwargs)
+        return loader.from_pretrained(self.base_model, **kwargs)
+```
+
+一般路徑把 `model_config` 與 `trust_remote_code` 交給 Auto class。原生 NVFP4 的張量平行會先套載入 patch。
+
+## 適用情境
+
+同一份 YAML 可跑前處理與訓練：全參數、LoRA、QLoRA，以及 DPO、IPO、KTO、ORPO、SimPO、GRPO、GDPO、EBFT、報酬模型與過程報酬模型。多 GPU 可組 FSDP、DeepSpeed、張量平行與 context parallel；切開 MoE expert 用 `expert_parallel_size`。README 要求 Python 至少 3.12、PyTorch 至少 2.13，bf16 與 Flash Attention 需要 Ampere 或更新的 NVIDIA，亦列出 AMD。
+
+## 限制
+
+讀不到 CUDA 時算力為 None，bf16、fp8、tf32 探測失敗視為不支援。Ray 驅動端不做這項檢查。Ray 若已初始化，外掛分散式環境變數不會再送進 worker。
+
+張量平行不切開 MoE routed experts，每個 rank 仍持有完整複本。分片量化載入遇到 `reinit_weights` 會改回 pretrained 權重。
+
+報酬與 PRM 分類頭在基底 checkpoint 是缺的。註解寫明 Transformers 5.8 對 bfloat16 做 `init.normal_(module.weight.float(), ...)`，複本使初始化成空操作；只在權重非有限、絕對值大於 100 或全零時補上。缺 s3fs 或 gcsfs 會 `ImportError`。預設遙測以 `AXOLOTL_DO_NOT_TRACK=1` 關閉。
+', 'https://github.com/axolotl-ai-cloud/axolotl', timestamptz '2026-12-15 13:20:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'ExLlamaV2：消費級 GPU 的 EXL2 推論庫', 'ExLlamaV2 用 CUDA 量化 GEMM 在消費級 GPU 跑 EXL2 與 GPTQ，矩陣可混 2 到 6 位元，並以 256 token 分頁做批次與草稿解碼。', '## 架構
+
+ExLlamaV2 是本機消費級 GPU 的 LLM 推論庫。Python 排模組，CUDA 擴充 `exllamav2_ext` 做矩陣乘法。`setup.py` 編譯 `q_gemm.cu`、`q_matrix.cu`、`q_attn.cu`、`quantize.cu`；`EXLLAMA_NOCOMPILE` 則首次 JIT 到 `~/.cache/torch_extensions`。需要 `torch>=2.2.0`，HIP 另加 `-DHIPBLAS_USE_HIP_HALF`。版本 0.3.2。API 為 MIT、4664 星，`pushed_at` 2026-03-04T13:12:20Z；HEAD 是同日 14:12:19 +0100 的「Update README.md」。README 寫封存，開發在 ExLlamaV3。
+
+`ExLlamaV2.__init__` 建立嵌入、每層注意力與 MLP、正規化與 `lm_head`。MoE 用 `ExLlamaV2MoEMLP`，平行解碼塊用 `ExLlamaV2ParallelDecoder`。有 `q_handle` 時，`ExLlamaV2Linear.forward` 呼叫 `ext_c.gemm_half_q_half`。
+
+`gemm_half_q_half_cuda` 在列數超過 `MAX_Q_GEMM_ROWS`（32）、未強制量化核心、且 K 放得進反量化緩衝時走 `cublasHgemm`，否則走量化核心。`gptq_qzeros` 非空即為 GPTQ，`gptq_groupsize` 從 1 倍增到乘上 groups 後不小於高度。
+
+## 核心模組
+
+EXL2 讀 `q_groups` 的位元數，做 `kernel_p |= (1 << (bits - 1))`，把 8、6、5、4、3、2 位元列數累成前綴後呼叫 `shuffle_kernel`。`kernel_select.cuh` 只產生 2 到 6 位元、tile 32 或 64、`max_m` 1 到 4 的核心。`gemm_half_q_half_cuda_part` 用 CUDA event 在 32 與 64 間選 tile，湊滿才 `at_select`。`dequant_4bit_8` 用 `0x64006400` 把 nibble 嵌進 half2，再減去 1024 與 8。GPTQ 讀 qzeros 與 scales，由 `pick_gemm_half_q_half_gptq_kernel` 啟動。
+
+`load_gen` 省略 `gpu_split` 時用 `[99999]`。`set_device_map` 先扣 RoPE、hidden state 與 mask，再按 `weight_footprint` 填卡；`lazy` 不載權重。`preprocess_only` 停在最後一個 K/V 層，`last_id_only` 只把最後一個 token 送進 `lm_head`。
+
+`ExLlamaV2DynamicGenerator` 頁長 256，cache batch 為 1，`max_seq_len` 須整除 256。`iterate` 做啟動、`prefill`，再以草稿模型或 n-gram（互斥）呼叫 `iterate_gen`。Flash Attention 2.5.7 起才有 `flash_attn_with_kvcache`。GPU 主版本小於 8 會警告。另有 Q4、Q6、Q8 分組 RTN cache。
+
+認得 Mistral、Mixtral、Qwen2、Qwen3、Gemma、Cohere、DBRX、Phi3、GPT2、InternLM2、GLM4 等。Pixtral 要 vision `model_type` 為 pixtral。不認得就改當 Llama。`supports_tp` 在 Llama 後備、Mistral、Qwen2、Qwen3、Qwen3Moe、GLM4。`optimize` 以 `numel * job["bits"]` 為預算呼叫 `ext_c.sim_anneal`。`quant_linear` 用 `AdaptiveGPTQ` 打包 `q_weight` 與 `q_groups`。
+
+## 關鍵程式
+
+列數過大時，`gemm_half_q_half_cuda` 改走反量化與 cuBLAS。沿 K 切塊的 TODO 仍在。
+
+exllamav2/exllamav2_ext/cuda/q_gemm.cu
+
+```
+    // Here we force CUDA matmul for matrices that are too big to dequantize. This is necessary for the
+    // extremely large output layers of some models. Splitting along K and dequantizing/multiplying in
+    // chunks would work also except the remapping of EXL2 matrices complicates it.
+    //
+    // TODO: Finish the chunking stuff
+
+    int row_step = (b->max_dq_rows / 128) * 128;
+
+    if (size_m > MAX_Q_GEMM_ROWS && !force_cuda && size_k <= row_step)
+```
+
+`shuffle_kernel` 依位元前綴重排權重。
+
+exllamav2/exllamav2_ext/cuda/q_matrix.cu
+
+```
+    while (k < rows_8) { shuffle_8bit_4 (b_ptr, size_n); b_ptr += 1 * size_n; k +=  4; }
+    while (k < rows_6) { shuffle_6bit_16(b_ptr, size_n); b_ptr += 3 * size_n; k += 16; }
+    while (k < rows_5) { shuffle_5bit_32(b_ptr, size_n); b_ptr += 5 * size_n; k += 32; }
+    while (k < rows_4) { shuffle_4bit_8 (b_ptr, size_n); b_ptr += 1 * size_n; k +=  8; }
+    while (k < rows_3) { shuffle_3bit_32(b_ptr, size_n); b_ptr += 3 * size_n; k += 32; }
+    while (k < rows_2) { shuffle_2bit_16(b_ptr, size_n); b_ptr += 1 * size_n; k += 16; }
+```
+
+## 適用情境
+
+適合已有 EXL2 或 4-bit GPTQ、要在單機 GPU 做互動或小批次生成。README 的官方伺服器是 TabbyAPI，並提到 ExUI、text-generation-webui 與 lollms-webui。`max_chunk_size` 限制 prefill 塊長。草稿模型或 n-gram 可投機解碼；註解寫並行 job 多時草稿模型通常不划算。
+
+## 限制
+
+README 已宣告封存，最後推送停在 2026-03-04。README 寫到 8 位元，但 `QMODE_8BIT` 為 0；`qdq_8.cuh` 開啟分支僅註 Not implemented，`shuffle_8bit_4` 是空函式，遮罩停在 6 位元的 `0b00100000`。量化 GEMM 只到 4 列，`size_m` 超過 32 改 cuBLAS。分頁要 Flash Attention 2.5.7 以上。動態產生器不含 FP8 cache，Q4 cache 可用。seed 不保證可重現。佇列有 job 時不能換 LoRA。
+', 'https://github.com/turboderp-org/exllamav2', timestamptz '2026-12-15 13:25:00+00');
 
 COMMIT;
