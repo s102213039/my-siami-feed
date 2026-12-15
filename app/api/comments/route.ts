@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { fetchMarketQuote, generateCommentReply } from '@/lib/ai/commentReply';
+import { COMMENT_PAGE_SIZE, readCommentOffset } from '@/lib/comments/paging';
 import { allowCommentPost } from '@/lib/comments/rateLimit';
 import { isComment, formatPostRow } from '@/lib/posts/rows';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
@@ -26,19 +27,27 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'postId is required' }, { status: 400 });
   }
 
+  const offset = readCommentOffset(searchParams.get('offset'));
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from('comments')
     .select('id,post_id,author_name,body,ai_reply,created_at')
     .eq('post_id', postId)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true })
+    .range(offset, offset + COMMENT_PAGE_SIZE);
 
   if (error) {
     console.error('Comment list failed:', error);
     return NextResponse.json({ error: 'Failed to load comments' }, { status: 500 });
   }
 
-  return NextResponse.json({ comments: (data ?? []).filter(isComment) });
+  const rows = (data ?? []).filter(isComment);
+  const hasMore = rows.length > COMMENT_PAGE_SIZE;
+
+  return NextResponse.json({
+    comments: rows.slice(0, COMMENT_PAGE_SIZE),
+    hasMore,
+  });
 }
 
 export async function POST(request: Request) {

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { StockQuote } from '@/lib/market/stockQuotes';
 import { safeHttpUrl } from '@/lib/url/safeHttpUrl';
 
@@ -33,7 +34,7 @@ function getCardTitle(quote: StockQuote) {
   return quote.displayName;
 }
 
-export default function StockTicker({ quotes, loading, error }: StockTickerProps) {
+function StockTicker({ quotes, loading, error }: StockTickerProps) {
   return (
     <section className="mb-6 rounded-2xl border border-[#2a201c] bg-[#14100f] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.25)]">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
@@ -60,14 +61,14 @@ export default function StockTicker({ quotes, loading, error }: StockTickerProps
         <p className="text-sm text-zinc-500">目前沒有可顯示的行情。</p>
       )}
 
-      <div className="grid grid-cols-5 gap-2">
+      <div className="flex gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible">
         {loading && quotes.length === 0 ? (
           <>
             <span role="status" className="sr-only">股價載入中</span>
             {Array.from({ length: 5 }).map((_, index) => (
               <div
                 key={`stock-placeholder-${index}`}
-                className="h-28 animate-pulse rounded-xl border border-[#2a201c] bg-[#0d0a09] motion-reduce:animate-none"
+                className="h-28 w-36 shrink-0 animate-pulse rounded-xl border border-[#2a201c] bg-[#0d0a09] motion-reduce:animate-none lg:w-auto"
               />
             ))}
           </>
@@ -90,7 +91,7 @@ export default function StockTicker({ quotes, loading, error }: StockTickerProps
                 href={sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-w-0 rounded-xl border border-[#2a201c] bg-[#0d0a09] p-2 transition hover:border-[#ff7447]/60 hover:bg-[#17110f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
+                className="w-36 shrink-0 rounded-xl border border-[#2a201c] bg-[#0d0a09] p-2 transition hover:border-[#ff7447]/60 hover:bg-[#17110f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40 lg:w-auto"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -129,3 +130,5 @@ export default function StockTicker({ quotes, loading, error }: StockTickerProps
     </section>
   );
 }
+
+export default memo(StockTicker);

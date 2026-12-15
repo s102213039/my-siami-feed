@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { Post } from '@/lib/types';
 
@@ -15,7 +16,7 @@ interface NewsArchiveSidebarProps {
   onSelectPost: (postId: string) => void;
 }
 
-export default function NewsArchiveSidebar({
+function NewsArchiveSidebar({
   groups,
   collapsedDates,
   selectedPostId,
@@ -91,3 +92,5 @@ export default function NewsArchiveSidebar({
     </aside>
   );
 }
+
+export default memo(NewsArchiveSidebar);
