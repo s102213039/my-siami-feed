@@ -6,6 +6,7 @@ import { SOUND_PRESET_LIST, type ToneStep } from '@/lib/audio/presets';
 import { SAMPLE_PRICE_SERIES, parseSeries, sonifySeries } from '@/lib/audio/sonify';
 import { useAudioEngine } from './useAudioEngine';
 import GenerativeMusic from './GenerativeMusic';
+import KeyboardSynth from './KeyboardSynth';
 import SynthEditor from './SynthEditor';
 
 const selectClass = 'appearance-none rounded-xl border border-[#332721] bg-[#0d0a09] bg-[length:12px_8px] bg-[position:right_18px_center] bg-no-repeat px-3 py-2 pr-10 text-sm text-zinc-100 outline-none focus:border-[#ff7447]';
@@ -253,6 +254,7 @@ export default function SoundLab() {
 
         <GenerativeMusic />
         <SynthEditor />
+        <KeyboardSynth />
       </div>
     </main>
   );
