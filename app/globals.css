@@ -342,9 +342,13 @@ select.select-field {
     color: #000000 !important;
   }
 
-  .no-print,
-  .illustration-motion {
+  .site-nav,
+  .no-print {
     display: none !important;
+  }
+
+  svg {
+    filter: grayscale(1);
   }
 
   a[href^="http"]::after {

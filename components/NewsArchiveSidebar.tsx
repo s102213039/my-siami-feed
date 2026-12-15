@@ -27,7 +27,7 @@ export default function NewsArchiveSidebar({
   }
 
   return (
-    <aside className="mb-6 lg:mb-0">
+    <aside className="site-nav mb-6 lg:mb-0">
       <div className="rounded-xl border border-line bg-surface p-4 shadow-lg lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
         <p className="text-xs font-semibold uppercase tracking-[0.24em] text-accent">
           歷史新聞

@@ -559,7 +559,7 @@ export default function Home() {
       <div className="mx-auto max-w-6xl">
         {/* 頁首 */}
         <header className="mb-10">
-          <div className="mb-6 flex flex-wrap items-center justify-end gap-4">
+          <div className="site-nav mb-6 flex flex-wrap items-center justify-end gap-4">
             <Link href="/design" className="text-sm font-medium text-accent">
               設計系統
             </Link>
