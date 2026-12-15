@@ -1,7 +1,7 @@
 # 論文索引
 
 本目錄的檢查腳本只驗證論文裡的恒等式，不重跑 GPU 實驗。
-下面列出三份種子裡的文章標題與來源。同一篇論文若有短文與深度稿，會各列一次。
+下面列出四份種子裡的文章標題與來源。同一篇論文若有短文與深度稿，會各列一次。
 
 ## supabase/seed/20261215_ai_trends_research.sql
 
@@ -89,4 +89,29 @@
   - https://arxiv.org/abs/2612.20130
 - 2026 年 12 月 AI 推論效率專題：量化、KV、推測解碼與長上下文
   - https://arxiv.org/abs/2612.20134
+
+## supabase/seed/20261215_ai_trends_research_4.sql
+
+- Waypoint-2：把影片世界模型拆成每幀一次的編碼器
+  - https://arxiv.org/abs/2612.08135
+- SemWM：用約一萬段標註把預訓練影片模型改成串流世界模型
+  - https://arxiv.org/abs/2612.10366
+- CAPDEC：平行解碼時把 token 之間的相關算進去
+  - https://arxiv.org/abs/2612.08309
+- TAT：讓遮罩擴散模型把用不到的空位填成空
+  - https://arxiv.org/abs/2612.16095
+- KANRoute：凍結 MoE 路由器，只學一個提早停的修正
+  - https://arxiv.org/abs/2612.06719
+- MoE 不會把路由錯誤修回來
+  - https://arxiv.org/abs/2612.12529
+- Spec2Repo：行為規格能做完很多功能，卻很少做完整個倉庫
+  - https://arxiv.org/abs/2612.13254
+- SWE-KERNEL-BENCH：核心寫得對，不等於追上已合併的加速
+  - https://arxiv.org/abs/2612.21630
+- COS：多 agent 協作寫成可執行、可重寫的腳本
+  - https://arxiv.org/abs/2612.03504
+- ROPE：多跳檢索要讓關係貫穿排序與組裝
+  - https://arxiv.org/abs/2612.15038
+- 12 月論文趨勢總整理：世界模型、擴散解碼、路由與協作
+  - https://arxiv.org/abs/2612.08135
 
