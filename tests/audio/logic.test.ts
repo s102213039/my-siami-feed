@@ -32,8 +32,10 @@ test('sound stays off until the stored choice says otherwise', () => {
 });
 
 test('preferences survive a round trip and reject garbage', () => {
-  const stored = serializeAudioSettings({ muted: false, volume: 2, ambient: true });
-  assert.deepEqual(parseAudioSettings(stored), { muted: false, volume: 1, ambient: true });
+  const stored = serializeAudioSettings({ muted: false, siteMuted: true, volume: 2, ambient: true });
+  assert.deepEqual(parseAudioSettings(stored), { muted: false, siteMuted: true, volume: 1, ambient: true });
+  assert.equal(parseAudioSettings(JSON.stringify({ muted: false })).siteMuted, false);
+  assert.equal(canPlayDecorative({ ...defaultAudioSettings(), muted: false, siteMuted: true }, false), false);
   assert.deepEqual(parseAudioSettings('not-json'), defaultAudioSettings());
   assert.deepEqual(parseAudioSettings(null), defaultAudioSettings());
   assert.equal(parseAudioSettings(JSON.stringify({ volume: Number.NaN })).volume, 0.4);
