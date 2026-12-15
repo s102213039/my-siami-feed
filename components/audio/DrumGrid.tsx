@@ -1,10 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
+  DRUM_PRESETS,
   DRUM_STEPS,
+  DRUM_STORAGE_KEY,
   defaultDrumPattern,
+  drumPatternFromSearch,
+  drumPreset,
+  drumShareSearch,
+  encodeDrumShare,
   hitsForStep,
+  loadDrumPattern,
   stepSeconds,
   type DrumPattern,
 } from '@/lib/audio/drums';
@@ -18,18 +25,65 @@ const ROWS = [
 
 type Voice = (typeof ROWS)[number]['voice'];
 
+function subscribeDrum(onChange: () => void) {
+  window.addEventListener('storage', onChange);
+  return () => window.removeEventListener('storage', onChange);
+}
+
+function readDrumCode() {
+  const fromUrl = drumPatternFromSearch(window.location.search);
+  if (fromUrl) return encodeDrumShare(fromUrl);
+  try {
+    return window.localStorage.getItem(DRUM_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export default function DrumGrid() {
   const { engine } = useAudioEngine();
-  const [pattern, setPattern] = useState<DrumPattern>(defaultDrumPattern);
+  const saved = useSyncExternalStore(subscribeDrum, readDrumCode, () => '');
+  const [draft, setDraft] = useState<DrumPattern | null>(null);
+  const pattern = draft ?? (saved ? loadDrumPattern(saved) : defaultDrumPattern());
   const [playing, setPlaying] = useState(false);
   const [playhead, setPlayhead] = useState(0);
   const [focusKey, setFocusKey] = useState('kick-0');
   const [reduceMotion, setReduceMotion] = useState(false);
+  const [copied, setCopied] = useState(false);
   const patternRef = useRef(pattern);
+
+  const setPattern = (next: DrumPattern | ((current: DrumPattern) => DrumPattern)) => {
+    setDraft((current) => {
+      const base = current ?? pattern;
+      return typeof next === 'function' ? next(base) : next;
+    });
+  };
 
   useEffect(() => {
     patternRef.current = pattern;
   }, [pattern]);
+
+  useEffect(() => {
+    const fromUrl = drumPatternFromSearch(window.location.search);
+    if (!fromUrl) return;
+    try {
+      window.localStorage.setItem(DRUM_STORAGE_KEY, encodeDrumShare(fromUrl));
+    } catch {
+      // The address bar still has the shared rhythm.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!draft) return;
+    const code = encodeDrumShare(draft);
+    const next = `${window.location.pathname}${drumShareSearch(draft)}`;
+    window.history.replaceState(null, '', next);
+    try {
+      window.localStorage.setItem(DRUM_STORAGE_KEY, code);
+    } catch {
+      // Private mode can reject storage. The address bar still holds the rhythm.
+    }
+  }, [draft]);
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -131,6 +185,34 @@ export default function DrumGrid() {
           />
           節拍器
         </label>
+        {DRUM_PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            onClick={() => {
+              const next = drumPreset(preset.id);
+              if (next) setPattern(next);
+            }}
+            className="rounded-full border border-[#3a302c] px-3 py-1 text-xs text-zinc-200 hover:border-[#ff7447]"
+          >
+            {preset.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => {
+            const url = `${window.location.origin}${window.location.pathname}${drumShareSearch(pattern)}`;
+            void navigator.clipboard?.writeText(url).then(() => {
+              setCopied(true);
+            }).catch(() => {
+              setCopied(false);
+            });
+          }}
+          className="text-xs font-semibold text-[#ff7447] hover:underline"
+        >
+          複製分享連結
+        </button>
+        {copied && <span className="text-xs text-zinc-500">已複製</span>}
       </div>
       {playing && reduceMotion && (
         <p className="mt-3 text-xs text-zinc-400">播放中。減少動態時不顯示跑動的拍點。</p>
