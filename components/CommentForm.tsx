@@ -47,7 +47,7 @@ export default function CommentForm({ postId, onSubmit }: CommentFormProps) {
           onChange={(event) => setAuthorName(event.target.value)}
           placeholder="你的名稱（可留空匿名）"
           autoComplete="nickname"
-          className="rounded-xl border border-line bg-elevated px-4 py-2 text-sm text-ink outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
+          className="min-h-[44px] rounded-xl border border-line bg-elevated px-4 py-2.5 text-base text-ink outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 sm:text-sm"
         />
         <label className="sr-only" htmlFor={`comment-body-${postId}`}>
           留言內容
@@ -60,7 +60,7 @@ export default function CommentForm({ postId, onSubmit }: CommentFormProps) {
           rows={3}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `comment-error-${postId}` : undefined}
-          className="rounded-xl border border-line bg-elevated px-4 py-3 text-sm text-ink outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
+          className="rounded-xl border border-line bg-elevated px-4 py-3 text-base text-ink outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 sm:text-sm"
         />
         {error && (
           <p id={`comment-error-${postId}`} role="alert" className="text-xs text-up">
@@ -72,7 +72,7 @@ export default function CommentForm({ postId, onSubmit }: CommentFormProps) {
           onClick={() => void handleSubmit()}
           disabled={submitting}
           aria-busy={submitting}
-          className="w-fit rounded-full bg-accent-fill px-4 py-2 text-sm font-semibold text-on-accent transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-60"
+          className="min-h-[44px] w-full rounded-full bg-accent-fill px-5 py-2.5 text-sm font-semibold text-on-accent transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-60 sm:w-fit"
         >
           {submitting ? 'AI 回覆生成中...' : '送出留言並取得 AI 回覆'}
         </button>

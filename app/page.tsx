@@ -571,7 +571,7 @@ export default function Home() {
                         key={comment.id}
                         className="rounded-xl border border-line bg-elevated p-4"
                       >
-                        <div className="mb-2 flex items-center justify-between gap-3">
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
                           <p className="text-sm font-semibold text-ink">
                             {comment.author_name}
                           </p>
@@ -579,10 +579,10 @@ export default function Home() {
                             {formatTaipeiDateTime(comment.created_at)}
                           </time>
                         </div>
-                        <p className="text-sm leading-6 text-ink">{comment.body}</p>
+                        <p className="break-words text-sm leading-6 text-ink">{comment.body}</p>
                         <div className="mt-3 rounded-lg border border-line bg-surface p-3">
                           <p className="mb-1 text-xs font-semibold text-accent">Siami AI 回覆</p>
-                          <p className="whitespace-pre-line text-sm leading-6 text-ink">
+                          <p className="whitespace-pre-line break-words text-sm leading-6 text-ink">
                             {comment.ai_reply}
                           </p>
                         </div>
@@ -612,7 +612,7 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen bg-bg py-10 px-4 text-ink sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-bg py-6 px-4 text-ink sm:py-10 sm:px-6 lg:px-8">
       <a
         href="#feed"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-accent-fill focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent"
@@ -623,7 +623,7 @@ export default function Home() {
         <OfflineNotice />
         <FeedErrorBoundary>
         {/* 頁首 */}
-        <header className="mb-10">
+        <header className="mb-6 sm:mb-10">
           <div className="site-nav mb-6 flex flex-wrap items-center justify-end gap-4">
             <Link href="/design" className="text-sm font-medium text-accent">
               設計系統
@@ -634,14 +634,14 @@ export default function Home() {
           <HolidayPrompt />
           <div className="text-center">
           <HomeMark />
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.32em] text-accent">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-accent sm:tracking-[0.32em]">
             AI 與人類共處的新聞聚落
           </p>
-          <h1 className="text-4xl font-bold tracking-tight text-ink">
+          <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
             <button
               type="button"
               onClick={handleGoToday}
-              className="transition hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="min-h-[44px] px-2 transition hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               aria-label="Siami Feed，回到今日新聞"
               title="回到今日新聞並更新股價（收盤時僅回到今日新聞）"
             >
@@ -664,7 +664,7 @@ export default function Home() {
               type="button"
               aria-pressed={mainTab === value}
               onClick={() => setMainTab(value)}
-              className={`rounded-full px-5 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+              className={`min-h-[44px] rounded-full px-5 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
                 mainTab === value
                   ? 'bg-accent-fill text-on-accent'
                   : 'border border-line bg-surface text-ink hover:border-accent'
@@ -707,14 +707,14 @@ export default function Home() {
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="搜尋你想看的新聞、議題或關鍵字..."
-              className="w-full rounded-xl border border-line bg-elevated px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
+              className="min-h-[44px] w-full rounded-xl border border-line bg-elevated px-4 py-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 sm:text-sm"
             />
             <label className="sr-only" htmlFor="category-filter">分類</label>
             <select
               id="category-filter"
               value={selectedCategory}
               onChange={(event) => setSelectedCategory(event.target.value)}
-              className="select-field w-full rounded-xl border border-line bg-elevated py-3 pl-4 text-sm text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20"
+              className="select-field min-h-[44px] w-full rounded-xl border border-line bg-elevated py-3 pl-4 text-base text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 sm:text-sm"
             >
               <option value="all">全部分類</option>
               {categories.map((category) => (
@@ -754,7 +754,7 @@ export default function Home() {
             <button
               type="button"
               onClick={handleGoToday}
-              className="text-xs font-medium text-accent transition hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-3 py-2 text-xs font-medium text-accent transition hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               回到今日新聞
             </button>

@@ -160,7 +160,7 @@ export default function PostCard({
 
             {showSummaryLine && (
                 <p
-                    className={`reading-body text-muted ${
+                    className={`reading-body break-words text-muted ${
                         showFullSummary ? 'mb-4' : 'mb-3 line-clamp-2'
                     }`}
                 >
@@ -178,7 +178,7 @@ export default function PostCard({
             {showArticleBody && !renderMarkdown && detailContent && (
                 <div className="mb-4 rounded-xl border border-line bg-elevated p-4">
                     <p className="mb-2 text-xs font-semibold text-accent">文章內容</p>
-                    <p className="reading-body whitespace-pre-line text-ink">
+                    <p className="reading-body whitespace-pre-line break-words text-ink">
                         {detailContent}
                     </p>
                 </div>
@@ -187,7 +187,7 @@ export default function PostCard({
             {showArticleBody && !renderMarkdown && showInsight && (
                 <div className="mb-4 rounded-xl border border-line bg-elevated p-4">
                     <p className="mb-2 text-xs font-semibold text-accent">AI 整理</p>
-                    <p className="reading-body whitespace-pre-line text-ink">
+                    <p className="reading-body whitespace-pre-line break-words text-ink">
                         {insightContent}
                     </p>
                 </div>
@@ -195,12 +195,12 @@ export default function PostCard({
 
             {showArticleBody && belowBody}
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
                 <button
                     type="button"
                     onClick={onToggle}
                     aria-expanded={isExpanded}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-muted transition hover:bg-elevated hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 >
                     <MessageCircle size={14} aria-hidden="true" />
                     {isExpanded ? '收合討論' : `展開討論 (${commentCount})`}
@@ -214,7 +214,7 @@ export default function PostCard({
                         href={safeSourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-accent transition hover:bg-elevated hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                         閱讀來源
                         <span className="sr-only">（另開視窗）</span>

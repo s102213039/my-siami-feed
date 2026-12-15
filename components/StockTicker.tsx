@@ -61,19 +61,14 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
         <p className="text-sm text-muted">目前沒有可顯示的行情。</p>
       )}
 
-      <div
-        className="flex gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible"
-        tabIndex={0}
-        role="region"
-        aria-label="個股行情，可左右捲動"
-      >
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
         {loading && quotes.length === 0 ? (
           <>
             <span role="status" className="sr-only">股價載入中</span>
             {Array.from({ length: 5 }).map((_, index) => (
               <div
                 key={`stock-placeholder-${index}`}
-                className="h-28 w-36 shrink-0 animate-pulse rounded-xl border border-line bg-elevated motion-reduce:animate-none lg:w-auto"
+                className="h-28 animate-pulse rounded-xl border border-line bg-elevated motion-reduce:animate-none"
               />
             ))}
           </>
@@ -96,9 +91,9 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
                 href={sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-36 shrink-0 rounded-xl border border-line bg-elevated p-2 transition hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 lg:w-auto"
+                className="block min-h-[44px] min-w-0 rounded-xl border border-line bg-elevated p-3 transition hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:p-2.5"
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-ink">
                       {getCardTitle(quote)}
@@ -119,10 +114,10 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
                   </p>
                 ) : (
                   <>
-                    <p className="mt-3 text-xl font-semibold text-ink">
+                    <p className="mt-3 text-lg font-semibold tabular-nums text-ink sm:text-xl">
                       {formatNumber(quote.price)}
                     </p>
-                    <p className={`mt-1 text-xs font-medium ${accentClass}`}>
+                    <p className={`mt-1 text-xs font-medium tabular-nums break-words ${accentClass}`}>
                       {changePrefix}{formatNumber(quote.change)} / {changePrefix}{formatNumber(quote.changePercent)}%
                     </p>
                   </>
