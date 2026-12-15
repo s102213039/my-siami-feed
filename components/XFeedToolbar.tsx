@@ -64,7 +64,7 @@ export default function XFeedToolbar({
               type="button"
               aria-pressed={sort === value}
               onClick={() => onSort(value)}
-              className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+              className={`rounded-full px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447] ${
                 sort === value
                   ? 'bg-[#ff7447] text-white'
                   : 'border border-[#332721] bg-[#14100f] text-zinc-300 hover:border-[#ff7447]/50'
@@ -76,7 +76,7 @@ export default function XFeedToolbar({
           <button
             type="button"
             onClick={onExport}
-            className="rounded-full border border-[#332721] px-4 py-2 text-sm text-zinc-300 hover:border-[#ff7447]/50"
+            className="rounded-full border border-[#332721] px-4 py-2 text-sm text-zinc-300 hover:border-[#ff7447]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]"
           >
             匯出 Markdown
           </button>
@@ -98,6 +98,7 @@ export default function XFeedToolbar({
               type="checkbox"
               checked={followedOnly}
               onChange={(event) => onFollowedOnly(event.target.checked)}
+              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]"
             />
             只看我追蹤的作者
           </label>

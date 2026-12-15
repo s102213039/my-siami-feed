@@ -113,7 +113,8 @@ export default function XPostCard({
       id={`x-post-${post.id}`}
       tabIndex={active ? 0 : -1}
       aria-current={active ? 'true' : undefined}
-      className={`rounded-2xl border bg-[#1b1715] p-5 shadow-[0_18px_60px_rgba(0,0,0,0.24)] outline-none ${
+      aria-label={`貼文，${name}`}
+      className={`rounded-2xl border bg-[#1b1715] p-5 shadow-[0_18px_60px_rgba(0,0,0,0.24)] outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447] ${
         active ? 'border-[#ff7447] ring-2 ring-[#ff7447]/40' : 'border-[#2a201c]'
       }`}
     >
@@ -129,8 +130,9 @@ export default function XPostCard({
               <button
                 type="button"
                 aria-pressed={followed}
+                aria-label={followed ? `取消追蹤 ${post.author_username}` : `追蹤 ${post.author_username}`}
                 onClick={() => onFollow(post.author_username || '')}
-                className="text-xs font-medium text-[#ffb199] hover:text-[#ff7447]"
+                className="rounded text-xs font-medium text-[#ffb199] hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]"
               >
                 {followed ? '已追蹤' : '追蹤'}
               </button>
@@ -186,7 +188,7 @@ export default function XPostCard({
                 <ExternalLink size={12} />
               </a>
             )}
-            <button type="button" onClick={onToggle} className="text-xs font-medium text-zinc-400 hover:text-[#ff7447]">
+            <button type="button" aria-expanded={expanded} onClick={onToggle} className="rounded text-xs font-medium text-zinc-400 hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]">
               {expanded ? '收合留言' : '展開留言'}
             </button>
           </div>
