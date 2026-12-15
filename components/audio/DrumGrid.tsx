@@ -24,11 +24,20 @@ export default function DrumGrid() {
   const [playing, setPlaying] = useState(false);
   const [playhead, setPlayhead] = useState(0);
   const [focusKey, setFocusKey] = useState('kick-0');
+  const [reduceMotion, setReduceMotion] = useState(false);
   const patternRef = useRef(pattern);
 
   useEffect(() => {
     patternRef.current = pattern;
   }, [pattern]);
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const apply = () => setReduceMotion(media.matches);
+    apply();
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, []);
 
   useEffect(() => {
     if (!playing) return;
@@ -52,7 +61,7 @@ export default function DrumGrid() {
       const due = upcoming.filter((item) => item.at <= now + 0.02);
       if (due.length > 0) display = due[due.length - 1].step;
       while (upcoming.length > 0 && upcoming[0].at < now - 1) upcoming.shift();
-      setPlayhead(display);
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlayhead(display);
     }, 40);
     return () => window.clearInterval(timer);
   }, [engine, playing]);
@@ -123,13 +132,16 @@ export default function DrumGrid() {
           節拍器
         </label>
       </div>
+      {playing && reduceMotion && (
+        <p className="mt-3 text-xs text-zinc-400">播放中。減少動態時不顯示跑動的拍點。</p>
+      )}
       <div className="mt-4 overflow-x-auto" role="group" aria-label="16 步鼓組">
         {ROWS.map((row, rowIndex) => (
           <div key={row.voice} className="mt-1 flex items-center gap-1">
             <span className="w-14 shrink-0 text-xs text-zinc-400">{row.label}</span>
             {pattern.steps.map((step, index) => {
               const on = step[row.voice];
-              const current = playing && playhead === index;
+              const current = playing && !reduceMotion && playhead === index;
               return (
                 <button
                   key={`${row.voice}-${index}`}

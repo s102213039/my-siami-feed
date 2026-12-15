@@ -7,8 +7,10 @@ test('keyboard, pan, recording, and drums respond to clicks', async ({ page }) =
   const key = page.getByRole('button', { name: 'C4，鍵盤 A' });
   await page.getByRole('heading', { name: '鍵盤合成器' }).click();
   await page.keyboard.down('a');
+  await expect(key).toHaveAttribute('aria-pressed', 'true');
   await expect(key).toHaveClass(/ffb199/);
   await page.keyboard.up('a');
+  await expect(key).toHaveAttribute('aria-pressed', 'false');
   await expect(key).not.toHaveClass(/ffb199/);
 
   await key.dispatchEvent('pointerdown');
@@ -44,4 +46,14 @@ test('keyboard, pan, recording, and drums respond to clicks', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Kick 第 2 步' })).toBeFocused();
   await page.getByRole('button', { name: '停止鼓組' }).click();
   await expect(page.getByRole('button', { name: '播放鼓組' })).toBeVisible();
+});
+
+test('reduced motion does not chase the drum playhead', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/sound-lab');
+  await page.getByRole('button', { name: '播放鼓組' }).click();
+  await expect(page.getByText('播放中。減少動態時不顯示跑動的拍點。')).toBeVisible();
+  await page.waitForTimeout(350);
+  await expect(page.locator('[aria-current="step"]')).toHaveCount(0);
+  await page.getByRole('button', { name: '停止鼓組' }).click();
 });
