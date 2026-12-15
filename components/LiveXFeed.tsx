@@ -4,7 +4,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase';
 import type { XPost } from '@/lib/types';
 import XPostCard from '@/components/XPostCard';
+import XFeedToolbar from '@/components/XFeedToolbar';
+import XTopicSidebar, { XFeedSkeleton } from '@/components/XTopicSidebar';
+import { postsToMarkdown } from '@/lib/x/exportFeed.mjs';
 import {
+  addedPostCount,
   createdAfterIso,
   mergeLivePost,
   mergeLiveReply,
@@ -12,6 +16,7 @@ import {
   pageWindow,
   takePage,
 } from '@/lib/x/feedQuery.mjs';
+import { FOLLOW_STORAGE_KEY, parseFollowed, toggleFollowed, isFollowed } from '@/lib/x/followed.mjs';
 
 type XSort = 'latest' | 'hot';
 type XRange = '24h' | '7d' | 'all';
@@ -28,11 +33,6 @@ const POST_COLUMNS = `
   text, url, created_at, like_count, repost_count, reply_count,
   quote_count, view_count, topic, hot_score, fetched_at
 `;
-
-const selectClass = 'w-full appearance-none rounded-xl border border-[#332721] bg-[#0d0a09] bg-[length:12px_8px] bg-[position:right_18px_center] bg-no-repeat px-4 py-3 pr-10 text-sm text-zinc-100 outline-none focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20';
-const selectStyle = {
-  backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23a1a1aa' d='M1 1l5 5 5-5'/%3E%3C/svg%3E\")",
-};
 
 function asCount(value: unknown) {
   const number = Number(value ?? 0);
@@ -106,7 +106,13 @@ export default function LiveXFeed() {
   const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [live, setLive] = useState(false);
+  const [followed, setFollowed] = useState<string[]>([]);
+  const [followedOnly, setFollowedOnly] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
   const filtersRef = useRef<FeedFilters>({ topic: 'all', range: 'all', query: '', sort: 'latest' });
+  const followRef = useRef({ enabled: false, names: [] as string[] });
+  const postsRef = useRef<XPost[]>([]);
   const offsetRef = useRef(0);
   const requestRef = useRef(0);
   const busyRef = useRef(false);
@@ -115,8 +121,17 @@ export default function LiveXFeed() {
 
   useEffect(() => {
     filtersRef.current = { topic, range, query: debouncedQuery, sort };
+    followRef.current = { enabled: followedOnly, names: followed };
     hasMoreRef.current = hasMore;
-  }, [debouncedQuery, hasMore, range, sort, topic]);
+    postsRef.current = posts;
+  }, [debouncedQuery, followed, followedOnly, hasMore, posts, range, sort, topic]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setFollowed(parseFollowed(window.localStorage.getItem(FOLLOW_STORAGE_KEY)));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(query), 300);
@@ -127,7 +142,18 @@ export default function LiveXFeed() {
     if (!replace && (busyRef.current || !hasMoreRef.current)) return;
     const requestId = replace ? ++requestRef.current : requestRef.current;
     const current = filtersRef.current;
+    const currentFollow = followRef.current;
     const offset = replace ? 0 : offsetRef.current;
+    if (replace && currentFollow.enabled && currentFollow.names.length === 0) {
+      busyRef.current = false;
+      postsRef.current = [];
+      setPosts([]);
+      setHasMore(false);
+      setLoading(false);
+      setLoadingMore(false);
+      setError(null);
+      return;
+    }
     busyRef.current = true;
     if (replace) setLoading(true);
     else setLoadingMore(true);
@@ -135,6 +161,7 @@ export default function LiveXFeed() {
 
     try {
       let request = supabase.from('x_posts').select(POST_COLUMNS).eq('kind', 'post');
+      if (currentFollow.enabled) request = request.in('author_username', currentFollow.names);
       if (current.topic !== 'all') request = request.eq('topic', current.topic);
       const after = createdAfterIso(current.range, Date.now());
       if (after) request = request.gte('created_at', after);
@@ -192,7 +219,7 @@ export default function LiveXFeed() {
       void loadPage(true);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [debouncedQuery, loadPage, range, sort, topic]);
+  }, [debouncedQuery, followed, followedOnly, loadPage, range, sort, topic]);
 
   useEffect(() => {
     const channel = supabase
@@ -204,7 +231,9 @@ export default function LiveXFeed() {
           if (payload.eventType === 'DELETE') {
             const id = String(payload.old?.id ?? '');
             if (!id) return;
-            setPosts((current) => current.filter((post) => post.id !== id));
+            const nextPosts = postsRef.current.filter((post) => post.id !== id);
+            postsRef.current = nextPosts;
+            setPosts(nextPosts);
             return;
           }
 
@@ -222,14 +251,24 @@ export default function LiveXFeed() {
             });
             return;
           }
+          if (followRef.current.enabled && !isFollowed(followRef.current.names, row.author_username || '')) {
+            const nextPosts = postsRef.current.filter((post) => post.id !== row.id);
+            postsRef.current = nextPosts;
+            setPosts(nextPosts);
+            return;
+          }
 
-          setPosts((current) => mergeLivePost(
-            current,
+          const nextPosts = mergeLivePost(
+            postsRef.current,
             row,
             { topic: filters.topic, range: filters.range, query: filters.query },
             filters.sort,
             Date.now(),
-          ));
+          );
+          const added = addedPostCount(postsRef.current, nextPosts);
+          postsRef.current = nextPosts;
+          setPosts(nextPosts);
+          if (added > 0) setAnnouncement(`新增 ${added} 則貼文`);
           if (row.fetched_at) {
             setLastFetchedAt((current) => {
               if (!current || Date.parse(row.fetched_at ?? '') > Date.parse(current)) {
@@ -286,7 +325,8 @@ export default function LiveXFeed() {
     () => (lastFetchedAt ? formatTaipeiTime(lastFetchedAt) : null),
     [lastFetchedAt],
   );
-  const filteredEmpty = topic !== 'all' || range !== 'all' || debouncedQuery.trim().length > 0;
+  const filteredEmpty = topic !== 'all' || range !== 'all' || debouncedQuery.trim().length > 0 || followedOnly;
+  const noFollows = followedOnly && followed.length === 0;
 
   const togglePost = (postId: string) => {
     const nextId = expandedId === postId ? null : postId;
@@ -294,85 +334,100 @@ export default function LiveXFeed() {
     if (nextId && !repliesByParent[nextId]) void loadReplies(nextId);
   };
 
+  const changeFollow = (username: string) => {
+    setFollowed((current) => {
+      const next = toggleFollowed(current, username);
+      window.localStorage.setItem(FOLLOW_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const exportMarkdown = () => {
+    const markdown = postsToMarkdown(posts, {
+      topic,
+      range,
+      query: debouncedQuery,
+      followedOnly,
+    });
+    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'siami-x-feed.md';
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const moveCursor = (delta: number) => {
+    if (posts.length === 0) return;
+    const index = posts.findIndex((post) => post.id === activeId);
+    const nextIndex = Math.min(posts.length - 1, Math.max(0, (index === -1 ? -1 : index) + delta));
+    const id = posts[nextIndex]?.id;
+    if (!id) return;
+    setActiveId(id);
+    document.getElementById(`x-post-${id}`)?.focus();
+  };
+
+  const onFeedKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    const inControl = Boolean(target.closest('input, textarea, select, button, a'));
+    if (event.key === '/' && !inControl) {
+      event.preventDefault();
+      document.getElementById('x-search')?.focus();
+      return;
+    }
+    if (inControl) return;
+    if (event.key === 'j' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      moveCursor(1);
+    } else if (event.key === 'k' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      moveCursor(-1);
+    } else if (event.key === 'Enter' && activeId) {
+      event.preventDefault();
+      togglePost(activeId);
+    } else if (event.key === 'Escape') {
+      setActiveId(null);
+    }
+  };
+
   return (
-    <section>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-zinc-50">即時 X</h2>
-          <p className="mt-1 text-xs text-zinc-500">
-            {updatedLabel
-              ? `最後更新時間 ${updatedLabel}（台北時間）`
-              : '尚無更新時間。外部排程約每 30 分鐘寫入一次。'}
-            {live ? ' 即時更新已連線。' : ' 即時更新未連線。'}
-          </p>
-        </div>
-        <div className="flex gap-2" role="group" aria-label="排序">
-          {([
-            ['latest', 'AI 最新'],
-            ['hot', 'AI 熱門'],
-          ] as const).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={sort === value}
-              onClick={() => setSort(value)}
-              className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                sort === value
-                  ? 'bg-[#ff7447] text-white'
-                  : 'border border-[#332721] bg-[#14100f] text-zinc-300 hover:border-[#ff7447]/50'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+    <section
+      aria-busy={loading}
+      tabIndex={0}
+      onKeyDown={onFeedKeyDown}
+      className="outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
+    >
+      <XFeedToolbar
+        updatedLabel={updatedLabel}
+        live={live}
+        announcement={announcement}
+        sort={sort}
+        onSort={setSort}
+        onExport={exportMarkdown}
+        query={query}
+        onQuery={setQuery}
+        followedOnly={followedOnly}
+        onFollowedOnly={setFollowedOnly}
+        topic={topic}
+        onTopic={setTopic}
+        range={range}
+        onRange={setRange}
+      />
 
-      <div className="mb-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_200px_160px]">
+      <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <XTopicSidebar
+          posts={posts}
+          activeQuery={query}
+          onPick={(label) => {
+            setQuery(label);
+            setDebouncedQuery(label);
+          }}
+        />
         <div>
-          <label className="sr-only" htmlFor="x-search">搜尋貼文</label>
-          <input
-            id="x-search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜尋內文或作者"
-            className="w-full rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
-          />
-        </div>
-        <div>
-          <label className="sr-only" htmlFor="x-topic">主題</label>
-          <select
-            id="x-topic"
-            value={topic}
-            onChange={(event) => setTopic(event.target.value)}
-            className={selectClass}
-            style={selectStyle}
-          >
-            <option value="all">全部主題</option>
-            <option value="ai-latest">主題 ai-latest</option>
-            <option value="ai-trending">主題 ai-trending</option>
-          </select>
-        </div>
-        <div>
-          <label className="sr-only" htmlFor="x-range">時間範圍</label>
-          <select
-            id="x-range"
-            value={range}
-            onChange={(event) => setRange(event.target.value as XRange)}
-            className={selectClass}
-            style={selectStyle}
-          >
-            <option value="all">全部時間</option>
-            <option value="24h">24 小時</option>
-            <option value="7d">7 天</option>
-          </select>
-        </div>
-      </div>
-
+          <p className="sr-only">{loading ? '讀取貼文中' : ''}</p>
       {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-[#ff7447]" />
-        </div>
+        <XFeedSkeleton />
       ) : error && posts.length === 0 ? (
         <div className="rounded-2xl border border-[#2a201c] bg-[#1b1715] px-6 py-16 text-center text-sm text-zinc-400">
           {error}
@@ -380,12 +435,18 @@ export default function LiveXFeed() {
       ) : posts.length === 0 ? (
         <div className="rounded-2xl border border-[#2a201c] bg-[#1b1715] px-6 py-16 text-center">
           <p className="text-sm text-zinc-300">
-            {filteredEmpty ? '沒有符合條件的貼文。' : '目前還沒有即時 X 貼文。'}
+            {noFollows
+              ? '尚未追蹤作者。'
+              : filteredEmpty
+                ? '沒有符合條件的貼文。'
+                : '目前還沒有即時 X 貼文。'}
           </p>
           <p className="mt-2 text-xs text-zinc-500">
-            {filteredEmpty
-              ? '可以放寬主題、時間或關鍵字。'
-              : '外部排程寫入後，這裡會列出貼文。'}
+            {noFollows
+              ? '在貼文上按追蹤後，再打開這個篩選。'
+              : filteredEmpty
+                ? '可以放寬主題、時間或關鍵字。'
+                : '外部排程寫入後，這裡會列出貼文。'}
           </p>
         </div>
       ) : (
@@ -398,7 +459,10 @@ export default function LiveXFeed() {
               replies={repliesByParent[post.id]}
               expanded={expandedId === post.id}
               repliesLoading={replyLoadingId === post.id}
+              active={activeId === post.id}
+              followed={isFollowed(followed, post.author_username || '')}
               onToggle={() => togglePost(post.id)}
+              onFollow={changeFollow}
             />
           ))}
           {hasMore && (
@@ -415,6 +479,8 @@ export default function LiveXFeed() {
           )}
         </div>
       )}
+        </div>
+      </div>
     </section>
   );
 }

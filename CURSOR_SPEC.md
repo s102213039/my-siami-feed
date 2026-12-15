@@ -231,6 +231,7 @@ Cursor Agent 幾乎可以操作專案內程式碼與一般部署流程，但以�
 - 新增 9 篇 AI 趨勢文章 SQL。選擇 AI 趨勢分類時，主畫面不限今天，並把 `content` 當 Markdown 渲染。
 - 不呼叫 xAI 或 X 官方 API，也不改 Vercel 設定。
 - 新增 `scripts/ingest-x-posts.mjs` 與 7 天清除函式。即時 X 可依主題、時間、關鍵字篩選，並以 20 則為一頁往下載入；Realtime 會把符合篩選的新貼文併入列表。
+- 熱門話題側欄、每小時長條圖、鍵盤操作、骨架畫面、本機追蹤作者、貼文內連結預覽與 Markdown 匯出。設計說明在 `docs/X-FEED.md`。
 
 ### 2026-05-20
 

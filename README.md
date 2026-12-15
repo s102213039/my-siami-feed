@@ -76,6 +76,8 @@ node scripts/purge-x-posts.mjs
 
 頁面上的「AI 最新 / AI 熱門」是排序。主題篩選對應匯入時的 `--topic`，例如 `ai-latest` 與 `ai-trending`。另外可以選 24 小時或 7 天，以及搜尋內文與作者。列表每次 20 則，捲到底或按「載入更多」會接下一頁。資料表有新寫入時，符合目前篩選的貼文會直接併入列表。
 
+設計與資料流見 [docs/X-FEED.md](docs/X-FEED.md)。
+
 ## 驗證
 
 ```bash

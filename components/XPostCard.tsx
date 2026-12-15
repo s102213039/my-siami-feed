@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ExternalLink, Eye, Heart, MessageCircle, Quote, Repeat2 } from 'lucide-react';
 import type { XPost } from '@/lib/types';
+import { linkPreviews } from '@/lib/x/preview.mjs';
 
 function formatTaipeiTime(value: string | null) {
   if (!value) return '時間未知';
@@ -75,24 +76,47 @@ function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; 
   );
 }
 
+function hostLabel(value: string) {
+  try {
+    return new URL(value).host;
+  } catch {
+    return value;
+  }
+}
+
 export default function XPostCard({
   post,
   replies,
   expanded,
   repliesLoading,
+  active = false,
+  followed = false,
   onToggle,
+  onFollow,
 }: {
   post: XPost;
   replies?: XPost[];
   expanded: boolean;
   repliesLoading: boolean;
+  active?: boolean;
+  followed?: boolean;
   onToggle: () => void;
+  onFollow?: (username: string) => void;
 }) {
+  const [imageFailed, setImageFailed] = useState(false);
   const originalUrl = safeHttpUrl(post.url);
   const name = displayName(post);
+  const preview = linkPreviews(post);
 
   return (
-    <article className="rounded-2xl border border-[#2a201c] bg-[#1b1715] p-5 shadow-[0_18px_60px_rgba(0,0,0,0.24)]">
+    <article
+      id={`x-post-${post.id}`}
+      tabIndex={active ? 0 : -1}
+      aria-current={active ? 'true' : undefined}
+      className={`rounded-2xl border bg-[#1b1715] p-5 shadow-[0_18px_60px_rgba(0,0,0,0.24)] outline-none ${
+        active ? 'border-[#ff7447] ring-2 ring-[#ff7447]/40' : 'border-[#2a201c]'
+      }`}
+    >
       <div className="flex gap-3">
         <Avatar name={name} url={post.author_avatar_url} />
         <div className="min-w-0 flex-1">
@@ -100,6 +124,16 @@ export default function XPostCard({
             <p className="text-sm font-semibold text-zinc-50">{name}</p>
             {post.author_username && (
               <p className="text-xs text-zinc-500">@{post.author_username}</p>
+            )}
+            {post.author_username && onFollow && (
+              <button
+                type="button"
+                aria-pressed={followed}
+                onClick={() => onFollow(post.author_username || '')}
+                className="text-xs font-medium text-[#ffb199] hover:text-[#ff7447]"
+              >
+                {followed ? '已追蹤' : '追蹤'}
+              </button>
             )}
             <span className="rounded-full bg-[#2b2420] px-2 py-0.5 text-[10px] font-medium text-[#ffb199]">
               {topicLabel(post.topic)}
@@ -109,6 +143,35 @@ export default function XPostCard({
             </time>
           </div>
           <p className="mt-2 whitespace-pre-line text-sm leading-6 text-zinc-200">{post.text}</p>
+          {preview.image && !imageFailed && (
+            <a href={preview.image} target="_blank" rel="noopener noreferrer" className="mt-3 block">
+              {/* 網址來自貼文內文，不經過圖片代理。 */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={preview.image}
+                alt=""
+                className="max-h-64 w-full rounded-xl object-cover"
+                onError={() => setImageFailed(true)}
+              />
+            </a>
+          )}
+          {preview.links.length > 0 && (
+            <ul className="mt-3 space-y-2">
+              {preview.links.map((link) => (
+                <li key={link}>
+                  <a
+                    href={link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block rounded-xl bg-[#120f0e] px-3 py-2"
+                  >
+                    <span className="block text-xs text-zinc-500">{hostLabel(link)}</span>
+                    <span className="block truncate text-sm text-[#ff7447]">{link}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <Metric icon={<Heart size={13} />} label="喜歡" value={post.like_count} />
             <Metric icon={<Repeat2 size={13} />} label="轉貼" value={post.repost_count} />
