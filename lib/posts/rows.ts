@@ -11,6 +11,7 @@ function readCategory(value: unknown) {
 
   return {
     name: typeof row.name === 'string' && row.name ? row.name : '未分類',
+    slug: typeof row.slug === 'string' && row.slug ? row.slug : undefined,
     color: typeof row.color_code === 'string' && row.color_code ? row.color_code : '#94a3b8',
   };
 }
@@ -31,6 +32,7 @@ export function formatPostRow(value: unknown): Post | undefined {
   return {
     id: row.id,
     category_id: typeof row.category_id === 'string' ? row.category_id : undefined,
+    category_slug: category.slug,
     title: row.title,
     summary: typeof row.summary === 'string' ? row.summary : '',
     content: typeof row.content === 'string' ? row.content : undefined,

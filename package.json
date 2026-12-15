@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit --pretty false",
-    "test": "vitest run --coverage",
+    "test": "npm run test:unit && npm run test:x",
+    "test:unit": "vitest run --coverage",
+    "test:x": "node --test tests/x-posts.test.mjs tests/x-topics.test.mjs tests/ingest-mock.test.mjs tests/x-classify.test.mjs tests/x-digest.test.mjs tests/x-authors.test.mjs tests/x-round4.test.mjs tests/x-feed-url.test.mjs tests/x-rss.test.mjs tests/x-topic-trend.test.mjs tests/x-bookmarks.test.mjs tests/x-related.test.mjs tests/x-shortcuts.test.mjs tests/x-mute.test.mjs tests/x-digest-date.test.mjs",
     "perf": "node scripts/perf-a11y.mjs",
     "bundle": "node scripts/bundle-report.mjs",
     "test:e2e": "playwright test"

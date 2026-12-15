@@ -1,0 +1,55 @@
+{
+  "data": [
+    {
+      "created_at": "2026-12-15T08:00:00.000Z",
+      "public_metrics": {
+        "like_count": 2,
+        "retweet_count": 1,
+        "reply_count": 0,
+        "quote_count": 0,
+        "impression_count": 20
+      },
+      "id": "200",
+      "author_id": "u1",
+      "conversation_id": "200",
+      "text": "主貼文 #MIRAGE"
+    },
+    {
+      "created_at": "2026-12-15T08:00:00.000Z",
+      "public_metrics": {
+        "like_count": 2,
+        "retweet_count": 1,
+        "reply_count": 0,
+        "quote_count": 0,
+        "impression_count": 20
+      },
+      "id": "201",
+      "author_id": "u2",
+      "conversation_id": "200",
+      "in_reply_to_user_id": "u1",
+      "referenced_tweets": [
+        {
+          "type": "replied_to",
+          "id": "200"
+        }
+      ],
+      "text": "這是回覆"
+    }
+  ],
+  "includes": {
+    "users": [
+      {
+        "id": "u1",
+        "username": "ada",
+        "name": "Ada",
+        "profile_image_url": "https://example.com/ada.png"
+      },
+      {
+        "id": "u2",
+        "username": "bob",
+        "name": "Bob",
+        "profile_image_url": "https://example.com/bob.png"
+      }
+    ]
+  }
+}

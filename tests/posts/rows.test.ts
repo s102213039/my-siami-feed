@@ -9,7 +9,7 @@ describe('row guards', () => {
       summary: null,
       type: 'news',
       created_at: '2026-12-15T00:00:00Z',
-      categories: [{ name: '金融', color_code: '#ff7447' }],
+      categories: [{ name: '金融', slug: 'finance', color_code: '#ff7447' }],
       source_url: 'https://example.com',
     });
 
@@ -17,6 +17,7 @@ describe('row guards', () => {
       id: 'p1',
       summary: '',
       category_name: '金融',
+      category_slug: 'finance',
       category_color: '#ff7447',
       source_url: 'https://example.com',
     });
@@ -60,11 +61,12 @@ describe('row guards', () => {
       created_at: '2026-12-15T00:00:00Z',
       content: '內文',
       image_url: 'https://example.com/a.png',
-      categories: [{ name: '', color_code: '' }],
+      categories: [{ name: '', slug: '', color_code: '' }],
     })).toMatchObject({
       content: '內文',
       image_url: 'https://example.com/a.png',
       category_name: '未分類',
+      category_slug: undefined,
     });
 
     expect(isComment({
