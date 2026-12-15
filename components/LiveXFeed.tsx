@@ -7,6 +7,7 @@ import XTopicTrend from '@/components/XTopicTrend';
 import XPostCard from '@/components/XPostCard';
 import XFeedToolbar from '@/components/XFeedToolbar';
 import XShortcutHelp from '@/components/XShortcutHelp';
+import XMuteBar from '@/components/XMuteBar';
 import XTopicSidebar, { XFeedSkeleton } from '@/components/XTopicSidebar';
 import { POST_CATEGORIES, classifyPost } from '@/lib/x/classify.mjs';
 import { selectDailyHighlights } from '@/lib/x/dailyDigest.mjs';
@@ -25,6 +26,7 @@ import { BOOKMARK_STORAGE_KEY, isBookmarked, parseBookmarks, toggleBookmark } fr
 import { FOLLOW_STORAGE_KEY, parseFollowed, toggleFollowed, isFollowed } from '@/lib/x/followed.mjs';
 import { readShareQuery, writeShareQuery } from '@/lib/x/feedUrl.mjs';
 import { dedupePosts, mapDbPost } from '@/lib/x/mapDbPost';
+import { emptyMutes, isMuted } from '@/lib/x/mute.mjs';
 type XSort = 'latest' | 'hot';
 type XRange = '24h' | '7d' | 'all';
 interface FeedFilters {
@@ -71,6 +73,7 @@ export default function LiveXFeed() {
   const [announcement, setAnnouncement] = useState('');
   const [category, setCategory] = useState('all');
   const [highlights, setHighlights] = useState<XPost[]>([]);
+  const [mutes, setMutes] = useState(emptyMutes());
   const filtersRef = useRef<FeedFilters>({ topic: 'all', range: 'all', query: '', sort: 'latest' });
   const followRef = useRef({ enabled: false, names: [] as string[] });
   const bookmarkRef = useRef({ enabled: false, ids: [] as string[] });
@@ -317,9 +320,13 @@ export default function LiveXFeed() {
   const filteredEmpty = topic !== 'all' || range !== 'all' || debouncedQuery.trim().length > 0 || followedOnly || savedOnly;
   const noFollows = followedOnly && followed.length === 0;
   const noSaves = savedOnly && bookmarks.length === 0;
+  const audiblePosts = useMemo(
+    () => posts.filter((post) => !isMuted(mutes, post)),
+    [mutes, posts],
+  );
   const visiblePosts = useMemo(
-    () => (category === 'all' ? posts : posts.filter((post) => classifyPost(post).id === category)),
-    [category, posts],
+    () => (category === 'all' ? audiblePosts : audiblePosts.filter((post) => classifyPost(post).id === category)),
+    [audiblePosts, category],
   );
   const togglePost = (postId: string) => {
     const nextId = expandedId === postId ? null : postId;
@@ -440,6 +447,7 @@ export default function LiveXFeed() {
           </button>
         ))}
       </div>
+      <XMuteBar onChange={setMutes} />
       <XTopicTrend />
       <XDailyDigest posts={highlights} />
       <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-6">
@@ -485,7 +493,9 @@ export default function LiveXFeed() {
           {error && <p className="text-xs text-red-400">{error}</p>}
           {visiblePosts.length === 0 ? (
             <p className="rounded-2xl border border-[#2a201c] bg-[#1b1715] px-6 py-10 text-center text-sm text-zinc-400">
-              已載入的貼文裡還沒有這個分類。可以載入更多，或改選全部分類。
+              {audiblePosts.length === 0
+                ? '目前的貼文都被靜音規則藏起來了。'
+                : '已載入的貼文裡還沒有這個分類。可以載入更多，或改選全部分類。'}
             </p>
           ) : visiblePosts.map((post) => (
             <XPostCard
