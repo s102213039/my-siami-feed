@@ -1,8 +1,10 @@
 "use client"; // 因為我們要用到即時監聽與狀態管理，必須宣告為客戶端組件
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getSupabase } from '@/lib/supabase';
 import CommentForm from '@/components/CommentForm';
+import FeedErrorBoundary from '@/components/FeedErrorBoundary';
+import OfflineNotice from '@/components/OfflineNotice';
 import PostCard from '@/components/PostCard';
 import StockTicker from '@/components/StockTicker';
 import NewsArchiveSidebar from '@/components/NewsArchiveSidebar';
@@ -13,6 +15,7 @@ import {
   getTodayTaipeiDateKey,
 } from '@/lib/dates/taipei';
 import { shouldRefreshStockQuotes } from '@/lib/market/shouldRefreshQuotes';
+import { morePostsRemain, postRange, readEmbeddedCommentCount } from '@/lib/posts/paging';
 import { formatCategoryRow, formatPostRow, isComment } from '@/lib/posts/rows';
 import type { Category, Comment, Post } from '@/lib/types';
 import type { StockQuote } from '@/lib/market/stockQuotes';
@@ -32,7 +35,8 @@ const postSelect = `
   categories (
     name,
     color_code
-  )
+  ),
+  comments(count)
 `;
 
 function mergeComments(existing: Comment[], incoming: Comment) {
@@ -68,30 +72,51 @@ export default function Home() {
   const [stockQuotes, setStockQuotes] = useState<StockQuote[]>([]);
   const [stockQuotesLoading, setStockQuotesLoading] = useState(true);
   const [stockQuotesError, setStockQuotesError] = useState<string | undefined>();
+  const [postsHasMore, setPostsHasMore] = useState(false);
+  const [postsLoadingMore, setPostsLoadingMore] = useState(false);
+  const queriedCount = useRef(0);
 
-  // 函數：從 Supabase 抓取所有貼文 (包含分類資訊)
-  const fetchPosts = useCallback(async () => {
+  const fetchPosts = useCallback(async (offset = 0) => {
+    if (offset > 0) setPostsLoadingMore(true);
+
+    const { from, to } = postRange(offset);
+
     try {
-      // 我們使用 SQL Join 的方式，同時抓取 post 的內容以及它所屬分類的名稱與顏色
-      const { data, error } = await supabase
+      const { data, error, count } = await supabase
         .from('posts')
-        .select(postSelect)
-        .order('created_at', { ascending: false });
+        .select(postSelect, { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
 
       if (error) throw error;
 
-      const formattedData = (data ?? []).flatMap((row) => {
+      const rows = data ?? [];
+      const formattedData = rows.flatMap((row) => {
         const post = formatPostRow(row);
         return post ? [post] : [];
       });
+      const counts = Object.fromEntries(rows.flatMap((row) => {
+        const post = formatPostRow(row);
+        return post ? [[post.id, readEmbeddedCommentCount(row)]] : [];
+      }));
 
       setPostsError(undefined);
-      setPosts(formattedData);
+      setPosts((current) => {
+        if (offset === 0) return formattedData;
+        const seen = new Set(current.map((post) => post.id));
+        return [...current, ...formattedData.filter((post) => !seen.has(post.id))];
+      });
+      setCommentCountsByPost((current) => (
+        offset === 0 ? counts : { ...current, ...counts }
+      ));
+      setPostsHasMore(morePostsRemain(offset, formattedData.length, count));
+      queriedCount.current = offset + formattedData.length;
     } catch (error) {
       console.error('Error fetching posts:', error);
-      setPostsError('新聞暫時讀取失敗，請稍後再試。');
+      if (offset === 0) setPostsError('新聞暫時讀取失敗，請稍後再試。');
     } finally {
       setLoading(false);
+      setPostsLoadingMore(false);
     }
   }, [supabase]);
 
@@ -113,6 +138,10 @@ export default function Home() {
     setPosts((current) => (
       current.some((item) => item.id === post.id) ? current : [post, ...current]
     ));
+    setCommentCountsByPost((current) => ({
+      ...current,
+      [post.id]: readEmbeddedCommentCount(data),
+    }));
   }, [supabase]);
 
   const fetchCategories = useCallback(async () => {
@@ -156,29 +185,6 @@ export default function Home() {
       setStockQuotesLoading(false);
     }
   }, []);
-
-  const fetchCommentCounts = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('comments')
-      .select('post_id');
-
-    if (error) {
-      console.error('Error fetching comment counts:', error);
-      return;
-    }
-
-    const counts = (data ?? []).reduce<Record<string, number>>((current, row) => {
-      const postId = row.post_id as string | null;
-
-      if (postId) {
-        current[postId] = (current[postId] ?? 0) + 1;
-      }
-
-      return current;
-    }, {});
-
-    setCommentCountsByPost(counts);
-  }, [supabase]);
 
   const fetchComments = useCallback(async (postId: string, offset = 0) => {
     if (offset === 0) {
@@ -376,7 +382,6 @@ export default function Home() {
     const initialFetch = window.setTimeout(() => {
       void fetchPosts();
       void fetchCategories();
-      void fetchCommentCounts();
       void fetchStockQuotes();
     }, 0);
 
@@ -431,7 +436,7 @@ export default function Home() {
       window.clearTimeout(initialFetch);
       supabase.removeChannel(channel);
     };
-  }, [fetchCategories, fetchCommentCounts, fetchPostById, fetchPosts, fetchStockQuotes, supabase]);
+  }, [fetchCategories, fetchPostById, fetchPosts, fetchStockQuotes, supabase]);
 
   const renderPostCards = () => {
     if (mainPosts.length === 0) {
@@ -540,6 +545,8 @@ export default function Home() {
         跳到新聞
       </a>
       <div className="mx-auto max-w-6xl">
+        <OfflineNotice />
+        <FeedErrorBoundary>
         {/* 頁首 */}
         <header className="mb-10 text-center">
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.32em] text-[#ff7447]">
@@ -650,10 +657,23 @@ export default function Home() {
             </button>
           </div>
         ) : (
-          renderPostCards()
+          <>
+            {renderPostCards()}
+            {postsHasMore && (
+              <button
+                type="button"
+                onClick={() => void fetchPosts(queriedCount.current)}
+                disabled={postsLoadingMore}
+                className="mt-4 text-sm font-medium text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40 disabled:opacity-60"
+              >
+                {postsLoadingMore ? '載入中...' : '載入更多新聞'}
+              </button>
+            )}
+          </>
         )}
           </div>
         </div>
+        </FeedErrorBoundary>
       </div>
     </main>
   );

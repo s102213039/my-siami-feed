@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit --pretty false",
     "test": "vitest run --coverage",
+    "perf": "node scripts/perf-a11y.mjs",
+    "bundle": "node scripts/bundle-report.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

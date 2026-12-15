@@ -61,7 +61,11 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
         <p className="text-sm text-zinc-500">目前沒有可顯示的行情。</p>
       )}
 
-      <div className="flex gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible">
+      <div
+        className="flex gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible"
+        tabIndex={0}
+        aria-label="個股行情，可左右捲動"
+      >
         {loading && quotes.length === 0 ? (
           <>
             <span role="status" className="sr-only">股價載入中</span>

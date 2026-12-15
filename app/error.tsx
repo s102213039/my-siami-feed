@@ -13,10 +13,16 @@ export default function AppError({
     console.error("Page render failed:", error);
   }, [error]);
 
+  const offline = typeof navigator !== "undefined" && !navigator.onLine;
+
   return (
     <main className="min-h-screen bg-[#080604] px-4 py-16 text-zinc-100">
       <h1 className="text-2xl font-semibold">頁面暫時無法顯示</h1>
-      <p className="mt-3 text-sm text-zinc-400">請再試一次。若問題持續，稍後再回來。</p>
+      <p className="mt-3 text-sm text-zinc-400">
+        {offline
+          ? "目前沒有網路連線。恢復連線後再試一次。"
+          : "請再試一次。若問題持續，稍後再回來。"}
+      </p>
       <button
         type="button"
         onClick={reset}
