@@ -186,6 +186,9 @@ export default function XPostCard({
             {post.view_count != null && (
               <Metric icon={<Eye size={13} />} label="瀏覽" value={post.view_count} />
             )}
+            <a href={`/x/${encodeURIComponent(post.id)}`} className="rounded text-xs font-medium text-[#ff7447] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]">
+              永久連結
+            </a>
             {originalUrl && (
               <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-[#ff7447] hover:underline">
                 原文
