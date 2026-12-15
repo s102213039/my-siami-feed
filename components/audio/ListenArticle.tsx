@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAudioEngine } from '@/lib/audio/engine';
+import { claimSpeech, isCurrentSpeech } from '@/lib/audio/speechSession';
 import {
   articleSpeechText,
   clampSpeechRate,
@@ -24,19 +25,13 @@ const selectClass = 'appearance-none rounded-lg border border-[#332721] bg-[#0d0
 
 const chevron = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23a1a1aa' d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E")`;
 
-let speechToken = 0;
-
-function claimSpeech() {
-  speechToken += 1;
-  return speechToken;
-}
-
 export default function ListenArticle({ title, summary }: { title: string; summary: string }) {
   const text = useMemo(() => articleSpeechText(title, summary), [title, summary]);
   const [voices, setVoices] = useState<VoiceLike[]>([]);
   const [voiceURI, setVoiceURI] = useState<string>('');
   const [rate, setRate] = useState<number>(1);
   const [status, setStatus] = useState<SpeechStatus>('idle');
+  const owned = useRef<number | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.speechSynthesis) {
@@ -56,7 +51,9 @@ export default function ListenArticle({ title, summary }: { title: string; summa
   }, []);
 
   useEffect(() => () => {
-    getAudioEngine().setNarrationDuck(false);
+    if (owned.current !== null && isCurrentSpeech(owned.current)) {
+      getAudioEngine().setNarrationDuck(false);
+    }
   }, []);
 
   if (!text) return null;
@@ -83,6 +80,7 @@ export default function ListenArticle({ title, summary }: { title: string; summa
     }
 
     const mine = claimSpeech();
+    owned.current = mine;
     synth.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     const voice = pickChineseVoice(voices, voiceURI);
@@ -91,7 +89,7 @@ export default function ListenArticle({ title, summary }: { title: string; summa
     const nativeVoice = synth.getVoices().find((item) => item.voiceURI === voice?.voiceURI);
     if (nativeVoice) utterance.voice = nativeVoice;
     const release = () => {
-      if (mine === speechToken) engine.setNarrationDuck(false);
+      if (isCurrentSpeech(mine)) engine.setNarrationDuck(false);
       setStatus('idle');
     };
     utterance.onend = release;
