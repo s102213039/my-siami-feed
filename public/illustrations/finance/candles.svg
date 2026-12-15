@@ -1,17 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="100%" height="100%" fill="none">
-  <title>K 線圖</title>
-  <path d="M24 152 H296" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round"/>
-  <path d="M58 36 V128" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round"/>
-  <rect x="46" y="58" width="24" height="46" rx="3" stroke="var(--up, #B91C1C)" stroke-width="1.75"/>
-  <path d="M112 48 V140" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round"/>
-  <rect x="100" y="72" width="24" height="40" rx="3" stroke="var(--down, #065F46)" stroke-width="1.75"/>
-  <path d="M166 28 V118" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round"/>
-  <rect x="154" y="48" width="24" height="44" rx="3" stroke="var(--up, #B91C1C)" stroke-width="1.75"/>
-  <path d="M220 56 V146" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round"/>
-  <rect x="208" y="78" width="24" height="36" rx="3" stroke="var(--down, #065F46)" stroke-width="1.75"/>
-  <g class="illo-float">
-    <path d="M262 40 V124" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round"/>
-    <rect x="250" y="58" width="24" height="42" rx="3" stroke="var(--accent, #C2410C)" stroke-width="1.75"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 320 180"><title>K 線圖</title><path stroke="var(--muted, currentColor)" stroke-linecap="round" stroke-width="1.75" d="M24 152h272"/><path stroke="var(--ink, currentColor)" stroke-linecap="round" stroke-width="1.75" d="M58 36v92"/><rect width="24" height="46" x="46" y="58" stroke="var(--up, #B91C1C)" stroke-width="1.75" rx="3"/><path stroke="var(--ink, currentColor)" stroke-linecap="round" stroke-width="1.75" d="M112 48v92"/><rect width="24" height="40" x="100" y="72" stroke="var(--down, #065F46)" stroke-width="1.75" rx="3"/><path stroke="var(--ink, currentColor)" stroke-linecap="round" stroke-width="1.75" d="M166 28v90"/><rect width="24" height="44" x="154" y="48" stroke="var(--up, #B91C1C)" stroke-width="1.75" rx="3"/><path stroke="var(--ink, currentColor)" stroke-linecap="round" stroke-width="1.75" d="M220 56v90"/><rect width="24" height="36" x="208" y="78" stroke="var(--down, #065F46)" stroke-width="1.75" rx="3"/><g stroke-width="1.75" class="illo-float"><path stroke="var(--ink, currentColor)" stroke-linecap="round" d="M262 40v84"/><rect width="24" height="42" x="250" y="58" stroke="var(--accent, #C2410C)" rx="3"/></g></svg>

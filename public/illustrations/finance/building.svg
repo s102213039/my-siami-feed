@@ -1,10 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
-  <title>建築</title>
-
-    <path d="M8 40 H40" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="10" y="22" width="8" height="18" rx="1" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="20" y="12" width="8" height="28" rx="1" fill="none" stroke="var(--cat-finance, #10B981)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="30" y="18" width="8" height="22" rx="1" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 48 48"><title>建築</title><path stroke="var(--muted, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 40h32"/><rect width="8" height="18" x="10" y="22" stroke="var(--ink, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" rx="1"/><rect width="8" height="28" x="20" y="12" stroke="var(--cat-finance, #10B981)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" rx="1"/><rect width="8" height="22" x="30" y="18" stroke="var(--ink, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" rx="1"/></svg>

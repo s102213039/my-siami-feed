@@ -1,8 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
-  <title>火花</title>
-
-    <path d="M24 8 V40 M8 24 H40 M13 13 L35 35 M35 13 L13 35" fill="none" stroke="var(--cat-ai, #8B5CF6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="24" cy="24" r="3.5" fill="var(--accent, #C2410C)"/>
-  
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 48 48"><title>火花</title><path stroke="var(--cat-ai, #8B5CF6)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M24 8v32M8 24h32M13 13l22 22m0-22L13 35"/><circle cx="24" cy="24" r="3.5" fill="var(--accent, #C2410C)"/></svg>

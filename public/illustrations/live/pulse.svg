@@ -1,7 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
-  <title>脈衝</title>
-
-    <path d="M4 24 H14 L18 14 L24 34 L30 18 L34 24 H44" fill="none" stroke="var(--accent, #C2410C)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 48 48"><title>脈衝</title><path stroke="var(--accent, #C2410C)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 24h10l4-10 6 20 6-16 4 6h10"/></svg>

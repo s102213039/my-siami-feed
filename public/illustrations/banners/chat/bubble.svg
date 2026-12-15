@@ -1,7 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
-  <title>對話泡</title>
-  <rect x="12" y="10" width="30" height="20" rx="8" fill="none" stroke="var(--cat-chat, #3B82F6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M12 22 L4 30 L16 26" fill="none" stroke="var(--cat-chat, #3B82F6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M18 17 H36 M18 23 H30" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 48 48"><title>對話泡</title><rect width="30" height="20" x="12" y="10" stroke="var(--cat-chat, #3B82F6)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" rx="8"/><path stroke="var(--cat-chat, #3B82F6)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="m12 22-8 8 12-4"/><path stroke="var(--muted, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M18 17h18m-18 6h12"/></svg>

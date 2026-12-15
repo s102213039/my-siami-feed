@@ -1,7 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
-  <title>貼文</title>
-  <rect x="7" y="9" width="34" height="30" rx="5" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="16" cy="18" r="4" fill="none" stroke="var(--accent, #B33B0B)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M24 16 H36 M24 22 H32 M12 31 H36" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 48 48"><title>貼文</title><rect width="34" height="30" x="7" y="9" stroke="var(--ink, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" rx="5"/><circle cx="16" cy="18" r="4" stroke="var(--accent, #B33B0B)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/><path stroke="var(--muted, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M24 16h12m-12 6h8m-20 9h24"/></svg>

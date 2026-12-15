@@ -1,12 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" width="100%" height="100%" fill="none">
-  <title>即時動態空狀態：空白貼文</title>
-
-  <rect x="56" y="78" width="220" height="150" rx="20" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  <g class="illo-float">
-    <circle cx="360" cy="156" r="32" fill="none" stroke="var(--accent, #C2410C)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle class="illo-pulse" cx="360" cy="156" r="6" fill="var(--muted, currentColor)"/>
-  </g>
-  <path class="illo-dash" d="M84 150 H248" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 480 320"><title>即時動態空狀態：空白貼文</title><rect width="220" height="150" x="56" y="78" stroke="var(--muted, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" rx="20"/><g class="illo-float"><circle cx="360" cy="156" r="32" stroke="var(--accent, #C2410C)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/><circle cx="360" cy="156" r="6" fill="var(--muted, currentColor)" class="illo-pulse"/></g><path stroke="var(--muted, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M84 150h164" class="illo-dash"/></svg>

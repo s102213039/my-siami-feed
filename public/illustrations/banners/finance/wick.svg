@@ -1,6 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
-  <title>燭芯</title>
-  <path d="M24 6 V42" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="16" y="16" width="16" height="14" rx="2" fill="none" stroke="var(--cat-finance, #10B981)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 48 48"><title>燭芯</title><path stroke="var(--ink, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M24 6v36"/><rect width="16" height="14" x="16" y="16" stroke="var(--cat-finance, #10B981)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" rx="2"/></svg>

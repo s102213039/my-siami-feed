@@ -1,10 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
-  <title>討論串</title>
-
-    <path d="M10 14 H34" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M10 24 H28" fill="none" stroke="var(--cat-chat, #3B82F6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M10 34 H22" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="38" cy="14" r="3" fill="none" stroke="var(--accent, #C2410C)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 48 48"><title>討論串</title><path stroke="var(--ink, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M10 14h24"/><path stroke="var(--cat-chat, #3B82F6)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M10 24h18"/><path stroke="var(--muted, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M10 34h12"/><circle cx="38" cy="14" r="3" stroke="var(--accent, #C2410C)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/></svg>

@@ -1,17 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" width="100%" height="100%" fill="none">
-  <title>AI 趨勢：節點網絡與上升曲線</title>
-
-  <g class="illo-float">
-    <circle cx="150" cy="168" r="22" fill="none" stroke="var(--cat-ai, #8B5CF6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="246" cy="96" r="12" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="292" cy="206" r="16" fill="none" stroke="var(--accent, #C2410C)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="188" cy="250" r="9" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M170 158 L234 104 M168 184 L278 200 M196 244 L164 188" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
-  <path class="illo-dash" d="M360 250 C430 250 440 120 520 132 C600 144 620 78 720 70" fill="none" stroke="var(--accent, #C2410C)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="720" cy="70" r="5" fill="var(--accent, #C2410C)"/>
-  <rect x="500" y="176" width="180" height="112" rx="18" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M528 214 H640 M528 238 H612 M528 262 H588" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 800 360"><title>AI 趨勢：節點網絡與上升曲線</title><g stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" class="illo-float"><circle cx="150" cy="168" r="22" stroke="var(--cat-ai, #8B5CF6)"/><circle cx="246" cy="96" r="12" stroke="var(--ink, currentColor)"/><circle cx="292" cy="206" r="16" stroke="var(--accent, #C2410C)"/><circle cx="188" cy="250" r="9" stroke="var(--muted, currentColor)"/><path stroke="var(--muted, currentColor)" d="m170 158 64-54m-66 80 110 16m-82 44-32-56"/></g><path stroke="var(--accent, #C2410C)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M360 250c70 0 80-130 160-118s100-54 200-62" class="illo-dash"/><circle cx="720" cy="70" r="5" fill="var(--accent, #C2410C)"/><rect width="180" height="112" x="500" y="176" stroke="var(--ink, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" rx="18"/><path stroke="var(--muted, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M528 214h112m-112 24h84m-84 24h60"/></svg>

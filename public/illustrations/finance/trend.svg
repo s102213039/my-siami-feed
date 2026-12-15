@@ -1,8 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="100%" height="100%" fill="none">
-  <title>走勢圖</title>
-  <path d="M28 28 V152 H292" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round"/>
-  <path d="M28 120 H292 M28 88 H292 M28 56 H292" stroke="var(--line, currentColor)" stroke-width="1" stroke-dasharray="3 6"/>
-  <path class="illo-dash" d="M40 132 C78 128 90 96 118 100 C150 104 162 70 190 64 C220 58 236 78 268 40" stroke="var(--cat-finance, #10B981)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle class="illo-pulse" cx="268" cy="40" r="4" fill="var(--accent, #C2410C)"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 320 180"><title>走勢圖</title><path stroke="var(--muted, currentColor)" stroke-linecap="round" stroke-width="1.75" d="M28 28v124h264"/><path stroke="var(--line, currentColor)" stroke-dasharray="3 6" d="M28 120h264M28 88h264M28 56h264"/><path stroke="var(--cat-finance, #10B981)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.25" d="M40 132c38-4 50-36 78-32 32 4 44-30 72-36 30-6 46 14 78-24" class="illo-dash"/><circle cx="268" cy="40" r="4" fill="var(--accent, #C2410C)" class="illo-pulse"/></svg>

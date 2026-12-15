@@ -1,10 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
-  <title>轉傳</title>
-
-    <circle cx="12" cy="24" r="4" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="34" cy="12" r="4" fill="none" stroke="var(--accent, #C2410C)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="34" cy="36" r="4" fill="none" stroke="var(--accent, #C2410C)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M16 22 L30 14 M16 26 L30 34" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 48 48"><title>轉傳</title><circle cx="12" cy="24" r="4" stroke="var(--ink, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/><circle cx="34" cy="12" r="4" stroke="var(--accent, #C2410C)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/><circle cx="34" cy="36" r="4" stroke="var(--accent, #C2410C)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/><path stroke="var(--muted, currentColor)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="m16 22 14-8M16 26l14 8"/></svg>
