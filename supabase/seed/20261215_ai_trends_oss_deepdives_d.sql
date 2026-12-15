@@ -132,4 +132,116 @@ triage_agent 用 transfer_to_sales、transfer_to_refunds 分流，兩邊可 tran
 README 要求正式環境改用 Agents SDK。gh api：stars 22316，MIT，pushed_at 2026-04-15T17:10:28Z。LICENSE 為 MIT，Copyright (c) 2024 OpenAI。無對話儲存、無檢索、無記憶，預設模型 gpt-4o。REPL 不把 response.context_variables 傳回下一輪。README 寫缺函式、引數錯誤或執行錯誤會追加訊息。core.py 只處理名稱不在 function_map。json.loads 失敗與函式例外沒有接住。同一輪多交接只留最後一個。max_turns 以訊息筆數計算。run_and_stream 把累積訊息的 sender 設成進入時的 agent.name，merge 前彈掉 delta 的 sender，交接後 history 可能仍標成起始代理。
 ', 'https://github.com/openai/swarm', timestamptz '2026-12-15 14:05:00+00');
 
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'SWE-agent：模型進容器修 GitHub issue', 'SWE-agent 用一份 YAML 把模型的單次工具呼叫收成容器裡的一條命令，在可重設的 Git 倉庫裡改程式，並以 model.patch 作為提交。', '## 架構
+
+SWE-agent 用一份 YAML 接起模型、命令與 SWE-ReX 環境，讓語言模型自主修 GitHub issue。維護者來自 Princeton 與 Stanford。RunSingle.from_config 建立 DefaultAgent、RetryAgent 或 ShellAgent，環境是 SWEEnv.from_config。run 依序呼叫 env.start()、agent.run()、save_predictions 與 env.close()。
+
+預設映像 python:3.11。start 開啟 deployment 與 bash session，startup_source 為 /root/.bashrc。reset 先 cd /，必要時 copy 倉庫，再執行 git fetch、git status、git restore .、git reset --hard、git checkout 到 base_commit、git clean -fdq。DefaultAgent.setup 安裝工具並寫入 PROBLEM_STATEMENT。預設模板把倉庫放在 uploaded_files、問題放在 pr_description，要求用 bash 重現、只改非測試檔。done 為假時反覆 step()。model.query 經 parse_actions 成為 action 後才執行。格式、封鎖與語法錯誤最多重問 3 次。上下文、費用、連續逾時或 SwerexException 會抽出 patch 並停止。
+
+## 核心模組
+
+命令來自 bundle 的 config.yaml，經 get_function_calling_tool 變成 function schema。預設另加名為 bash 的 BASH_COMMAND。parser 為 function_calling 時，LiteLLMModel._single_query 把 tools 送進 litellm.completion。
+
+預設 bundle 是 registry、edit_anthropic 與 review_on_submit_m。str_replace_editor 的子命令為 view、create、str_replace、insert、undo_edit，state_command 是 _state_anthropic。install 上傳到 /root/tools/<名稱>，bin 加入 PATH。reset 寫 /root/.swe-agent-env 與空的 /root/state.json。SWEEnv.communicate 把字串包成 BashAction 交給 run_in_session，逾時預設 30 秒。check 為 raise 且失敗時先 close deployment。每步後 get_state 解析 /root/state.json。vim 與整句 python、bash 會被 should_block_action 擋下。
+
+## 關鍵程式
+
+FunctionCallingParser.__call__ 要求恰好一個 tool call，否則 FunctionCallingFormatError。_parse_tool_call 用 invoke_format 收成一條 shell。handle_action 把多行參數改成 heredoc 後送進同一個 session。
+
+sweagent/agent/agents.py
+
+```
+        run_action: str = self.tools.guard_multiline_input(step.action).strip()
+        try:
+            step.observation = self._env.communicate(
+                input=run_action,
+                timeout=self.tools.config.execution_timeout,
+                check="raise" if self._always_require_zero_exit_code else "ignore",
+            )
+```
+
+連續逾時 3 次即停。累計超過 1800 秒則阻止下一步。str_replace_editor 改自 Anthropic computer-use 的 edit.py，狀態放在 json。old_str 沒出現退出碼 15，多於一次為 16，與 new_str 相同為 161，唯一才寫回。
+
+review_on_submit_m 的 submit 以 git diff --cached 寫入 /root/model.patch。審查未完時印審查文並把 SUBMIT_STAGE 加一；走完才印 <<SWE_AGENT_SUBMISSION>>。handle_submission 見到記號且 patch 非空，才把 done 設為 True。外層迴圈是：
+
+sweagent/agent/agents.py
+
+```
+        self._chook.on_run_start()
+        step_output = StepOutput()
+        while not step_output.done:
+            step_output = self.step()
+            self.save_trajectory()
+```
+
+## 適用情境
+
+適合已有倉庫、base_commit 與問題敘述，要交出 git diff 的任務。Repo.copy 與 get_reset_commands 讓既有倉庫、本機路徑與 SWE-bench 類資料共用 reset。預設模板假設 Python 倉庫並排除改測試。換 bundle 即換工具，迴圈不變。EnIGMA 請用 0.7，README 寫明 1.0 仍在更新。
+
+## 限制
+
+README 寫明主力已轉到 mini-swe-agent，它已取代 SWE-agent，並建議往後改用。一次只能一個 tool call，重問用盡就以 exit_format 交出當時 diff。迴圈不跑專案測試。str_replace 要求 old_str 逐字且唯一。預設 submit 第一次只做審查。check 為 raise 的失敗會關閉整個 deployment。clone 的 HEAD 是 3ea751c。GitHub API 回報 stargazers_count 為 20984、pushed_at 為 2026-12-14T22:56:36Z、license.spdx_id 為 MIT。LICENSE 為 MIT，著作權人 John Yang、Carlos E. Jimenez、Alexander Wettig、Shunyu Yao、Karthik Narasimhan、Ofir Press，2024。
+', 'https://github.com/SWE-agent/SWE-agent', timestamptz '2026-12-15 14:10:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'LanceDB：以 Lance 表做行程內向量檢索', 'LanceDB 以行程內的 Lance 表存放嵌入與原文，向量走 IVF 或平坦掃描，全文走 BM25，混合查詢再用 RRF 合併名次。', '## 架構
+
+LanceDB 開源核心嵌在應用行程裡。README 寫明核心以 Rust 實作，SDK 有 Python、TypeScript 與 Rust。Embedded 與應用同一行程，資料放本機目錄或物件儲存；分散式索引與搜尋屬於 Enterprise。URI 以 `db://` 開頭時，`ConnectBuilder::execute` 走遠端，其餘交給 `ListingDatabase`。
+
+`Table` 持有 `Arc<dyn BaseTable>` 與 embedding registry。本機 `NativeTable` 包著 `lance::Dataset`，並可掛 namespace client。`TableDefinition` 以 `Physical` 或 `Embedding` 標記欄位，`into_rich_schema` 寫入 metadata 鍵 `lancedb::column_definitions`。底層 Lance 檔把影像、文字、嵌入與中繼資料放在同一張有版本的表。
+
+`Table::vector_search` 等同 `query` 之後的 `nearest_to`。沒有向量索引時對每一列算距離再排序，註解稱為 flat search；已有索引才做近似最近鄰。`QueryRequest` 預設 `prefilter` 為 true。
+
+## 核心模組
+
+`AutoIndex::resolve` 對向量欄位選 `IvfPq`，對能做 B 樹的純量欄位選 `BTree`。向量索引只支援定長浮點清單。`IvfFlat` 用 k-means 分群並記錄重心，查詢先挑分區再比原始向量。分區數預設約為列數平方根，`sample_rate` 預設 256，最多 50 輪。`IvfPq`、`IvfSq`、`IvfRq` 再做量化；`IvfHnswPq`、`IvfHnswSq`、`IvfHnswFlat` 在分區內建 HNSW。PQ 子向量數預設為維度除以 16，不能整除則除以 8。`Index::FTS` 使用 BM25，區塊預設 128，256 使用實驗性 FTS V3。純量側還有 Bitmap、LabelList、ZoneMap、NGram、BloomFilter、RTree 與外掛。
+
+`prepare_index` 只接受單一欄位，複合索引回 Schema 錯誤。未命名時一般欄位加 `_idx`。`build_index` 呼叫 `dataset.create_index_builder`，預設訓練；向量索引不支援 `train(false)`。`NativeTable` 建索引在呼叫返回前完成。距離預設 `L2`。`Cosine` 範圍 [0, 2]，零向量可能不被回傳。另有 `Dot` 與 `Hamming`。`ApproxMode` 目前只作用於 RQ 索引與 HNSW 子索引的預過濾搜尋。
+
+## 關鍵程式
+
+`nearest_to` 把輸入收成 `VectorQuery`。尚未指定筆數時寫入 `DEFAULT_TOP_K`，常數是 10。`add_query_vector` 轉成 Float32，拒絕 null 與非有限值。
+
+rust/lancedb/src/query.rs
+
+```
+    pub fn nearest_to(self, vector: impl IntoQueryVector) -> Result<VectorQuery> {
+        let mut vector_query = self.into_vector();
+        vector_query.request.add_query_vector(vector)?;
+
+        if vector_query.request.base.limit.is_none() {
+            vector_query.request.base.limit = Some(DEFAULT_TOP_K);
+        }
+
+        Ok(vector_query)
+    }
+```
+
+同時有全文條件時，`run_hybrid` 以 `try_join` 並行兩腿，保留 `_rowid`，offset 留到融合後。預設 `RRFReranker` 的 k 為 60，分數是各腿 `1/(k+rank)` 的加總。只有向量時，`execute_query` 在主分支、未釘版本且沒有 RTE 寫入規格時可推到 `query_table`；`order_by`、`scan_in_order`、`approx_mode`、`search_effort` 表達不了就留在本機。本機由 `create_plan_canonical` 產生 DataFusion `ExecutionPlan`，再串成 `RecordBatch`。有 RTE 規格且未關 `use_rte` 時改走 `lsm::create_lsm_plan`。否則開 `Scanner`，k 為 limit 加 offset，並經 `clamp_vector_top_k` 不超過存活列數。`use_index` 預設 true。
+
+rust/lancedb/src/table/query.rs
+
+```
+    let mut scanner: Scanner = ds_ref.scan();
+
+    if let (Some(vq), Some(query_vector), Some((column, vector_type, element_type))) =
+        (vector_query, query_vector, vector_column)
+    {
+        let is_binary = matches!(element_type, DataType::UInt8);
+        let requested_top_k = base
+            .limit
+            .unwrap_or(DEFAULT_TOP_K)
+            .saturating_add(base.offset.unwrap_or(0));
+        // Lance allocates candidates from k; no search can return more rows than the table.
+        let top_k = clamp_vector_top_k(&ds_ref, requested_top_k).await?;
+```
+
+## 適用情境
+
+適合嵌入、原文與結構化欄位共存在一張版本化 Lance 表，檢索庫隨應用部署。README 的快速開始用本機目錄或 `s3://` 建表，`add_columns` 追加特徵而不重寫，再以 SQL 過濾搭配向量搜尋。刪除、`tags.create` 釘版本，以及 `StreamingDataset` 送進 PyTorch，都在同一張表。數十萬筆以內可先 flat search；更大再對向量建 IVF、對過濾欄建 BTree 或 Bitmap。BM25 與向量並用時，以 RRF 在行程內合併兩腿名次。
+
+## 限制
+
+向量與混合查詢不支援游標分頁，也不支援 `total_hits`。row id 不穩定，註解指向 issue 1120；offset 只對目前版本有效。複合索引尚未支援，向量索引不能空建再訓練。大表上的 `IvfFlat` 訓練既慢又吃記憶體。FTS 的 JSON 三元組格式錯誤時，註解寫明目前 Lance 依賴可能 panic（lance issue 8812）。`scan_in_order(true)` 會關閉純量索引計畫。`optimize` 註解建議新增或修改達十萬列，或寫入超過二十次再整理。`prewarm_data` 在 `NativeTable` 回 `NotSupported`。未啟用 `remote` 時，`db://` 在 `execute_remote` 失敗。
+', 'https://github.com/lancedb/lancedb', timestamptz '2026-12-15 14:15:00+00');
+
 COMMIT;
