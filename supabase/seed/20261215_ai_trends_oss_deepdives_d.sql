@@ -71,25 +71,23 @@ LocalPythonExecutor 的說明寫明它不是安全沙箱。README Security 節�
 
 INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Swarm：函式回傳即交接的輕量編排', 'OpenAI 教學用的輕量多代理框架。Agent 以回傳另一個 Agent 的函式完成交接，客戶端迴圈呼叫 Chat Completions 並執行工具，兩次呼叫之間不保存狀態。', '## 架構
 
-Swarm 是 OpenAI Solution team 的教學用多代理框架。gh api 的 description 寫 educational framework。README 標 experimental、educational，並寫明已由 OpenAI Agents SDK 取代，正式用途應改用後者。
+Swarm 是 OpenAI Solution team 的教學框架。README 標 experimental、educational，並寫明已由 OpenAI Agents SDK 取代。入口只匯出 Swarm、Agent、Response。pyproject.toml 只有 setuptools，openai 與 pydantic 見於 import。
 
-執行在客戶端。Swarm.__init__ 沒收到 client 就建立 openai.OpenAI()，模型呼叫走 chat.completions.create。README 寫明與 Assistants API 無關，兩次 run() 之間不存對話。下一輪要由呼叫端再送 messages、最後的 agent 與 context_variables。repl.py 的 run_demo_loop 讀一行輸入，呼叫 client.run，再把 messages 與 agent 換成回應裡的值。
-
-原語是 Agent 與交接，沒有獨立路由器。Agent 是 pydantic BaseModel：name 預設 Agent，model 預設 gpt-4o，instructions 可為字串或 callable，functions 預設空清單，parallel_tool_calls 預設 True。交接是函式回傳 Agent，或回傳帶 value、agent、context_variables 的 Result。run() 回 Response：這次新增的 messages、最後的 agent、合併後的 context_variables。
+未傳 client 就建立 OpenAI()，呼叫 chat.completions.create。與 Assistants API 無關，兩次 run() 之間不存狀態。run_demo_loop 把 response.messages 接回清單，agent 換成 response.agent。Agent 是 pydantic 模型，model 預設 gpt-4o，instructions 可為字串或函式，parallel_tool_calls 預設 True。沒有獨立路由器。交接是函式回傳 Agent 或 Result（value、agent、context_variables）。Response 帶回新增 messages、最後的 agent 與 context。
 
 ## 核心模組
 
-get_chat_completion 只把目前 agent 的 instructions 放進第一則 system，再接 history。instructions 若可呼叫，一律傳入包成 defaultdict(str) 的 context_variables，缺鍵是空字串。tools 來自 function_to_json：docstring 當 description，無預設值進 required。名為 context_variables 的參數會從 schema 刪除。handle_tool_calls 以 for 迴圈依序執行，沒有另開執行緒。
+get_chat_completion 把目前 instructions 做成唯一 system，再接 history。callable 一律傳入 defaultdict(str)，缺鍵為空字串。README 寫此參數可選，程式不看簽名。function_to_json 用 inspect.signature：docstring 當 description，無預設值進 required。型別只收 str、int、float、bool、list、dict、None，其餘當 string。context_variables 會從 schema 刪除。parallel_tool_calls 只在有工具時送給 API，本機 for 迴圈依序執行。
 
-查表鍵是函式 __name__。找不到就追加 tool 訊息，內容為 Error: Tool 加上名稱與 not found。找得到就 json.loads 引數，並在參數名含 context_variables 時塞入 run() 那份 dict。handle_function_result 用 match：Result 原樣返回；Agent 包成 Result，value 是助手名字的 JSON；其他值 str()，失敗拋 TypeError。同一輪多個交接只留最後一個 agent。
+handle_tool_calls 以 __name__ 查表。找不到就寫入 Error: Tool {name} not found. 並繼續。找到則 json.loads，必要時注入 run() 的普通 dict。Result 原樣返回；Agent 收成 Result，value 為助手名字的 JSON；其他值轉字串，失敗拋 TypeError。context 以 update 合併，後寫覆蓋，空 dict 不刪鍵。有 agent 就覆寫，同一輪只留最後一次交接。
 
-run 先 deepcopy messages 與 context_variables。新增訊息數小於 max_turns（預設 float("inf")）且 active_agent 為真才繼續。沒有 tool_calls 或 execute_tools 為 False 就停。回傳只有這次新增的 history，不含舊歷史與臨時 system。
+run 先 deepcopy。新增訊息數小於 max_turns（預設無限）且 active_agent 為真才繼續。計數含工具結果；README 稱此參數為 conversational turns。無 tool_calls 或 execute_tools 為 False 就停，後者有 test_execute_tools_false。交接後用新 agent 再呼叫。回傳 history[init_len:]，不含舊歷史與 system。stream=True 時回傳產生器。
 
 ## 關鍵程式
 
 swarm/core.py
 
-```python
+```
     def handle_function_result(self, result, debug) -> Result:
         match result:
             case Result() as result:
@@ -102,11 +100,11 @@ swarm/core.py
                 )
 ```
 
-函式回傳 Agent 時，tool 內容只有助手名字的 JSON。test_handoff 讓假客戶端先回傳 transfer_to_agent2，再斷言 response.agent 是 agent2。
+回傳 Agent 時，tool 內容只有助手名字的 JSON。test_handoff 斷言隨後換成 agent2。
 
 swarm/core.py
 
-```python
+```
             if not message.tool_calls or not execute_tools:
                 debug_print(debug, "Ending turn.")
                 break
@@ -121,17 +119,17 @@ swarm/core.py
                 active_agent = partial_response.agent
 ```
 
-沒有工具或 execute_tools 為 False 就 break。否則執行工具，並用最後一個交接改 active_agent。下一圈改用新 instructions，history 仍留著上一手訊息。
+無工具或關閉執行就 break；否則跑工具並改 active_agent，下一圈換 instructions，歷史保留。
 
 ## 適用情境
 
-README 把適合的情況寫成：能力與指令多到塞不進單一 prompt，又要把編排留在客戶端以便測試。examples/basic/agent_handoff.py 裡，English Agent 只說英文，Spanish Agent 只說西班牙文。transfer_to_spanish_agent 的 docstring 寫要立刻轉交西語使用者，本體只 return spanish_agent。triage 例子用 transfer_to_sales、transfer_to_refunds 與 transfer_back_to_triage。要同時回傳字串、換人並改上下文時，README 用 Result。run_demo_loop 會把最後的 agent 留到下一句輸入。
+README 指向多組指令難以塞進單一 prompt、又要在客戶端測試的情況。agent_handoff.py 的 transfer_to_spanish_agent 只 return spanish_agent，docstring 為 Transfer spanish speaking users immediately.。兩邊 instructions 分別要求只說英語或只說西語。
+
+triage_agent 用 transfer_to_sales、transfer_to_refunds 分流，兩邊可 transfer_back_to_triage。process_refund 與 apply_discount 回傳字串。docstring 要求 item_id 形如 item_... 並先確認，整段進入工具 description。evals.py 以 execute_tools=False 檢查函式名，另一測試呼叫 evaluate_with_llm_bool。context_variables.py 以 name、user_id 餵給 instructions 與工具，不進 schema；缺 name 時用 User。README 用 Result 同時帶回字串、代理與上下文。
 
 ## 限制
 
-README 將倉庫標成教學實作，正式環境指向 Agents SDK。本次 gh api 為 stars 22316、SPDX MIT、pushed_at 2026-04-15T17:10:28Z。LICENSE 是 MIT，著作權行 Copyright (c) 2024 OpenAI。
-
-函式庫不保存對話，沒有檢索，也沒有內建記憶。預設模型是 gpt-4o。未傳 client 會建構 OpenAI()。run_demo_loop 下一輪仍傳入最初的 context_variables，沒有改用 response.context_variables。README 寫缺函式、引數錯誤或執行錯誤都會追加訊息；core.py 只處理名稱不在 function_map 的情況。json.loads 失敗與函式例外沒有接住。max_turns 以訊息筆數計算。串流路徑把累積訊息的 sender 設成進入時的 agent.name，交接後寫入 history 的 sender 可能仍是起始代理。
+README 要求正式環境改用 Agents SDK。gh api：stars 22316，MIT，pushed_at 2026-04-15T17:10:28Z。LICENSE 為 MIT，Copyright (c) 2024 OpenAI。無對話儲存、無檢索、無記憶，預設模型 gpt-4o。REPL 不把 response.context_variables 傳回下一輪。README 寫缺函式、引數錯誤或執行錯誤會追加訊息。core.py 只處理名稱不在 function_map。json.loads 失敗與函式例外沒有接住。同一輪多交接只留最後一個。max_turns 以訊息筆數計算。run_and_stream 把累積訊息的 sender 設成進入時的 agent.name，merge 前彈掉 delta 的 sender，交接後 history 可能仍標成起始代理。
 ', 'https://github.com/openai/swarm', timestamptz '2026-12-15 14:05:00+00');
 
 COMMIT;
