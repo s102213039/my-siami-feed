@@ -10,23 +10,6 @@ const monthDayFormatter = new Intl.DateTimeFormat('zh-TW', {
   day: 'numeric',
 });
 
-const dateFormatter = new Intl.DateTimeFormat('zh-TW', {
-  timeZone: TAIPEI_TIME_ZONE,
-  year: 'numeric',
-  month: 'numeric',
-  day: 'numeric',
-});
-
-const dateTimeFormatter = new Intl.DateTimeFormat('zh-TW', {
-  timeZone: TAIPEI_TIME_ZONE,
-  year: 'numeric',
-  month: 'numeric',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-
 export function getTaipeiDateKey(iso: string | Date): string {
   return dateKeyFormatter.format(typeof iso === 'string' ? new Date(iso) : iso);
 }
@@ -40,10 +23,31 @@ export function formatTaipeiMonthDay(dateKey: string): string {
   return monthDayFormatter.format(date);
 }
 
-export function formatTaipeiDate(iso: string | Date): string {
-  return dateFormatter.format(typeof iso === 'string' ? new Date(iso) : iso);
+const postedOnFormatter = new Intl.DateTimeFormat('zh-TW', {
+  timeZone: TAIPEI_TIME_ZONE,
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+});
+
+const dateTimeFormatter = new Intl.DateTimeFormat('zh-TW', {
+  timeZone: TAIPEI_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+export function formatTaipeiDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return postedOnFormatter.format(date);
 }
 
-export function formatTaipeiDateTime(iso: string | Date): string {
-  return dateTimeFormatter.format(typeof iso === 'string' ? new Date(iso) : iso);
+export function formatTaipeiDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return dateTimeFormatter.format(date);
 }

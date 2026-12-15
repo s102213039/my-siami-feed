@@ -11,9 +11,11 @@ export default async function Home() {
       initialPosts={initialData.posts}
       initialCategories={initialData.categories}
       initialCommentCounts={initialData.commentCounts}
+      initialPostsHasMore={initialData.postsHasMore}
       initialStockQuotes={initialData.stockQuotes}
       initialTodayDateKey={initialData.todayDateKey}
       initialDataLoaded={initialData.initialDataLoaded}
+      initialCategoriesLoaded={initialData.initialCategoriesLoaded}
       initialQuotesLoaded={initialData.initialQuotesLoaded}
     />
   );

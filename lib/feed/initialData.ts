@@ -1,48 +1,53 @@
-import { createClient } from '@supabase/supabase-js';
 import { getTodayTaipeiDateKey } from '@/lib/dates/taipei';
 import { fetchStockQuotes, type StockQuote } from '@/lib/market/stockQuotes';
-import type { Category, Post, SupabasePostRow } from '@/lib/types';
+import { morePostsRemain, postRange, readEmbeddedCommentCount } from '@/lib/posts/paging';
+import { formatCategoryRow, formatPostRow } from '@/lib/posts/rows';
+import { createServerSupabaseClient } from '@/lib/supabase-server';
+import type { Category, Post } from '@/lib/types';
 
-export const POST_FETCH_LIMIT = 200;
+export const POST_SELECT = `
+  id,
+  title,
+  summary,
+  content,
+  detail,
+  type,
+  category_id,
+  created_at,
+  source_url,
+  categories (
+    name,
+    slug,
+    color_code
+  ),
+  comments(count)
+`;
+
 const SSR_TIMEOUT_MS = 3500;
 
 export interface InitialFeedData {
   posts: Post[];
   categories: Category[];
   commentCounts: Record<string, number>;
+  postsHasMore: boolean;
   stockQuotes: StockQuote[];
   todayDateKey: string;
   initialDataLoaded: boolean;
+  initialCategoriesLoaded: boolean;
   initialQuotesLoaded: boolean;
 }
 
-export function formatSupabasePost(item: SupabasePostRow): Post {
-  const category = Array.isArray(item.categories)
-    ? item.categories[0]
-    : item.categories;
-
-  return {
-    id: item.id,
-    category_id: item.category_id || undefined,
-    category_slug: category?.slug,
-    title: item.title,
-    summary: item.summary,
-    content: item.content || undefined,
-    detail: item.detail || undefined,
-    type: item.type,
-    category_name: category?.name || '未分類',
-    category_color: category?.color_code || '#94a3b8',
-    created_at: item.created_at,
-    source_url: item.source_url || undefined,
-    image_url: item.image_url || undefined,
-  };
-}
+type QueryResult = {
+  data: unknown[] | null;
+  count?: number | null;
+  error: unknown;
+};
 
 function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([
     promise.finally(() => {
-      if (timer) clearTimeout(timer);
+      clearTimeout(timer);
     }),
     new Promise<T>((resolve) => {
       timer = setTimeout(() => resolve(fallback), ms);
@@ -50,27 +55,30 @@ function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T
   ]);
 }
 
-function createPublicServerSupabaseClient() {
+function getServerSupabaseClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
   if (!supabaseUrl || !supabaseAnonKey) {
     return null;
   }
 
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      persistSession: false,
-    },
-  });
+  try {
+    return createServerSupabaseClient();
+  } catch {
+    return null;
+  }
 }
 
-export async function loadInitialFeedData(): Promise<InitialFeedData> {
+export async function loadInitialFeedData(options?: {
+  timeoutMs?: number;
+}): Promise<InitialFeedData> {
+  const timeoutMs = options?.timeoutMs ?? SSR_TIMEOUT_MS;
   const todayDateKey = getTodayTaipeiDateKey();
-  const supabase = createPublicServerSupabaseClient();
+  const supabase = getServerSupabaseClient();
 
   const quotesPromise = withTimeout(
     fetchStockQuotes().catch(() => [] as StockQuote[]),
-    SSR_TIMEOUT_MS,
+    timeoutMs,
     [] as StockQuote[]
   );
 
@@ -81,48 +89,37 @@ export async function loadInitialFeedData(): Promise<InitialFeedData> {
       posts: [],
       categories: [],
       commentCounts: {},
+      postsHasMore: false,
       stockQuotes: hasValidQuotes ? quotes : [],
       todayDateKey,
       initialDataLoaded: false,
+      initialCategoriesLoaded: false,
       initialQuotesLoaded: hasValidQuotes,
     };
   }
 
-  const postsPromise = withTimeout(
+  const { from, to } = postRange(0);
+
+  const postsPromise = withTimeout<QueryResult>(
     Promise.resolve(
       supabase
         .from('posts')
-        .select(`
-          id,
-          title,
-          summary,
-          content,
-          detail,
-          type,
-          category_id,
-          created_at,
-          source_url,
-          categories (
-            name,
-            slug,
-            color_code
-          )
-        `)
+        .select(POST_SELECT, { count: 'exact' })
         .order('created_at', { ascending: false })
-        .limit(POST_FETCH_LIMIT)
-    ).catch((error: unknown) => ({ data: null, error })),
-    SSR_TIMEOUT_MS,
-    { data: null, error: new Error('Posts query timed out') }
+        .range(from, to)
+    ).catch((error: unknown) => ({ data: null, count: null, error })),
+    timeoutMs,
+    { data: null, count: null, error: new Error('Posts query timed out') }
   );
 
-  const categoriesPromise = withTimeout(
+  const categoriesPromise = withTimeout<QueryResult>(
     Promise.resolve(
       supabase
         .from('categories')
         .select('id,name,slug,color_code')
         .order('name', { ascending: true })
     ).catch((error: unknown) => ({ data: null, error })),
-    SSR_TIMEOUT_MS,
+    timeoutMs,
     { data: null, error: new Error('Categories query timed out') }
   );
 
@@ -133,37 +130,28 @@ export async function loadInitialFeedData(): Promise<InitialFeedData> {
   ]);
 
   const initialDataLoaded = !postsResult.error && Array.isArray(postsResult.data);
-  const posts = initialDataLoaded
-    ? (postsResult.data as unknown as SupabasePostRow[]).map(formatSupabasePost)
-    : [];
-  const categories = !categoriesResult.error && Array.isArray(categoriesResult.data)
-    ? (categoriesResult.data as Category[])
-    : [];
+  const rawPosts = initialDataLoaded && postsResult.data ? postsResult.data : [];
+  const posts: Post[] = [];
+  const commentCounts: Record<string, number> = {};
 
-  let commentCounts: Record<string, number> = {};
-  if (posts.length > 0) {
-    const postIds = posts.map((post) => post.id);
-    const commentsResult = await withTimeout(
-      Promise.resolve(
-        supabase
-          .from('comments')
-          .select('post_id')
-          .in('post_id', postIds)
-      ).catch((error: unknown) => ({ data: null, error })),
-      SSR_TIMEOUT_MS,
-      { data: null, error: new Error('Comments query timed out') }
-    );
-
-    if (!commentsResult.error && Array.isArray(commentsResult.data)) {
-      commentCounts = commentsResult.data.reduce<Record<string, number>>((acc, row) => {
-        const postId = row.post_id as string | null;
-        if (postId) {
-          acc[postId] = (acc[postId] ?? 0) + 1;
-        }
-        return acc;
-      }, {});
-    }
+  for (const row of rawPosts) {
+    const post = formatPostRow(row);
+    if (!post) continue;
+    posts.push(post);
+    commentCounts[post.id] = readEmbeddedCommentCount(row);
   }
+
+  const postsHasMore = initialDataLoaded
+    ? morePostsRemain(0, posts.length, postsResult.count ?? null)
+    : false;
+
+  const initialCategoriesLoaded = !categoriesResult.error && Array.isArray(categoriesResult.data);
+  const categories = initialCategoriesLoaded && categoriesResult.data
+    ? categoriesResult.data.flatMap((row) => {
+        const category = formatCategoryRow(row);
+        return category ? [category] : [];
+      })
+    : [];
 
   const hasValidQuotes = quotes.some((quote) => !quote.error);
 
@@ -171,9 +159,11 @@ export async function loadInitialFeedData(): Promise<InitialFeedData> {
     posts,
     categories,
     commentCounts,
+    postsHasMore,
     stockQuotes: hasValidQuotes ? quotes : [],
     todayDateKey,
     initialDataLoaded,
+    initialCategoriesLoaded,
     initialQuotesLoaded: hasValidQuotes,
   };
 }
