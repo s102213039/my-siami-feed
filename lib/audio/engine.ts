@@ -1,8 +1,8 @@
-import { startSampleCapture, type SampleCapture } from './capture';
-import type { ScoreNote } from './generative';
-import { ambientBusGain } from './playlist';
-import { defaultSynthPatch, type SynthPatch } from './patch';
-import { SOUND_PRESETS, type SoundId, type ToneStep } from './presets';
+import { startSampleCapture, type SampleCapture } from './capture.ts';
+import type { ScoreNote } from './generative.ts';
+import { ambientBusGain } from './playlist.ts';
+import { defaultSynthPatch, type SynthPatch } from './patch.ts';
+import { SOUND_PRESETS, type SoundId, type ToneStep } from './presets.ts';
 import {
   canPlayDecorative,
   clampVolume,
@@ -10,8 +10,8 @@ import {
   parseAudioSettings,
   serializeAudioSettings,
   AUDIO_STORAGE_KEY,
-} from './settings';
-import type { SonificationNote } from './sonify';
+} from './settings.ts';
+import type { SonificationNote } from './sonify.ts';
 import {
   playPanned,
   releaseLiveVoice,
@@ -19,8 +19,8 @@ import {
   startLiveVoice,
   type LiveVoice,
   type StudioHit,
-} from './studioNodes';
-import { encodeWav } from './wav';
+} from './studioNodes.ts';
+import { encodeWav } from './wav.ts';
 
 export type { StudioHit };
 
