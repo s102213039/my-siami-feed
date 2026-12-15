@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { Clock, ExternalLink, MessageCircle } from 'lucide-react';
 import ListenArticle from '@/components/audio/ListenArticle';
 import { formatTaipeiDate } from '@/lib/dates/taipei';
@@ -120,6 +120,8 @@ export default function PostCard({
     onToggle,
     children,
 }: PostCardProps) {
+    const headingId = useId();
+    const discussionId = useId();
     const typeLabel = type === 'news' ? '新聞' : '留言';
     const safeSourceUrl = safeHttpUrl(sourceUrl);
     const detailContent = detail?.trim();
@@ -131,7 +133,10 @@ export default function PostCard({
     );
 
     return (
-        <div className="group relative mb-4 break-inside-avoid rounded-xl border border-line bg-surface p-4 shadow-md transition-all hover:border-accent hover:bg-elevated sm:p-6">
+        <article
+            aria-labelledby={headingId}
+            className="group relative mb-4 break-inside-avoid rounded-xl border border-line bg-surface p-4 shadow-md transition-all hover:border-accent hover:bg-elevated sm:p-6"
+        >
             <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span
                     className={`rounded-full border px-2 py-0.5 text-[10px] font-medium text-ink ${categoryBorderClass(categoryColor)}`}
@@ -147,12 +152,13 @@ export default function PostCard({
                 </time>
             </div>
 
-            <h3 className="mb-2 break-words text-xl font-semibold text-ink">
+            <h3 id={headingId} className="mb-2 break-words text-xl font-semibold text-ink">
                 <button
                     type="button"
                     onClick={onToggle}
                     aria-expanded={isExpanded}
-                    className="text-left transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    aria-controls={isExpanded && children ? discussionId : undefined}
+                    className="rounded text-left transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                     {title}
                 </button>
@@ -200,7 +206,8 @@ export default function PostCard({
                     type="button"
                     onClick={onToggle}
                     aria-expanded={isExpanded}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-muted transition hover:bg-elevated hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    aria-controls={isExpanded && children ? discussionId : undefined}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-muted transition hover:bg-elevated hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                     <MessageCircle size={14} aria-hidden="true" />
                     {isExpanded ? '收合討論' : `展開討論 (${commentCount})`}
@@ -214,10 +221,10 @@ export default function PostCard({
                         href={safeSourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-accent transition hover:bg-elevated hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                        aria-label={`閱讀來源：${title}（另開新視窗）`}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-accent transition hover:bg-elevated hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
                         閱讀來源
-                        <span className="sr-only">（另開視窗）</span>
                         <ExternalLink size={12} aria-hidden="true" />
                     </a>
                 )}
@@ -228,10 +235,10 @@ export default function PostCard({
             </div>
 
             {isExpanded && children && (
-                <div className="mt-5 border-t border-line pt-5">
+                <div id={discussionId} className="mt-5 border-t border-line pt-5">
                     {children}
                 </div>
             )}
-        </div>
+        </article>
     );
 }
