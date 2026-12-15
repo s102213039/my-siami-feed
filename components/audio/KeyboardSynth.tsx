@@ -82,6 +82,7 @@ export default function KeyboardSynth() {
               key={note.key}
               type="button"
               aria-label={`${note.name}，鍵盤 ${note.key.toUpperCase()}`}
+              aria-pressed={down}
               onPointerDown={(event) => {
                 press(note.key, note.hz);
                 try {

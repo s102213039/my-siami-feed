@@ -42,6 +42,7 @@ export default function WavRecorder() {
       <button
         type="button"
         onClick={toggle}
+        aria-pressed={snapshot.recording}
         className="mt-4 rounded-full bg-[#ff7447] px-4 py-2 text-sm font-semibold text-white hover:bg-[#ff8b63]"
       >
         {snapshot.recording ? '停止並下載 WAV' : '開始錄音'}
