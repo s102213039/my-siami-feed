@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { marketQuoteQuerySchema } from '@/lib/api/schemas';
 import { apiError } from '@/lib/http/jsonResponse';
-import { allowPublicRead } from '@/lib/comments/rateLimit';
+import { PUBLIC_READ_LIMIT } from '@/lib/comments/rateLimit';
+import { allowRateLimit } from '@/lib/comments/sharedRateLimit';
 import { clientAddress } from '@/lib/http/clientAddress';
 import { fetchStockQuotes } from '@/lib/market/stockQuotes';
 
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
   }
 
   const caller = clientAddress(request.headers);
-  if (!allowPublicRead(caller)) {
+  if (!await allowRateLimit({ bucket: 'quote', key: caller, limit: PUBLIC_READ_LIMIT })) {
     return apiError('GET /api/market-quotes', 'RATE_LIMITED', 'Too many requests', 429, {
       headers: { 'Retry-After': '60' },
     });

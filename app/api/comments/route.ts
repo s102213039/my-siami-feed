@@ -3,7 +3,8 @@ import { clientAddress } from '@/lib/http/clientAddress';
 import { apiError, privateJson } from '@/lib/http/jsonResponse';
 import { fetchMarketQuote, generateCommentReply } from '@/lib/ai/commentReply';
 import { COMMENT_PAGE_SIZE, readCommentOffset } from '@/lib/comments/paging';
-import { allowCommentPost } from '@/lib/comments/rateLimit';
+import { COMMENT_POST_LIMIT } from '@/lib/comments/rateLimit';
+import { allowRateLimit } from '@/lib/comments/sharedRateLimit';
 import { isComment, formatPostRow } from '@/lib/posts/rows';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { cleanText } from '@/lib/text/cleanText';
@@ -95,7 +96,7 @@ export async function POST(request: Request) {
 
   const caller = clientAddress(request.headers);
 
-  if (!allowCommentPost(caller)) {
+  if (!await allowRateLimit({ bucket: 'comment', key: caller, limit: COMMENT_POST_LIMIT })) {
     return apiError('POST /api/comments', 'RATE_LIMITED', 'Too many comments', 429, {
       headers: { 'Retry-After': '60' },
     });
