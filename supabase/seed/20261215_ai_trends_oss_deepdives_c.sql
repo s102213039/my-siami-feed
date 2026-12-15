@@ -1,8 +1,8 @@
 BEGIN;
 
--- 2026-12-15 第三批 AI 開源深度解析，前三組共九篇。
--- SGLang、Ollama、ComfyUI、Dify、Haystack 已在既有 seed，這批不重複。
--- 架構與程式片段來自當日淺層 clone 後打開的原始碼。
+-- 2026-12-15 第三批 AI 開源深度解析，十二篇。
+-- SGLang、Ollama、ComfyUI、Dify、Haystack 已在既有 seed，這批改寫其他專案。
+-- 架構與程式片段來自當日淺層 clone 後打開的原始碼。Letta 的記憶路徑來自 archive 提交 56ba9c2。
 
 INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Candle：Rust 極簡機器學習框架', 'Candle 是 Rust 機器學習框架，Tensor 能在 CPU、CUDA 與 Metal 上運算。它以 safetensors 載入權重，並內建 LLaMA 推論。', '## 架構
 
@@ -579,5 +579,188 @@ mineru/model/layout/pp_doclayout_v2_onnx.py
 
 `LICENSE.md` 以 Apache License 2.0 為底。合併計算的月活躍用戶超過 1 億，或月收入超過 2000 萬美元，須另取得商業授權；對第三方提供線上服務必須標明使用 MinerU，否則授權終止。頁範圍只支援 PDF。Office、HTML、MHTML、CSV、EPUB、OFD 只能整份 flash。加密或損壞的 PDF 在打開時失敗。lexsort 之後後處理仍會重排。Torch 另有 `DEFAULT_CLASS_ORDER`。LLM 增強只作用於 PDF。high 與 xhigh 需要 VLM。Hugging Face 示範只有 flash 與 basic；非 NVIDIA 的 Docker 部署尚待更新。
 ', 'https://github.com/opendatalab/MinerU', timestamptz '2026-12-15 13:40:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Letta archive 的三層有狀態記憶', 'main 在 2026-10-18 只剩說明頁。archive 的退役 V1 把 persona 與 human 編成系統提示，舊對話用混合檢索，長文寫成可搜尋的 passage。', '## 架構
+
+此倉 GitHub 的 pushed_at 是 2026-10-18，stars 25743，授權 Apache-2.0。當天 main 只改 README，並寫現行程式在 letta-ai/letta-code。AGENTS.md 寫 main 是落地頁，退役 V1 在 archive。下面的記憶路徑來自 archive 提交 56ba9c25552605eec89de8ed3dc6394b625c1993，時間 2026-08-14，該分支不再修補。
+
+memgpt_chat.py 把記憶分成三層。核心記憶常駐系統提示，ChatMemory 預設建立 persona 與 human，模型用 core_memory_append 與 core_memory_replace 改寫。回想記憶是訊息庫，視窗只留近期訊息，其餘靠 conversation_search。檔案記憶在上下文外，用 archival_memory_insert 寫入、archival_memory_search 讀回。提示寫明核心記憶沒有搜尋工具，因為它一直在系統訊息裡。
+
+組請求時先取訊息總數與 passage 總數，再重載 block，由 Memory.compile 畫出記憶字串。模板與這段字串都已在現行系統訊息裡就跳過。否則填入佔位符 {CORE_MEMORY}。IN_CONTEXT_MEMORY_KEYWORD 的值是 CORE_MEMORY。total_tokens 超過 context_window 時，以 force=True 呼叫 Summarizer.summarize。
+
+## 核心模組
+
+Block 帶 label、value、description、read_only 與 limit。預設 limit 是 CORE_MEMORY_BLOCK_CHAR_LIMIT，常數 100000。persona 與 human 另有 20000 的常數，ChatMemory 建構時用的是 100000。core_memory_append 只做字串拼接，這條路徑沒有依 limit 拒絕。
+
+compile 依型別分叉。react_agent 與 workflow_agent 不輸出記憶區塊。git_enabled 只渲染 label 以 system/ 開頭的區塊。sleeptime_agent、memgpt_v2_agent、letta_v1_agent 且 model_endpoint_type 為 anthropic 時，value 逐行加行號。其餘是標準 XML。
+
+append 與 replace 遇到 read_only 就丟 READ_ONLY_BLOCK_EDIT_ERROR。replace 要求 old_content 是 value 的子字串。編譯結果已在系統訊息就跳過重編譯。
+
+insert_passage 不切塊。有 embedding_config 才算嵌入，否則 embedding 存 None，列仍寫 SQL。vector_db_provider 為 TPUF 時雙寫 Turbopuffer。執行器接著以 force=True 重建系統提示，函式回傳 None。base.py 的說明寫會回傳插入 id。空白 query 回空列表。單一 TPUF archive 的 search_mode 固定 hybrid，多個 archive 會 ValueError。標籤在 SQL limit 之後用 Python 過濾。top_k 省略時用 RETRIEVAL_QUERY_DEFAULT_PAGE_SIZE，值是 5。
+
+## 關鍵程式
+
+letta/schemas/memory.py
+
+```python
+        if not is_react:
+            if self.git_enabled:
+                # Git-enabled: structured self + memory rendering
+                self._render_memory_blocks_git(s)
+            elif is_line_numbered:
+                self._render_memory_blocks_line_numbered(s)
+            else:
+                self._render_memory_blocks_standard(s)
+```
+
+letta/services/tool_executor/core_tool_executor.py
+
+```python
+    async def archival_memory_insert(
+        self, agent_state: AgentState, actor: User, content: str, tags: Optional[list[str]] = None
+    ) -> Optional[str]:
+        await self.passage_manager.insert_passage(
+            agent_state=agent_state,
+            text=content,
+            actor=actor,
+            tags=tags,
+        )
+        await self.agent_manager.rebuild_system_prompt_async(agent_id=agent_state.id, actor=actor, force=True)
+        return None
+```
+
+## 適用情境
+
+身份與使用者偏好放核心區塊，每一步都在系統提示裡。超出區塊的筆記用 archival 加 tags，再以時間區間與 tag_match_mode（any 或 all）縮小。舊對話用 conversation_search 的角色與日期過濾。沒有嵌入設定時 passage 仍寫入 SQL。打開 Turbopuffer 後，回想與檔案可以走向量加全文的 RRF。
+
+## 限制
+
+archive 停在 2026-08-14，AGENTS.md 寫明不受支援，星數與套件名不能當成現行實作的證據。字元上限只出現在提示 metadata，append 未見截斷。檔案插入不切塊。SQL 的標籤過濾在 limit 之後，多個 archive 不能做向量檢索。插入說明承諾回傳 id，執行器回傳 None。核心記憶字串沒變就跳過重編譯，檔案與回想統計可能因此過期。conversation_search 回報的筆數含已濾掉的 tool 訊息。PARTIAL_EVICT 只有 force 才依訊息則數裁切。
+', 'https://github.com/letta-ai/letta', timestamptz '2026-12-15 13:45:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Open WebUI 本機模型介面的後端路由', 'Open WebUI 後端把本機連線與 OpenAI 相容端點收成同一份模型表，聊天先做存取與參數合併，再依擁有者轉送到本機代理或相容上游。', '## 架構
+
+Open WebUI 後端是 FastAPI，組裝在 backend/open_webui/main.py。README 寫它可離線自架，本機模型走已設定連線，推理伺服器走 OpenAI 相容 API，代理另走 Agent Client Protocol。
+
+ollama.router 掛在 /ollama，openai.router 掛在 /openai。POST /api/chat/completions 與實驗性的 POST /api/v1/chat/completions 共用 chat_completion。嵌入是 /api/embeddings 與 /api/v1/embeddings，目錄是 GET /api/models 與實驗性的 GET /api/v1/models。
+
+chat_completion 在 app.state.MODELS 為空時先 get_all_models。id 以 agent: 開頭必須是四段，否則 400；不在表內的一般 id 改查該使用者的 Tether。接著檢查存取，合併 models.default_params 與模型參數。base_model_id 已不在目錄且 ENABLE_CUSTOM_MODEL_FALLBACK 開啟時，改用 ui.default_models 裡第一個仍在目錄的 id。非代理路徑先 process_chat_payload，再交給 utils/chat.py 的 generate_chat_completion，最後 process_chat_response。
+
+## 核心模組
+
+get_all_base_models 依 openai.enable、ollama.enable 並行取清單，並加上函式模型。回傳順序是函式、OpenAI 相容、Ollama 連線。get_all_models 再把 router.models 加成 owned_by 為 router 的項目。heal_router_models 把舊的 evaluation.arena 收成路由模型。
+
+routers/ollama.py 對每條 ollama.base_urls 要 /api/tags。連線可關、可限 model_ids、可用 prefix_id。connection_type 預設 local。merge_models_lists 留第一筆內容，同名的後續索引只追加進 urls。
+
+routers/openai.py 對手填了 model_ids 的連線直接帶上 urlIdx，connection_type 預設 external。同一 id 只留先出現的 urlIdx，放進 OPENAI_MODELS。
+
+resolve_router_model 分三階。pattern 只對 user 與 assistant 做正則。condition 一次評分，達到 threshold（預設 0.5）才採用，同分取列表較前者，失敗落到預設。strategy 為 random 且預設多於一條才隨機，否則取第一條；沒有預設又沒命中則 400。process_chat_payload 在工具與檔案之前選定目標，已存聊天改以資料庫訊息評分，並寫入 selected_model_id 與 strategy。
+
+派送時 pipe 走函式完成。owned_by 為 ollama 時先套模型 system，再轉成 /ollama/api/chat，串流轉回 Chat Completions。其餘走 generate_openai_chat_completion。該入口在 openai.enable 為假時回 503。有 base_model_id 就改打底模。Tether 用 RelayClient，網址與金鑰不到這台伺服器。否則用 urlIdx 取連線並去掉 prefix。非 api.openai.com 把 max_completion_tokens 改回 max_tokens。llama.cpp 繼續助理訊息時設 continue_final_message。api_type 為 responses 時打 /responses，一般打 /chat/completions。
+
+## 關鍵程式
+
+backend/open_webui/utils/chat.py
+
+```
+    if model.get(''owned_by'') == ''ollama'':
+        # Apply before Ollama conversion so tool follow-ups keep the model system prompt
+        if not bypass_system_prompt:
+            model_info = await Models.get_model_by_id(form_data[''model''])
+            if model_info:
+                system = model_info.params.model_dump().get(''system'')
+                form_data = await apply_system_prompt_to_body(system, form_data, metadata, user)
+            request.state.bypass_system_prompt = True
+
+        # Using /ollama/api/chat endpoint
+        form_data = convert_chat_completions_payload_to_ollama(form_data)
+        response = await generate_ollama_chat_completion(
+```
+
+backend/open_webui/routers/openai.py
+
+```
+        model = models.get(model_id)
+
+        if model:
+            idx = model[''urlIdx'']
+        else:
+            raise HTTPException(
+                status_code=404,
+                detail=ERROR_MESSAGES.MODEL_NOT_FOUND(),
+            )
+
+        url, key, api_config = await get_openai_connection(idx)
+```
+
+## 適用情境
+
+適合把多台本機位址與多條 OpenAI 相容位址收成同一份目錄。README 的 :main 帶本機 AI 相依，:ollama 與 Ollama 捆綁，:cuda 提供 CUDA。OLLAMA_BASE_URL 可指向別台。路由模型用 pattern、條件評分或 random 選目標。POST /api/models/unload 只對 llama.cpp 打到連線根位址的 /models/unload，其他 provider 回 400。
+
+## 限制
+
+/api/v1/chat/completions 與產品入口共用 chat_completion，註解標成實驗性相容。OpenAI 相容合併只留先出現的 urlIdx；Ollama 去重留第一筆，其餘索引收進 urls。評分失敗改走預設，沒有預設又沒命中則 400。Tether 的網址與金鑰不到這台伺服器。目錄有快取，未 refresh 時新模型不一定已在 MODELS。
+
+授權以 LICENSE 為準。GitHub 的 spdx_id 是 NOASSERTION。檔案標題是 Open WebUI License。第 4 條禁止改動、移除、遮蓋或替換 Open WebUI 名稱、標誌與辨識符號。例外是滾動三十日內終端使用者不超過五十人、事先書面許可，或企業授權允許。舊材料仍依 LICENSE_HISTORY 的原授權。
+', 'https://github.com/open-webui/open-webui', timestamptz '2026-12-15 13:50:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Unsloth 本機微調：NF4 載入與融合 LoRA', 'FastLanguageModel 預設以 NF4 載入，替換 Llama 前向並把 SwiGLU LoRA 收成單一反向，再改寫 TRL 訓練迴圈。', '## 架構
+
+README 把本機使用分成 Desktop、Studio，以及用 uv 安裝的 Unsloth Core。`import unsloth` 時先寫入 NCCL、FSDP2 與 `UNSLOTH_PARALLEL`。Apple arm64 且 MLX 可用時，`FastLanguageModel` 接到 `FastMLXModel`；其餘由 `_gpu_init.py` 匯入模型與 `trainer.py`，並呼叫 `_patch_trl_trainer()`。
+
+`FastLanguageModel` 繼承 `FastLlamaModel`。`from_pretrained` 預設 `load_in_4bit = True`。`pre_patch` 在載入前替換 Llama 的 attention、decoder、model、causal LM，以及 `PeftModelForCausalLM.forward`。`get_peft_model` 用 PEFT 的 `LoraConfig`，預設掛上 q、k、v、o、gate、up、down，再依模型種類把 MLP 換成融合 LoRA。
+
+4-bit 使用 `nf4` 與 double quant。`use_gradient_checkpointing` 預設 `"unsloth"`：序列短於 512 改回一般 checkpoint，否則做 smart offload，並把要訓練的 embedding 與 lm head 卸載到暫存。載入時還用 `inspect.getsource` 改寫 `Trainer._inner_training_loop`，`exec` 成 `_fast_inner_training_loop`，並拒絕 TPU。
+
+## 核心模組
+
+`loader.py` 的 `from_pretrained` 先處理 GGUF 與呼叫者的 `quantization_config`，再處理 torchrun 的 `device_map`，避免多個 rank 落到同一張卡。`fast_inference` 走 vLLM，但每個 rank 都得留下它，否則全部改回 Unsloth 推論。`lora_dtype` 為 bfloat16 時，adapter 先轉型，再用 stochastic rounding 維持更新期望，以減半 adapter、梯度與 AdamW 狀態。
+
+`LlamaAttention_fast_forward` 接上 QKV、RoPE 與 attention。有 packed sequence 且沒有 KV cache 時走 varlen；有 mask 用 SDPA，否則 `select_attention_backend`。
+
+`apply_lora_mlp_swiglu` 在 gate、up、down 都沒有多 adapter、DoRA 或 fake quant 時，把量化權重與 LoRA A/B 交給 `LoRA_MLP`，反向直接對 A、B 求梯度。`fast_lora_forward` 開頭就是 `NotImplementedError`。
+
+`UnslothTrainer` 繼承 TRL 的 `SFTTrainer`。參數類多了 embedding 學習率、`loraplus_lr_ratio` 與 `q_galore_config`。LoRA+ 與 Q-GaLore 不能同時開。`_patch_trl_trainer` 會包住 `SFTTrainer.__init__` 做 auto-packing。
+
+## 關鍵程式
+
+unsloth/models/llama.py
+
+```
+        LlamaAttention.forward = LlamaAttention_fast_forward
+        LlamaSdpaAttention.forward = LlamaAttention_fast_forward
+        LlamaFlashAttention2.forward = LlamaAttention_fast_forward
+        LlamaDecoderLayer.forward = LlamaDecoderLayer_fast_forward
+        LlamaModel.forward = LlamaModel_fast_forward
+        LlamaForCausalLM.forward = CausalLM_fast_forward(LlamaModel_fast_forward_inference)
+        PeftModelForCausalLM.forward = PeftModel_fast_forward
+```
+
+`load_in_4bit` 為真時組出 NF4 與雙重量化。Falcon-H1 把 `out_proj` 加入略過清單。已是 bitsandbytes 的 checkpoint 會併回同一清單，避免 `score` 這類任務頭被量化。
+
+unsloth/models/llama.py
+
+```
+            bnb_config = BitsAndBytesConfig(
+                load_in_4bit = True,
+                bnb_4bit_use_double_quant = True,
+                bnb_4bit_quant_type = "nf4",
+                bnb_4bit_compute_dtype = dtype,
+                llm_int8_skip_modules = llm_int8_skip_modules,
+            )
+```
+
+## 適用情境
+
+README 寫可訓練 LLM、diffusion、decision、TTS 與 embedding，並支援 LoRA、QLoRA、全參數、GRPO、DPO 與 FP8，匯出含 GGUF、NVFP4、FP8。同一段宣稱 2 倍速度、少 70% 顯存；訓練日誌也寫 `2x faster free finetuning`。
+
+適合已用 Hugging Face 與 TRL 的單機 QLoRA。`get_peft_model` 預設 rank 16、alpha 16、dropout 0。多卡時每個 rank 載到自己的卡，planner 只在 `device_map = "unsloth"` 時生效。macOS 的 MLX 路徑會拒絕 GGUF；沒有 bfloat16 且不是全參數時，dtype 補成 float16。Windows 要先安裝 torchao，否則會靜默解到舊版。
+
+## 限制
+
+融合 MLP 只涵蓋 llama、mistral、qwen2、gemma、gemma2、cohere、granite、qwen3、falcon_h1、qwen3moe，其他 `model_type` 會 `NotImplementedError`。還要求 dropout 為 0 或開啟融合 dropout、基座沒有 bias、DoRA 沒擋住，且 FSDP 沒拒絕。全參數微調時 `get_peft_model` 直接回傳原模型。
+
+內層迴圈靠 transformers 原始碼做字串替換，`Running training` 對不上就會失敗。TPU 被改成 `RuntimeError`，訊息是 TPUs are not yet supported。MLX 上的 `FastSentenceTransformer` 尚未實作。
+', 'https://github.com/unslothai/unsloth', timestamptz '2026-12-15 13:55:00+00');
 
 COMMIT;
