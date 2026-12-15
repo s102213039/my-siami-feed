@@ -13,6 +13,8 @@ import {
 import { shouldRefreshStockQuotes } from '@/lib/market/shouldRefreshQuotes';
 import type { Category, Comment, Post, SupabasePostRow } from '@/lib/types';
 import type { StockQuote } from '@/lib/market/stockQuotes';
+import { publishAudioBus } from '@/lib/audio/bus';
+import { useMarketAudioCues } from '@/components/audio/useMarketAudioCues';
 
 type FeedView = 'today' | 'archive';
 
@@ -73,6 +75,8 @@ export default function Home() {
   const [stockQuotes, setStockQuotes] = useState<StockQuote[]>([]);
   const [stockQuotesLoading, setStockQuotesLoading] = useState(true);
   const [stockQuotesError, setStockQuotesError] = useState<string | undefined>();
+
+  useMarketAudioCues(stockQuotes);
 
   // 函數：從 Supabase 抓取所有貼文 (包含分類資訊)
   const fetchPosts = useCallback(async () => {
@@ -141,6 +145,7 @@ export default function Home() {
       setStockQuotes(payload.quotes ?? []);
     } catch (error) {
       setStockQuotesError(error instanceof Error ? error.message : '股價讀取失敗');
+      publishAudioBus({ type: 'cue', id: 'error' });
     } finally {
       setStockQuotesLoading(false);
     }
@@ -255,6 +260,7 @@ export default function Home() {
   }, [archivePostId, feedView, matchesFeedFilters, newsPosts, posts, todayDateKey]);
 
   const handleGoToday = useCallback(() => {
+    publishAudioBus({ type: 'cue', id: 'tab' });
     setFeedView('today');
     setArchivePostId(null);
     setExpandedPostId(null);
@@ -265,6 +271,7 @@ export default function Home() {
   }, [fetchStockQuotes, stockQuotes]);
 
   const handleSelectArchivePost = (postId: string) => {
+    publishAudioBus({ type: 'cue', id: 'tab' });
     setFeedView('archive');
     setArchivePostId(postId);
     setExpandedPostId(postId);
@@ -275,6 +282,7 @@ export default function Home() {
   };
 
   const handleToggleArchiveDate = (dateKey: string) => {
+    publishAudioBus({ type: 'cue', id: 'click' });
     setCollapsedArchiveDates((current) => {
       const next = new Set(current);
       if (next.has(dateKey)) {
@@ -287,6 +295,7 @@ export default function Home() {
   };
 
   const handleTogglePost = (postId: string) => {
+    publishAudioBus({ type: 'cue', id: 'click' });
     const nextPostId = expandedPostId === postId ? null : postId;
     setExpandedPostId(nextPostId);
 
@@ -324,6 +333,7 @@ export default function Home() {
 
     if (form.body.trim().length < 2) {
       updateCommentForm(post.id, { error: '請輸入至少 2 個字的留言。' });
+      publishAudioBus({ type: 'cue', id: 'error' });
       return;
     }
 
@@ -353,11 +363,13 @@ export default function Home() {
         [post.id]: mergeComments(current[post.id] ?? [], payload.comment as Comment),
       }));
       updateCommentForm(post.id, { body: '', submitting: false });
+      publishAudioBus({ type: 'cue', id: 'success' });
     } catch (error) {
       updateCommentForm(post.id, {
         submitting: false,
         error: error instanceof Error ? error.message : '留言送出失敗',
       });
+      publishAudioBus({ type: 'cue', id: 'error' });
     }
   };
 
@@ -382,6 +394,19 @@ export default function Home() {
         },
         (payload) => {
           console.log('收到新貼文！', payload);
+          const row = payload.new as {
+            type?: string | null;
+            source_url?: string | null;
+            title?: string | null;
+          };
+          publishAudioBus({
+            type: 'post',
+            post: {
+              postType: row.type,
+              sourceUrl: row.source_url,
+              title: row.title,
+            },
+          });
           // 當收到新資料時，重新執行 fetchPosts 來更新畫面
           void fetchPosts();
         }

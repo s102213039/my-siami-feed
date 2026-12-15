@@ -1,5 +1,6 @@
 import React from 'react';
 import { Clock, ExternalLink, MessageCircle } from 'lucide-react';
+import ListenArticle from '@/components/audio/ListenArticle';
 
 interface PostCardProps {
     title: string;
@@ -116,6 +117,10 @@ export default function PostCard({
                         <ExternalLink size={12} />
                     </a>
                 )}
+            </div>
+
+            <div className="mt-3">
+                <ListenArticle title={title} summary={summary} />
             </div>
 
             {isExpanded && children && (
