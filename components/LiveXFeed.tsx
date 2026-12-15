@@ -19,6 +19,7 @@ import {
   pageWindow,
   takePage,
 } from '@/lib/x/feedQuery.mjs';
+import { BOOKMARK_STORAGE_KEY, isBookmarked, parseBookmarks, toggleBookmark } from '@/lib/x/bookmarks.mjs';
 import { FOLLOW_STORAGE_KEY, parseFollowed, toggleFollowed, isFollowed } from '@/lib/x/followed.mjs';
 import { readShareQuery, writeShareQuery } from '@/lib/x/feedUrl.mjs';
 import { dedupePosts, mapDbPost } from '@/lib/x/mapDbPost';
@@ -62,12 +63,15 @@ export default function LiveXFeed() {
   const [live, setLive] = useState(false);
   const [followed, setFollowed] = useState<string[]>([]);
   const [followedOnly, setFollowedOnly] = useState(false);
+  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [savedOnly, setSavedOnly] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [category, setCategory] = useState('all');
   const [highlights, setHighlights] = useState<XPost[]>([]);
   const filtersRef = useRef<FeedFilters>({ topic: 'all', range: 'all', query: '', sort: 'latest' });
   const followRef = useRef({ enabled: false, names: [] as string[] });
+  const bookmarkRef = useRef({ enabled: false, ids: [] as string[] });
   const postsRef = useRef<XPost[]>([]);
   const offsetRef = useRef(0);
   const requestRef = useRef(0);
@@ -78,6 +82,7 @@ export default function LiveXFeed() {
   useEffect(() => {
     filtersRef.current = { topic, range, query: debouncedQuery, sort };
     followRef.current = { enabled: followedOnly, names: followed };
+    bookmarkRef.current = { enabled: savedOnly, ids: bookmarks };
     hasMoreRef.current = hasMore;
     postsRef.current = posts;
     if (!shareReady.current) return;
@@ -86,7 +91,7 @@ export default function LiveXFeed() {
     if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== path) {
       window.history.replaceState(null, '', path);
     }
-  }, [debouncedQuery, followed, followedOnly, hasMore, posts, range, sort, topic]);
+  }, [bookmarks, debouncedQuery, followed, followedOnly, hasMore, posts, range, savedOnly, sort, topic]);
   useEffect(() => {
     const applyShare = () => {
       const next = readShareQuery(window.location.search);
@@ -97,6 +102,7 @@ export default function LiveXFeed() {
     const timer = window.setTimeout(() => {
       applyShare();
       setFollowed(parseFollowed(window.localStorage.getItem(FOLLOW_STORAGE_KEY)));
+      setBookmarks(parseBookmarks(window.localStorage.getItem(BOOKMARK_STORAGE_KEY)));
       shareReady.current = true;
     }, 0);
     window.addEventListener('popstate', applyShare);
@@ -131,8 +137,9 @@ export default function LiveXFeed() {
     const requestId = replace ? ++requestRef.current : requestRef.current;
     const current = filtersRef.current;
     const currentFollow = followRef.current;
+    const currentSaved = bookmarkRef.current;
     const offset = replace ? 0 : offsetRef.current;
-    if (replace && currentFollow.enabled && currentFollow.names.length === 0) {
+    if (replace && ((currentFollow.enabled && currentFollow.names.length === 0) || (currentSaved.enabled && currentSaved.ids.length === 0))) {
       busyRef.current = false;
       postsRef.current = [];
       setPosts([]);
@@ -149,6 +156,7 @@ export default function LiveXFeed() {
     try {
       let request = supabase.from('x_posts').select(POST_COLUMNS).eq('kind', 'post');
       if (currentFollow.enabled) request = request.in('author_username', currentFollow.names);
+      if (currentSaved.enabled) request = request.in('id', currentSaved.ids);
       if (current.topic !== 'all') request = request.eq('topic', current.topic);
       const after = createdAfterIso(current.range, Date.now());
       if (after) request = request.gte('created_at', after);
@@ -203,7 +211,7 @@ export default function LiveXFeed() {
       void loadPage(true);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [debouncedQuery, followed, followedOnly, loadPage, range, sort, topic]);
+  }, [bookmarks, debouncedQuery, followed, followedOnly, loadPage, range, savedOnly, sort, topic]);
   useEffect(() => {
     const channel = supabase
       .channel('x-posts-live')
@@ -267,7 +275,6 @@ export default function LiveXFeed() {
       void supabase.removeChannel(channel);
     };
   }, []);
-
   useEffect(() => {
     const node = sentinelRef.current;
     if (!node || !hasMore || loading) return undefined;
@@ -277,7 +284,6 @@ export default function LiveXFeed() {
     observer.observe(node);
     return () => observer.disconnect();
   }, [hasMore, loadPage, loading, posts.length]);
-
   const loadReplies = useCallback(async (postId: string) => {
     setReplyLoadingId(postId);
     try {
@@ -300,24 +306,29 @@ export default function LiveXFeed() {
       setReplyLoadingId(null);
     }
   }, []);
-
   const updatedLabel = useMemo(
     () => (lastFetchedAt ? formatTaipeiTime(lastFetchedAt) : null),
     [lastFetchedAt],
   );
-  const filteredEmpty = topic !== 'all' || range !== 'all' || debouncedQuery.trim().length > 0 || followedOnly;
+  const filteredEmpty = topic !== 'all' || range !== 'all' || debouncedQuery.trim().length > 0 || followedOnly || savedOnly;
   const noFollows = followedOnly && followed.length === 0;
+  const noSaves = savedOnly && bookmarks.length === 0;
   const visiblePosts = useMemo(
     () => (category === 'all' ? posts : posts.filter((post) => classifyPost(post).id === category)),
     [category, posts],
   );
-
   const togglePost = (postId: string) => {
     const nextId = expandedId === postId ? null : postId;
     setExpandedId(nextId);
     if (nextId && !repliesByParent[nextId]) void loadReplies(nextId);
   };
-
+  const changeBookmark = (id: string) => {
+    setBookmarks((current) => {
+      const next = toggleBookmark(current, id);
+      window.localStorage.setItem(BOOKMARK_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
   const changeFollow = (username: string) => {
     setFollowed((current) => {
       const next = toggleFollowed(current, username);
@@ -325,7 +336,6 @@ export default function LiveXFeed() {
       return next;
     });
   };
-
   const exportMarkdown = () => {
     const markdown = postsToMarkdown(visiblePosts, {
       topic,
@@ -341,7 +351,6 @@ export default function LiveXFeed() {
     anchor.click();
     URL.revokeObjectURL(url);
   };
-
   const moveCursor = (delta: number) => {
     if (visiblePosts.length === 0) return;
     const index = visiblePosts.findIndex((post) => post.id === activeId);
@@ -351,7 +360,6 @@ export default function LiveXFeed() {
     setActiveId(id);
     document.getElementById(`x-post-${id}`)?.focus();
   };
-
   const onFeedKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     const target = event.target as HTMLElement;
     const inControl = Boolean(target.closest('input, textarea, select, button, a'));
@@ -374,7 +382,6 @@ export default function LiveXFeed() {
       setActiveId(null);
     }
   };
-
   return (
     <section
       aria-busy={loading}
@@ -393,12 +400,13 @@ export default function LiveXFeed() {
         onQuery={setQuery}
         followedOnly={followedOnly}
         onFollowedOnly={setFollowedOnly}
+        savedOnly={savedOnly}
+        onSavedOnly={setSavedOnly}
         topic={topic}
         onTopic={setTopic}
         range={range}
         onRange={setRange}
       />
-
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <a href="/authors" className="rounded-full border border-[#332721] px-3 py-1 text-xs text-[#ffb199] hover:border-[#ff7447]/50">
           作者排行
@@ -425,7 +433,6 @@ export default function LiveXFeed() {
       </div>
       <XTopicTrend />
       <XDailyDigest posts={highlights} />
-
       <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-6">
         <XTopicSidebar
           posts={visiblePosts}
@@ -448,6 +455,8 @@ export default function LiveXFeed() {
           <p className="text-sm text-zinc-300">
             {noFollows
               ? '尚未追蹤作者。'
+              : noSaves
+                ? '尚未收藏貼文。'
               : filteredEmpty
                 ? '沒有符合條件的貼文。'
                 : '目前還沒有即時 X 貼文。'}
@@ -455,6 +464,8 @@ export default function LiveXFeed() {
           <p className="mt-2 text-xs text-zinc-500">
             {noFollows
               ? '在貼文上按追蹤後，再打開這個篩選。'
+              : noSaves
+                ? '先在貼文上按收藏。'
               : filteredEmpty
                 ? '可以放寬主題、時間或關鍵字。'
                 : '外部排程寫入後，這裡會列出貼文。'}
@@ -476,8 +487,10 @@ export default function LiveXFeed() {
               repliesLoading={replyLoadingId === post.id}
               active={activeId === post.id}
               followed={isFollowed(followed, post.author_username || '')}
+              saved={isBookmarked(bookmarks, post.id)}
               onToggle={() => togglePost(post.id)}
               onFollow={changeFollow}
+              onSave={changeBookmark}
             />
           ))}
           {hasMore && (
