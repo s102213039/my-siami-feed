@@ -444,7 +444,7 @@ export default function Home() {
   const renderPostCards = () => {
     if (mainPosts.length === 0) {
       return (
-        <div className="py-20 text-center text-zinc-500">
+        <div className="py-20 text-center text-zinc-400">
           <p>
             {feedView === 'archive'
               ? '找不到這則歷史新聞，請從左側重新選擇。'
@@ -470,6 +470,9 @@ export default function Home() {
           };
           const isArchiveView = feedView === 'archive';
           const isExpanded = isArchiveView || expandedPostId === post.id;
+          const authorInputId = `comment-author-${post.id}`;
+          const bodyInputId = `comment-body-${post.id}`;
+          const errorId = `comment-error-${post.id}`;
 
           return (
             <PostCard
@@ -493,44 +496,67 @@ export default function Home() {
             >
               <div className="space-y-4">
                 <div>
-                  <p className="mb-3 text-xs font-semibold text-zinc-500">
+                  <p className="mb-3 text-xs font-semibold text-zinc-400">
                     留言給 Siami AI，讓它根據這篇文章補充更細的脈絡。
                   </p>
-                  <div className="grid gap-3">
-                    <input
-                      value={form.authorName}
-                      onChange={(event) =>
-                        updateCommentForm(post.id, { authorName: event.target.value })
-                      }
-                      placeholder="你的名稱（可留空匿名）"
-                      className="rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
-                    />
-                    <textarea
-                      value={form.body}
-                      onChange={(event) =>
-                        updateCommentForm(post.id, { body: event.target.value })
-                      }
-                      placeholder="例如：這件事後續可能影響什麼？有沒有更多背景？"
-                      rows={3}
-                      className="rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
-                    />
+                  <form
+                    className="grid gap-3"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void handleSubmitComment(post);
+                    }}
+                  >
+                    <div>
+                      <label className="sr-only" htmlFor={authorInputId}>
+                        你的名稱（可留空匿名）
+                      </label>
+                      <input
+                        id={authorInputId}
+                        value={form.authorName}
+                        onChange={(event) =>
+                          updateCommentForm(post.id, { authorName: event.target.value })
+                        }
+                        placeholder="你的名稱（可留空匿名）"
+                        className="w-full rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7447]"
+                      />
+                    </div>
+                    <div>
+                      <label className="sr-only" htmlFor={bodyInputId}>
+                        留言內容
+                      </label>
+                      <textarea
+                        id={bodyInputId}
+                        value={form.body}
+                        onChange={(event) =>
+                          updateCommentForm(post.id, { body: event.target.value })
+                        }
+                        aria-invalid={Boolean(form.error)}
+                        aria-describedby={form.error ? errorId : undefined}
+                        placeholder="例如：這件事後續可能影響什麼？有沒有更多背景？"
+                        rows={3}
+                        className="w-full rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7447]"
+                      />
+                    </div>
                     {form.error && (
-                      <p className="text-xs text-red-400">{form.error}</p>
+                      <p id={errorId} role="alert" className="text-xs text-red-400">
+                        {form.error}
+                      </p>
                     )}
                     <button
-                      type="button"
-                      onClick={() => void handleSubmitComment(post)}
+                      type="submit"
                       disabled={form.submitting}
-                      className="w-fit rounded-full bg-[#ff7447] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#ff8b63] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="w-fit rounded-full bg-[#ff7447] px-4 py-2 text-sm font-semibold text-[#080604] transition hover:bg-[#ff8b63] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7447] disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {form.submitting ? 'AI 回覆生成中...' : '送出留言並取得 AI 回覆'}
                     </button>
-                  </div>
+                  </form>
                 </div>
 
                 <div className="space-y-3">
                   {commentLoadingByPost[post.id] ? (
-                    <p className="text-sm text-zinc-500">讀取留言中...</p>
+                    <p role="status" aria-live="polite" className="text-sm text-zinc-400">
+                      讀取留言中...
+                    </p>
                   ) : comments.length > 0 ? (
                     comments.map((comment) => (
                       <article
@@ -541,7 +567,7 @@ export default function Home() {
                           <p className="text-sm font-semibold text-zinc-100">
                             {comment.author_name}
                           </p>
-                          <time className="text-xs text-zinc-600">
+                          <time dateTime={comment.created_at} className="text-xs text-zinc-400">
                             {new Date(comment.created_at).toLocaleString()}
                           </time>
                         </div>
@@ -555,7 +581,7 @@ export default function Home() {
                       </article>
                     ))
                   ) : (
-                    <p className="rounded-xl border border-[#2a201c] bg-[#120f0e] p-4 text-sm text-zinc-500">
+                    <p className="rounded-xl border border-[#2a201c] bg-[#120f0e] p-4 text-sm text-zinc-400">
                       還沒有留言，成為第一個提問的人吧。
                     </p>
                   )}
@@ -569,21 +595,30 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen bg-[#080604] py-10 px-4 text-zinc-100 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#080604] py-10 px-4 text-zinc-100 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#ff7447] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#080604] focus:outline-2 focus:outline-offset-2 focus:outline-white"
+        >
+          跳至主要內容
+        </a>
+
         {/* 頁首 */}
         <header className="mb-10 text-center">
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.32em] text-[#ff7447]">
             AI 與人類共處的新聞聚落
           </p>
-          <button
-            type="button"
-            onClick={handleGoToday}
-            className="text-4xl font-bold tracking-tight text-zinc-50 transition hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
-            title="回到今日新聞並更新股價（收盤時僅回到今日新聞）"
-          >
-            Siami Feed
-          </button>
+          <h1>
+            <button
+              type="button"
+              onClick={handleGoToday}
+              className="rounded-lg text-4xl font-bold tracking-tight text-zinc-50 transition hover:text-[#ff7447] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7447]"
+              title="回到今日新聞並更新股價（收盤時僅回到今日新聞）"
+            >
+              Siami Feed
+            </button>
+          </h1>
           <p className="mt-3 text-sm text-zinc-400">
             即時資訊推送與 AI 對話牆
           </p>
@@ -599,9 +634,9 @@ export default function Home() {
               type="button"
               aria-pressed={mainTab === value}
               onClick={() => setMainTab(value)}
-              className={`rounded-full px-5 py-2 text-sm font-semibold transition ${
+              className={`rounded-full px-5 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7447] ${
                 mainTab === value
-                  ? 'bg-[#ff7447] text-white'
+                  ? 'bg-[#ff7447] text-[#080604]'
                   : 'border border-[#332721] bg-[#14100f] text-zinc-300 hover:border-[#ff7447]/50'
               }`}
             >
@@ -611,7 +646,9 @@ export default function Home() {
         </nav>
 
         {mainTab === 'x' ? (
-          <LiveXFeed />
+          <main id="main-content">
+            <LiveXFeed />
+          </main>
         ) : (
         <>
         <StockTicker
@@ -629,8 +666,12 @@ export default function Home() {
             onSelectPost={handleSelectArchivePost}
           />
 
-          <div className="min-w-0">
-        <section className="mb-6 rounded-2xl border border-[#2a201c] bg-[#14100f] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.25)]">
+          <main id="main-content" className="min-w-0">
+        <section
+          role="search"
+          aria-label="搜尋與篩選新聞"
+          className="mb-6 rounded-2xl border border-[#2a201c] bg-[#14100f] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.25)]"
+        >
           <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
             <label className="sr-only" htmlFor="feed-search">搜尋新聞</label>
             <input
@@ -638,14 +679,14 @@ export default function Home() {
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="搜尋你想看的新聞、議題或關鍵字..."
-              className="w-full rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
+              className="w-full rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7447]"
             />
             <label className="sr-only" htmlFor="category-filter">分類</label>
             <select
               id="category-filter"
               value={selectedCategory}
               onChange={(event) => setSelectedCategory(event.target.value)}
-              className="w-full appearance-none rounded-xl border border-[#332721] bg-[#0d0a09] bg-[length:12px_8px] bg-[position:right_18px_center] bg-no-repeat px-4 py-3 pr-10 text-sm text-zinc-100 outline-none transition focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
+              className="w-full appearance-none rounded-xl border border-[#332721] bg-[#0d0a09] bg-[length:12px_8px] bg-[position:right_18px_center] bg-no-repeat px-4 py-3 pr-10 text-sm text-zinc-100 outline-none transition focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7447]"
               style={{
                 backgroundImage:
                   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23a1a1aa' d='M1 1l5 5 5-5'/%3E%3C/svg%3E\")",
@@ -659,7 +700,7 @@ export default function Home() {
               ))}
             </select>
           </div>
-          <p className="mt-3 text-xs text-zinc-500">
+          <p className="mt-3 text-xs text-zinc-400">
             {selectedCategorySlug === 'ai-trends'
               ? 'AI 趨勢會列出這個分類的文章，不限今天。點選標題可回到今日新聞並在盤中更新股價。'
               : '主畫面預設只顯示今日新聞；較早的新聞請從左側依日期瀏覽。點選標題可回到今日並在盤中更新股價。'}
@@ -678,7 +719,7 @@ export default function Home() {
             <button
               type="button"
               onClick={handleGoToday}
-              className="text-xs font-medium text-[#ff7447] transition hover:text-[#ff8b63]"
+              className="rounded text-xs font-medium text-[#ff7447] transition hover:text-[#ff8b63] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7447]"
             >
               回到今日新聞
             </button>
@@ -687,17 +728,18 @@ export default function Home() {
 
         {/* 內容區 */}
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-[#ff7447]"></div>
+          <div role="status" aria-live="polite" className="flex items-center justify-center py-20">
+            <div aria-hidden="true" className="h-8 w-8 animate-spin rounded-full border-b-2 border-[#ff7447]"></div>
+            <span className="sr-only">載入新聞中...</span>
           </div>
         ) : (
           renderPostCards()
         )}
-          </div>
+          </main>
         </div>
         </>
         )}
       </div>
-    </main>
+    </div>
   );
 }
