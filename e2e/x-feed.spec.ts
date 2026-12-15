@@ -8,7 +8,9 @@ async function openLiveX(page: import('@playwright/test').Page) {
     await expect(tab).toHaveAttribute('aria-pressed', 'true');
   }).toPass();
   await expect(page.getByRole('heading', { name: '即時 X' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '走勢' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '今日精選' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: '我的收藏' })).toBeVisible();
 }
 
 async function expectNoHorizontalOverflow(page: import('@playwright/test').Page) {
@@ -19,7 +21,14 @@ async function expectNoHorizontalOverflow(page: import('@playwright/test').Page)
 test('desktop live feed, digest, shareable filters, and authors', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openLiveX(page);
-  await page.getByLabel('主題').selectOption('ai-latest');
+  const save = page.getByRole('button', { name: '收藏', exact: true });
+  if (await save.count()) {
+    await save.first().click();
+    await page.getByRole('checkbox', { name: '我的收藏' }).check();
+    await expect(page.getByRole('button', { name: '取消收藏' }).first()).toBeVisible();
+    await page.getByRole('checkbox', { name: '我的收藏' }).uncheck();
+  }
+  await page.getByLabel('主題', { exact: true }).selectOption('ai-latest');
   await expect(page).toHaveURL(/topic=ai-latest/);
   await page.getByLabel('搜尋貼文').fill('模型');
   await expect(page).toHaveURL(/q=/);
@@ -27,13 +36,16 @@ test('desktop live feed, digest, shareable filters, and authors', async ({ page 
   await expect(page.getByRole('heading', { name: '作者排行' })).toBeVisible();
   await page.getByRole('link', { name: '回到即時 X' }).click();
   await expect(page.getByRole('button', { name: '即時 X' })).toBeVisible();
+  if (await page.getByText('文章內容').count()) {
+    await expect(page.getByRole('region', { name: '相關 X 討論' }).first()).toBeVisible();
+  }
 });
 
 test('mobile width keeps the live feed on screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openLiveX(page);
   await expectNoHorizontalOverflow(page);
-  await page.getByLabel('主題').selectOption('ai-trending');
+  await page.getByLabel('主題', { exact: true }).selectOption('ai-trending');
   await expect(page).toHaveURL(/topic=ai-trending/);
   await page.getByRole('link', { name: '作者排行' }).click();
   await expect(page.getByRole('heading', { name: '作者排行' })).toBeVisible();
