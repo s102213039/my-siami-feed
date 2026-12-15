@@ -91,8 +91,10 @@ export default function XPostCard({
   repliesLoading,
   active = false,
   followed = false,
+  saved = false,
   onToggle,
   onFollow,
+  onSave,
 }: {
   post: XPost;
   replies?: XPost[];
@@ -100,8 +102,10 @@ export default function XPostCard({
   repliesLoading: boolean;
   active?: boolean;
   followed?: boolean;
+  saved?: boolean;
   onToggle: () => void;
   onFollow?: (username: string) => void;
+  onSave?: (id: string) => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const originalUrl = safeHttpUrl(post.url);
@@ -187,6 +191,17 @@ export default function XPostCard({
                 原文
                 <ExternalLink size={12} />
               </a>
+            )}
+            {onSave && (
+              <button
+                type="button"
+                aria-pressed={saved}
+                aria-label={saved ? '取消收藏' : '收藏'}
+                onClick={() => onSave(post.id)}
+                className="rounded text-xs font-medium text-[#ffb199] hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]"
+              >
+                {saved ? '已收藏' : '收藏'}
+              </button>
             )}
             <button type="button" aria-expanded={expanded} onClick={onToggle} className="rounded text-xs font-medium text-zinc-400 hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]">
               {expanded ? '收合留言' : '展開留言'}

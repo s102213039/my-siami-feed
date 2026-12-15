@@ -21,6 +21,8 @@ export default function XFeedToolbar({
   onQuery,
   followedOnly,
   onFollowedOnly,
+  savedOnly = false,
+  onSavedOnly = () => undefined,
   topic,
   onTopic,
   range,
@@ -36,6 +38,8 @@ export default function XFeedToolbar({
   onQuery: (value: string) => void;
   followedOnly: boolean;
   onFollowedOnly: (value: boolean) => void;
+  savedOnly?: boolean;
+  onSavedOnly?: (value: boolean) => void;
   topic: string;
   onTopic: (value: string) => void;
   range: XRange;
@@ -101,6 +105,15 @@ export default function XFeedToolbar({
               className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]"
             />
             只看我追蹤的作者
+          </label>
+          <label className="mt-2 flex items-center gap-2 text-xs text-zinc-400">
+            <input
+              type="checkbox"
+              checked={savedOnly}
+              onChange={(event) => onSavedOnly(event.target.checked)}
+              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]"
+            />
+            我的收藏
           </label>
         </div>
         <div>
