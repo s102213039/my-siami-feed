@@ -145,13 +145,15 @@ Siami Feed 的聲音都在瀏覽器裡產生。提示音、環境音、走勢、
 
 這三項都在 `/sound-lab`，走試聽匯流排，所以 feed 靜音時仍然聽得到。主音量滑桿仍作用在這條匯流排上。
 
-鍵盤是 C4 到 C5。白鍵對應 A S D F G H J K，黑鍵對應 W E T Y U。按住才響，放開呼叫 `endNote`。焦點在輸入框、文字區或下拉選單時，字母不會出聲。
+鍵盤是 C4 到 C5。白鍵對應 A S D F G H J K，黑鍵對應 W E T Y U。按住才響，放開呼叫 `endNote`。焦點在輸入框、文字區或下拉選單時，字母不會出聲。瀏覽器有 `requestMIDIAccess` 時才顯示「連接 MIDI」；note on 發音，note off 停止。
+
+波形與頻譜讀 `AnalyserNode`。`prefers-reduced-motion: reduce` 時只畫一張，不再用動畫更新。
 
 定位用 `PannerNode`，`HRTF`。滑桿是左右，範圍 -1 到 1；高度是 0，深度是 0.4。超出範圍會被夾回。「掃到另一側」會在約 1.4 秒內移到相反的一側。
 
 錄音從分析器後面的輸出擷取，混成單聲道，編成 16-bit WAV。停止後下載 `siami-lab.wav`。記憶體裡最多留兩分鐘（以 48 kHz 計）。沒有取樣時不下載。`ScriptProcessorNode` 負責擷取；之後若要更長的錄音，可改成 `AudioWorklet` 送出同一種取樣。
 
-鼓組是 16 步。每一格可開關 kick、snare、hat，另外有 BPM（40 到 200）和節拍器。播放時用 `currentTime` 提前約 0.12 秒呼叫 `scheduleHit`。方向鍵在格子間移動。`prefers-reduced-motion: reduce` 時不閃跑動拍點，聲音仍照播放。
+鼓組是 16 步。每一格可開關 kick、snare、hat，另外有 BPM（40 到 200）和節拍器。播放時用 `currentTime` 提前約 0.12 秒呼叫 `scheduleHit`。方向鍵在格子間移動。`prefers-reduced-motion: reduce` 時不閃跑動拍點，聲音仍照播放。節奏存在 `localStorage` 的 `siami-feed-drum`，網址 `?beat=` 優先。預設有基本、反拍、留白。
 
 ## 測試
 
@@ -162,6 +164,6 @@ npm run lint
 npm run build
 ```
 
-`npm test` 跑 `tests/audio/*.test.ts`，使用 Node 內建測試與型別剝除，不啟動瀏覽器。測試涵蓋偏好、行情門檻、貼文分類、走勢、語音選擇、情緒、和弦節奏、合成器 JSON、WAV 標頭、聲像、鍵盤音高、朗讀壓低與鼓組。`npm run test:e2e` 用 Playwright 打開 `/sound-lab`，點鍵盤、左右定位、錄音下載和鼓組。Web Audio 與 `speechSynthesis` 本身需要在瀏覽器裡按一次才能聽。
+`npm test` 跑 `tests/audio/*.test.ts`，使用 Node 內建測試與型別剝除，不啟動瀏覽器。測試涵蓋偏好、行情門檻、貼文分類、走勢、語音選擇、情緒、和弦節奏、合成器 JSON、WAV 標頭、聲像、鍵盤音高、朗讀壓低、鼓組分享碼、MIDI 與頻譜高度。`npm run test:e2e` 用 Playwright 打開 `/sound-lab`，點鍵盤、左右定位、錄音下載、鼓組分享、MIDI 與靜態頻譜。Web Audio 與 `speechSynthesis` 本身需要在瀏覽器裡按一次才能聽。
 
 本機 `npm run build` 需要既有的 `NEXT_PUBLIC_SUPABASE_URL` 與 `NEXT_PUBLIC_SUPABASE_ANON_KEY`。沒有這兩個值時，`lib/supabase.ts` 在收集頁面資料時會失敗。這和音訊模組無關。
