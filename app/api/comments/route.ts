@@ -1,6 +1,6 @@
 import { commentListQuerySchema, commentPostSchema } from '@/lib/api/schemas';
 import { clientAddress } from '@/lib/http/clientAddress';
-import { privateJson } from '@/lib/http/jsonResponse';
+import { apiError, privateJson } from '@/lib/http/jsonResponse';
 import { fetchMarketQuote, generateCommentReply } from '@/lib/ai/commentReply';
 import { COMMENT_PAGE_SIZE, readCommentOffset } from '@/lib/comments/paging';
 import { allowCommentPost } from '@/lib/comments/rateLimit';
@@ -28,13 +28,13 @@ export async function GET(request: Request) {
     offset: searchParams.get('offset'),
   });
   if (!parsedQuery.success) {
-    return privateJson({ error: 'postId is required' }, 400);
+    return apiError('GET /api/comments', 'VALIDATION', 'postId is required', 400);
   }
 
   const postId = cleanText(parsedQuery.data.postId, 80);
 
   if (!isUuid(postId)) {
-    return privateJson({ error: 'postId is required' }, 400);
+    return apiError('GET /api/comments', 'VALIDATION', 'postId is required', 400);
   }
 
   const offset = readCommentOffset(parsedQuery.data.offset);
@@ -47,8 +47,9 @@ export async function GET(request: Request) {
     .range(offset, offset + COMMENT_PAGE_SIZE);
 
   if (error) {
-    console.error('Comment list failed:', error);
-    return privateJson({ error: 'Failed to load comments' }, 500);
+    return apiError('GET /api/comments', 'COMMENT_LIST_FAILED', 'Failed to load comments', 500, {
+      detail: error,
+    });
   }
 
   const rows = (data ?? []).filter(isComment);
@@ -63,12 +64,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const contentType = request.headers.get('content-type') ?? '';
   if (!contentType.toLowerCase().includes('application/json')) {
-    return privateJson({ error: 'Content-Type must be application/json' }, 415);
+    return apiError('POST /api/comments', 'UNSUPPORTED_MEDIA', 'Content-Type must be application/json', 415);
   }
 
   const rawBody = await request.text();
   if (rawBody.length > 8_000) {
-    return privateJson({ error: 'Request body is too large' }, 413);
+    return apiError('POST /api/comments', 'PAYLOAD_TOO_LARGE', 'Request body is too large', 413);
   }
 
   const payload = (() => {
@@ -80,10 +81,7 @@ export async function POST(request: Request) {
   })();
   const parsedBody = commentPostSchema.safeParse(payload);
   if (!parsedBody.success) {
-    return privateJson(
-      { error: 'postId and a comment body are required' },
-      400,
-    );
+    return apiError('POST /api/comments', 'VALIDATION', 'postId and a comment body are required', 400);
   }
 
   const postId = cleanText(parsedBody.data.postId, 80);
@@ -91,16 +89,15 @@ export async function POST(request: Request) {
   const body = cleanText(parsedBody.data.body, 1000);
 
   if (!isUuid(postId) || body.length < 2) {
-    return privateJson(
-      { error: 'postId and a comment body are required' },
-      400,
-    );
+    return apiError('POST /api/comments', 'VALIDATION', 'postId and a comment body are required', 400);
   }
 
   const caller = clientAddress(request.headers);
 
   if (!allowCommentPost(caller)) {
-    return privateJson({ error: 'Too many comments' }, 429, { 'Retry-After': '60' });
+    return apiError('POST /api/comments', 'RATE_LIMITED', 'Too many comments', 429, {
+      headers: { 'Retry-After': '60' },
+    });
   }
 
   const supabase = createServerSupabaseClient();
@@ -125,17 +122,19 @@ export async function POST(request: Request) {
     .single();
 
   if (postError || !postData) {
-    console.error('Comment post lookup failed:', postError);
     const missing = !postData && postError?.code === 'PGRST116';
-    return privateJson(
-      { error: missing ? 'Post not found' : 'Failed to load post' },
+    return apiError(
+      'POST /api/comments',
+      missing ? 'NOT_FOUND' : 'POST_LOOKUP_FAILED',
+      missing ? 'Post not found' : 'Failed to load post',
       missing ? 404 : 500,
+      { detail: postError },
     );
   }
 
   const post = formatPostRow(postData);
   if (!post) {
-    return privateJson({ error: 'Post not found' }, 404);
+    return apiError('POST /api/comments', 'NOT_FOUND', 'Post not found', 404);
   }
 
   const aiReply = await generateReply(post, body);
@@ -151,8 +150,9 @@ export async function POST(request: Request) {
     .single();
 
   if (insertError || !isComment(comment)) {
-    console.error('Comment insert failed:', insertError);
-    return privateJson({ error: 'Failed to save comment' }, 500);
+    return apiError('POST /api/comments', 'COMMENT_SAVE_FAILED', 'Failed to save comment', 500, {
+      detail: insertError,
+    });
   }
 
   return privateJson({ comment }, 201);

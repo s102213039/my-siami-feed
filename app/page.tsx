@@ -39,6 +39,15 @@ const postSelect = `
   comments(count)
 `;
 
+function errorText(error: unknown, fallback: string) {
+  if (typeof error === 'string' && error) return error;
+  if (error && typeof error === 'object' && 'message' in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === 'string' && message) return message;
+  }
+  return fallback;
+}
+
 function mergeComments(existing: Comment[], incoming: Comment) {
   if (existing.some((comment) => comment.id === incoming.id)) {
     return existing;
@@ -171,11 +180,11 @@ export default function Home() {
       const response = await fetch('/api/market-quotes');
       const payload = await response.json() as {
         quotes?: StockQuote[];
-        error?: string;
+        error?: unknown;
       };
 
       if (!response.ok) {
-        throw new Error(payload.error || '股價讀取失敗');
+        throw new Error(errorText(payload.error, '股價讀取失敗'));
       }
 
       setStockQuotes(payload.quotes ?? []);
@@ -198,11 +207,11 @@ export default function Home() {
       const payload = await response.json() as {
         comments?: Comment[];
         hasMore?: boolean;
-        error?: string;
+        error?: unknown;
       };
 
       if (!response.ok) {
-        throw new Error(payload.error || '留言讀取失敗');
+        throw new Error(errorText(payload.error, '留言讀取失敗'));
       }
 
       const comments = (payload.comments ?? []).filter(isComment);
@@ -359,12 +368,12 @@ export default function Home() {
     });
     const payload = await response.json() as {
       comment?: Comment;
-      error?: string;
+      error?: unknown;
     };
 
     const comment = payload.comment;
     if (!response.ok || !isComment(comment)) {
-      throw new Error(payload.error || '留言送出失敗');
+      throw new Error(errorText(payload.error, '留言送出失敗'));
     }
 
     setCommentsByPost((current) => ({

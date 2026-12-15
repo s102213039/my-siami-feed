@@ -97,7 +97,9 @@ describe('comments route', () => {
 
     const response = await GET(new Request(`http://localhost/api/comments?postId=${postId}`));
     expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({ error: 'Failed to load comments' });
+    expect(await response.json()).toEqual({
+      error: { code: 'COMMENT_LIST_FAILED', message: 'Failed to load comments' },
+    });
   });
 
   it('saves a comment and reports a missing post', async () => {

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { marketQuoteQuerySchema } from '@/lib/api/schemas';
+import { apiError } from '@/lib/http/jsonResponse';
 import { allowPublicRead } from '@/lib/comments/rateLimit';
 import { clientAddress } from '@/lib/http/clientAddress';
 import { fetchStockQuotes } from '@/lib/market/stockQuotes';
@@ -9,15 +10,14 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   const params = Object.fromEntries(new URL(request.url).searchParams);
   if (!marketQuoteQuerySchema.safeParse(params).success) {
-    return NextResponse.json({ error: 'Invalid query' }, { status: 400 });
+    return apiError('GET /api/market-quotes', 'VALIDATION', 'Invalid query', 400);
   }
 
   const caller = clientAddress(request.headers);
   if (!allowPublicRead(caller)) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      { status: 429, headers: { 'Retry-After': '60' } },
-    );
+    return apiError('GET /api/market-quotes', 'RATE_LIMITED', 'Too many requests', 429, {
+      headers: { 'Retry-After': '60' },
+    });
   }
 
   try {
@@ -35,11 +35,8 @@ export async function GET(request: Request) {
       },
     );
   } catch (error) {
-    console.error('Market quote API failed:', error);
-
-    return NextResponse.json(
-      { error: '股價讀取失敗' },
-      { status: 500 }
-    );
+    return apiError('GET /api/market-quotes', 'QUOTE_FAILED', '股價讀取失敗', 500, {
+      detail: error,
+    });
   }
 }

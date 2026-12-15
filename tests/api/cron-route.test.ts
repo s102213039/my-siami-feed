@@ -48,7 +48,9 @@ describe('taiwan stock news cron', () => {
       headers: { authorization: 'Bearer top-secret' },
     }));
     expect(failed.status).toBe(500);
-    expect(await failed.json()).toEqual({ error: 'Cron failed' });
+    expect(await failed.json()).toEqual({
+      error: { code: 'CRON_FAILED', message: 'Cron failed' },
+    });
   });
 
   it('rejects a dryRun value other than 1', async () => {

@@ -41,7 +41,9 @@ describe('market quotes route', () => {
       headers: { 'x-real-ip': '203.0.113.9' },
     }));
     expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({ error: '股價讀取失敗' });
+    expect(await response.json()).toEqual({
+      error: { code: 'QUOTE_FAILED', message: '股價讀取失敗' },
+    });
   });
 
   it('returns 429 after the public read limit', async () => {

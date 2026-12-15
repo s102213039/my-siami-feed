@@ -1,5 +1,5 @@
 import { cronQuerySchema } from '@/lib/api/schemas';
-import { privateJson } from '@/lib/http/jsonResponse';
+import { apiError, privateJson } from '@/lib/http/jsonResponse';
 import { isCronRequestAuthorized } from '@/lib/cron/authorize';
 import { runTaiwanStockNewsDigest } from '@/lib/news/taiwanStockNews';
 
@@ -12,8 +12,10 @@ function isAuthorized(request: Request) {
 
 export async function GET(request: Request) {
   if (!isAuthorized(request)) {
-    return privateJson(
-      { error: 'Unauthorized cron request or missing CRON_SECRET.' },
+    return apiError(
+      'GET /api/cron/taiwan-stock-news',
+      'UNAUTHORIZED',
+      'Unauthorized cron request or missing CRON_SECRET.',
       401,
     );
   }
@@ -22,7 +24,7 @@ export async function GET(request: Request) {
     dryRun: new URL(request.url).searchParams.get('dryRun'),
   });
   if (!parsedQuery.success) {
-    return privateJson({ error: 'Invalid cron query' }, 400);
+    return apiError('GET /api/cron/taiwan-stock-news', 'VALIDATION', 'Invalid cron query', 400);
   }
   const { dryRun } = parsedQuery.data;
 
@@ -30,7 +32,8 @@ export async function GET(request: Request) {
     const result = await runTaiwanStockNewsDigest(dryRun);
     return privateJson(result);
   } catch (error) {
-    console.error('Taiwan stock news cron failed:', error);
-    return privateJson({ error: 'Cron failed' }, 500);
+    return apiError('GET /api/cron/taiwan-stock-news', 'CRON_FAILED', 'Cron failed', 500, {
+      detail: error,
+    });
   }
 }
