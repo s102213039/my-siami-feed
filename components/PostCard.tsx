@@ -17,6 +17,7 @@ interface PostCardProps {
     showFullSummary?: boolean;
     showArticleBody?: boolean;
     renderMarkdown?: boolean;
+    belowBody?: React.ReactNode;
     onToggle: () => void;
     children?: React.ReactNode;
 }
@@ -36,6 +37,7 @@ export default function PostCard({
     showFullSummary = false,
     showArticleBody = true,
     renderMarkdown = false,
+    belowBody,
     onToggle,
     children,
 }: PostCardProps) {
@@ -104,6 +106,8 @@ export default function PostCard({
                     </p>
                 </div>
             )}
+
+            {showArticleBody && belowBody}
 
             <div className="flex flex-wrap items-center gap-3">
                 <button

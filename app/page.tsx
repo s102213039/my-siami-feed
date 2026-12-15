@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import PostCard from '@/components/PostCard';
+import RelatedXPosts from '@/components/RelatedXPosts';
 import StockTicker from '@/components/StockTicker';
 import NewsArchiveSidebar from '@/components/NewsArchiveSidebar';
 import LiveXFeed from '@/components/LiveXFeed';
@@ -486,6 +487,7 @@ export default function Home() {
               isExpanded={isExpanded}
               showFullSummary={isArchiveView}
               showArticleBody
+              belowBody={<RelatedXPosts title={post.title} />}
               renderMarkdown={post.category_slug === 'ai-trends'}
               onToggle={() => handleTogglePost(post.id)}
             >
