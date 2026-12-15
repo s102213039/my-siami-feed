@@ -439,4 +439,195 @@ camel/messages/base.py
 RolePlaying 只有一對代理。README 寫的一百萬代理沒有出現在 step 或 _step_impl。Workforce 的共享記憶不含角色扮演 worker 與巢狀社會。文件仍寫預設 GPT_4O_MINI，未傳 model 時走 ModelType.DEFAULT。summarize_threshold 文件寫 None、簽名是 50，一般建構會把原文收成摘要。批評者失敗後隨機選項。ShareGPT 轉換只處理單一工具呼叫。未閉合圍欄會丟錯。逾時時對執行中的 future 呼叫 cancel，沒有檢查是否生效。版本號帶 a7。
 ', 'https://github.com/camel-ai/camel', timestamptz '2026-12-15 14:30:00+00');
 
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Void 工作台裡的編碼代理迴圈', 'Void 把聊天代理寫進 VS Code 分叉。側邊欄組訊息後由主行程直連供應商，agent 模式才跑改檔、終端與 MCP。', '## 架構
+
+Void 是 vscode 的分叉，以 Electron 運行。README 寫明訊息直接送給供應商，Void 不留存內容。程式在 `src/vs/workbench/contrib/void/`。指南把行程分成 `browser/`（不能載入 `node_modules`）、`electron-main/`（Node 與 SDK）與 `common/`。送模型放在主行程，用來避開瀏覽器內容安全政策，本機端點才連得上。
+
+側邊欄一句話進入 `ChatThreadService._runChatAgent`。`prepareLLMChatMessages` 與 `chat_systemMessage` 組出工作區、開啟檔與目錄摘要。瀏覽器只做 IPC。主行程 `sendLLMMessage` 依 `providerName` 查 `sendLLMMessageToProviderImplementation`，呼叫 `sendChat`，再以 `onText` 與 `onFinalMessage` 串回。遙測只記供應商、模型、長度與工具名，不含提示本文。`ChatMode` 為 `normal`、`gather`、`agent`，預設 `agent`。`specialToolFormat` 缺席就改走 XML。寫入打在文字 model 上，`voidModelService` 對齊磁碟，DiffZone 畫差異。Apply、編輯工具與 Cmd+K 都走 DiffZone。
+
+## 核心模組
+
+`_runChatAgent` 的 while 每輪送出歷史。最多嘗試 3 次。`_runToolCall` 先 `validateParams`，`edit_file` 與 `rewrite_file` 先 `_addToolEditCheckpoint`。核准把改檔標成 `edits`、終端標成 `terminal`、MCP 標成 `MCP tools`。`autoApprove` 預設空物件，未核准停在 `awaiting_user`。成功才寫回結果並再問一輪。`abortRunning` 把未完成的串流收成中斷。
+
+`availableTools` 在 normal 不給工具，gather 去掉需核准者，agent 給全部內建並附 MCP。內建含 `read_file`、`edit_file`、`rewrite_file`、`run_command`。`read_file` 經 `getModelSafe`，每頁 500000 字元；搜尋走 `fileSearch` 與 `textSearch`，每頁 500 筆。`instantlyApplySearchReplaceBlocks` 吃 `<<<<<<< ORIGINAL`、`=======`、`>>>>>>> UPDATED`，開 DiffZone。`run_command` 靜默 8 秒逾時，持久終端 5 秒後續跑。
+
+系統提示禁止改工作區外的檔。目錄摘要上限 20000 字元與 100 筆。`.voidrules` 與 `aiInstructions` 併入。多數 `sendChat` 走 `_sendOpenAICompatibleChat`，anthropic 與 gemini 另有專用函式。openai-style 放 `openAITools`；否則 `extractXMLToolsWrapper` 拆 XML。串流只留 `tool.index === 0`。`sendFIM` 只在一部分供應商有實作。`MCPChannel._callTool` 只收 `type === ''text''`。
+
+## 關鍵程式
+
+工具結果決定要不要再問一次模型。中斷就結束；等待核准則留在 `awaiting_user`；否則打開旗標，下一輪帶上工具輸出。
+
+src/vs/workbench/contrib/void/browser/chatThreadService.ts
+
+```
+				if (toolCall) {
+					const mcpTools = this._mcpService.getMCPTools()
+					const mcpTool = mcpTools?.find(t => t.name === toolCall.name)
+
+					const { awaitingUserApproval, interrupted } = await this._runToolCall(threadId, toolCall.name, toolCall.id, mcpTool?.mcpServerName, { preapproved: false, unvalidatedToolParams: toolCall.rawParams })
+					if (interrupted) {
+						this._setStreamState(threadId, undefined)
+						return
+					}
+					if (awaitingUserApproval) { isRunningWhenEnd = ''awaiting_user'' }
+					else { shouldSendAnotherMessage = true }
+```
+
+沒有原生工具格式時，送出函式改在串流回呼裡拆 XML。
+
+src/vs/workbench/contrib/void/electron-main/llmMessage/sendLLMMessage.impl.ts
+
+```
+	// manually parse out tool results if XML
+	if (!specialToolFormat) {
+		const { newOnText, newOnFinalMessage } = extractXMLToolsWrapper(onText, onFinalMessage, chatMode, mcpTools)
+		onText = newOnText
+		onFinalMessage = newOnFinalMessage
+	}
+```
+
+## 適用情境
+
+gather 只留讀與搜尋。預設的 agent 可改檔、跑終端、呼叫 MCP，核准仍可手動。normal 建議改檔時輸出程式區塊，再由人按 Apply。`enableFastApply` 預設 true。金鑰留在本機，主行程直送 ollama、vLLM、LM Studio，以及 OpenAI 相容端點（設定文案含 llama.cpp）。雲端含 OpenAI、Anthropic、Gemini、Mistral、Groq、xAI。Bedrock 要經 LiteLLM 或 Bedrock-Access-Gateway。FIM 與聊天分開。檢查點回到改檔前的快照；持久終端用來掛開發伺服器。
+
+## 限制
+
+一次回應只准一個工具，而且必須放在結尾。`tool.index !== 0` 會被丟掉。沒有 `specialToolFormat` 就得寫 XML，格式一亂這輪沒有工具。註解寫明，相容端點的工具、推理與 FIM 都不保證正確。讀檔沒有核准類型，終端沒有命令白名單。MCP 的 image、audio、resource 會丟出尚未支援。靜默 8 秒即逾時。ORIGINAL 必須唯一且完全一致，否則套用失敗。同一檔案若正在串流，編輯會被拒絕。
+
+GitHub 最新 Release 是 2025-04-15 的 v1.3.4 Beta。README 把下載指到舊版 Releases，並要讀者到 void-forks 看較新分叉。2026 年的提交訊息多為 README。檔頭著作權是 Glass Devtools, Inc.，授權 Apache-2.0。
+', 'https://github.com/voideditor/void', timestamptz '2026-12-15 14:35:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Langfuse 代理觀測的 OTLP 寫入路徑', 'Langfuse 收 OTLP span，經物件儲存與 BullMQ 寫成 AGENT、TOOL 等 observation，再落入 ClickHouse。', '## 架構
+
+README 把代理觀測放在 OpenTelemetry。resourceSpans 用 traceId、spanId、parentSpanId 串成樹。HTTP 不直接寫庫。
+
+端點 web/src/pages/api/public/otel/v1/traces/index.ts 名為 OTel Traces，動作 traces:create，速率資源 ingestion。bodyParser 關閉。isIngestionSuspended 時丟 ForbiddenError。gzip 後進入 processOtelIngestion。
+
+只收 JSON 或 Protobuf。後者用 ExportTraceServiceRequest.decode。validateOtelSpanIds 檢查 traceId、spanId，並要求 scopeSpans、spans、attributes、events 為陣列。OTLP logs 因欄位編號相同會變成無 id span，整批 400。version 大於 4 也 400。
+
+publishToOtelIngestionQueue 上傳 JSON 後以 OtelIngestionQueue 入隊。分片鍵 projectId-fileKey，叢集未開則 shard 0。attempts 6，退避 5000 毫秒。
+
+Worker 下載後 resolveOtelWritePath，順序為標頭、環境變數、scope、組織註冊日。標頭看 version 大於等於 4、Python SDK 4.0.0 或 JavaScript SDK 5.0.0。前述都未命中才是 dual：observation 走 mergeAndWrite，trace 走 processEventBatch。直接寫入進 events 表。
+
+## 核心模組
+
+SecondaryOtelIngestionQueue 的 attempts 為 5。prepareOtelBatch 遮罩失敗會丟檔。超過 128 KiB 或有媒體候選才 extractOtelMedia。
+
+processToEvent 組時間、輸入輸出、用量、成本與工具欄位。processToIngestionEvents 先讀 Redis 近十分鐘的 trace，再 filterRedundantShallowTraces。
+
+優先權 1 讀 langfuse.observation.type：agent、tool、chain、retriever、guardrail、evaluator、generation、embedding、span、event。優先權 2 的 openinference.span.kind 把 LLM 映成 GENERATION。優先權 3 的 gen_ai.operation.name 把 chat、completion、text_completion、generate_content、generate 映成 GENERATION，embeddings 映成 EMBEDDING，invoke_agent 與 create_agent 映成 AGENT，execute_tool 映成 TOOL。模型名稱可落到 GENERATION，都未對上則 SPAN。這十種即 ObservationType。AI SDK agent span 可略過重複的 model、usage、cost。
+
+withoutUnstorableTimestamps 把存不了的 DateTime64 改成 null。寫入與評估分開捕錯。
+
+## 關鍵程式
+
+packages/shared/src/server/otel/OtelIngestionProcessor.ts
+
+```ts
+  async publishToOtelIngestionQueue(resourceSpans: ResourceSpan[]) {
+    const fileKey = `${env.LANGFUSE_S3_EVENT_UPLOAD_PREFIX}otel/${this.projectId}/${this.getCurrentTimePath()}/${randomUUID()}.json`;
+
+    // Upload to S3
+    await getS3EventStorageClient(
+      env.LANGFUSE_S3_EVENT_UPLOAD_BUCKET,
+    ).uploadJson(fileKey, resourceSpans as Record<string, unknown>[]);
+
+    // Add queue job
+    const queue = OtelIngestionQueue.getInstance({
+      shardingKey: `${this.projectId}-${fileKey}`,
+    });
+```
+
+worker/src/features/otel-ingestion/otelWrites.ts
+
+```ts
+export const productionRustOtelWrites = (): RustOtelWrites => ({
+  uploadMedia: uploadMediaForTrace,
+  linkMedia: linkMediaToTraceOrObservation,
+  evalWrites: productionEvalWrites,
+  writeEvent: ({ event }) =>
+    ClickhouseWriter.getNativeInstance().addToQueue(
+      TableName.EventsFull,
+      event,
+    ),
+});
+```
+
+第一段把 span 放進物件儲存，佇列只留檔案鍵。第二段是 Rust 寫入，列進入 EventsFull。TypeScript 改走 writeEventRecord。
+
+## 適用情境
+
+適合已送 OTLP traces 的代理。README 列出 Collector、Python 與 JS/TS SDK、LangChain、LangGraph、OpenAI Agents、Claude Agent SDK、Pydantic AI、Google ADK、CrewAI、Mastra、Vercel AI SDK。可依 AGENT、TOOL、GENERATION 看延遲與成本。
+
+自架用 Docker Compose 或 Helm。物件儲存、Redis、ClickHouse、Postgres 分開。同一 worker 可排評估。
+
+## 限制
+
+ee/、web/src/ee/、worker/src/ee/、packages/shared/src/server/ee/ 不在 MIT Expat，改走 ee/LICENSE。遮罩 import 在該路徑。GitHub spdx 為 NOASSERTION。README 仍稱核心 MIT。
+
+未帶 version 4 而走 dual 時，註解寫可見延遲約十分鐘。組織截止要有日期且 NEXT_PUBLIC_LANGFUSE_CLOUD_REGION 有值；自架看 LANGFUSE_MIGRATION_V4_NATIVE_OTEL_BEHAVIOUR。舊 SDK 留在 dual，合成 root observation 只在該路徑產生。
+
+整批 400 連合法 span 一起拒絕。壞 id 試滿六次才丟。解密失敗不重試。schema 失敗只彙總 warn。壞時間戳變 null。自架預設送 PostHog，不含 trace 原文，TELEMETRY_ENABLED=false 可關。
+', 'https://github.com/langfuse/langfuse', timestamptz '2026-12-15 14:40:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Phoenix 以 OpenTelemetry 寫入 span 並評估', 'Phoenix 以 OpenTelemetry 送出 span，經 gRPC 或 REST 排隊後由 insert_span 落庫，並用 Evaluator 對單筆或表格打分。', '## 架構
+
+Arize Phoenix 是可自建的 AI 觀測平台。README 列出追蹤、LLM 評估、資料集、實驗、Playground、prompt 管理、PXI 與 `/mcp`。追蹤用 OpenTelemetry，語意用 OpenInference。指令 `phoenix` 指向 `phoenix.server.main:main`；應用可只裝 otel、client 或 evals 子套件。
+
+`register` 建立 `TracerProvider`，專案名寫進 resource：先 `PHOENIX_PROJECT`，其次 `PHOENIX_PROJECT_NAME`，否則 `default`。`batch` 預設 False，走 `SimpleSpanProcessor`；True 才改 `BatchSpanProcessor`。`auto_instrument=True` 載入 `openinference_instrumentor`，沒有就警告後跳過。未指定協定時，帶 path 的位址或 `app.phoenix.arize.com` 用 HTTP，裸 origin 用 gRPC。空 endpoint 讀 `PHOENIX_COLLECTOR_ENDPOINT`，否則 `http://localhost:6006`。HTTP 接 `/v1/traces`，gRPC 預設埠 `4317`。API key 變成 Bearer。`.env.phoenix` 須為本人擁有的一般檔。
+
+gRPC `Servicer.Export` 從 resource 取專案名，在 thread pool 呼叫 `decode_otlp_span` 後 `enqueue_span`。REST `create_spans` 是 `POST /projects/{project_identifier}/spans`，成功 202。一批有重複或無效 span 就整批 400；佇列滿為 503。解碼用 hex 與 unix nano，以 `setdefault` 補 `gen_ai.*`，已有訊息命名空間則整組跳過。`insert_span` 在 PostgreSQL 把描述欄 NUL 換成 U+FFFD。`span_id` 衝突為 `DO_NOTHING` 並回 None；子 span 晚到時用遞迴 CTE 把錯誤數與 token 加到祖先。
+
+## 核心模組
+
+送出在 `packages/phoenix-otel` 的 `register` 與 HTTP、gRPC exporter。`decode_otlp_span` 把 OTLP 轉成內部 `Span`。`Export` 只解碼與排隊，`create_spans` 先整批驗證，`insert_span` 寫 span、trace 與 session；已刪除專案回 None。
+
+`Evaluator.evaluate` 依 schema 或 `input_mapping` 重映射，缺一則丟 `ValueError`。`_traced_evaluate` 打 kind 為 `EVALUATOR` 的 span，trace id 寫進 `Score`。`ClassificationEvaluator._evaluate` 渲染 prompt 後呼叫 `generate_classifications`。只給標籤時分數為 None。LLM 需要 tool calling 或 structured output；`DecisionModel` 回標籤與機率。`evaluate_dataframe` 預設遇錯即停、重試 10 次。`ConcurrencyController` 約每 5 秒做 AIMD。`SpanEvaluations` 以 span id 接回 trace。
+
+## 關鍵程式
+
+`register` 依 `batch` 選擇處理器。
+
+packages/phoenix-otel/src/phoenix/otel/otel.py
+
+```python
+    tracer_provider = TracerProvider(protocol=protocol, **tracer_provider_kwargs)
+    span_processor: SpanProcessor
+    if batch:
+        span_processor = BatchSpanProcessor(endpoint=endpoint, headers=headers, protocol=protocol)
+    else:
+        span_processor = SimpleSpanProcessor(endpoint=endpoint, headers=headers, protocol=protocol)
+    tracer_provider._set_default_processor(span_processor)
+```
+
+`Export` 逐筆解碼後排隊。
+
+src/phoenix/server/grpc_server.py
+
+```python
+    async def Export(
+        self,
+        request: ExportTraceServiceRequest,
+        context: RpcContext,
+    ) -> ExportTraceServiceResponse:
+        for resource_spans in request.resource_spans:
+            project_name = get_project_name(resource_spans.resource.attributes)
+            for scope_span in resource_spans.scope_spans:
+                for otlp_span in scope_span.spans:
+                    span = await run_in_threadpool(decode_otlp_span, otlp_span)
+                    await self._enqueue_span(span, project_name)
+        return ExportTraceServiceResponse()
+```
+
+## 適用情境
+
+適合把 LLM、RAG 與 agent 執行留在自己的機器或叢集。README 列出 `phoenix serve`、Docker、Helm，以及 Railway、Render、Cloud Run、Azure 與 AWS。Azure 範本是純 HTTP，正式環境前面要加 TLS 代理。單筆用 `Evaluator.evaluate`，整表用 `evaluate_dataframe`，欄位不合先 `bind_evaluator`。編碼代理可接 `/mcp`，或執行 `npx @arizeai/phoenix-cli setup`。預設遙測不含 trace 與評估結果，設 `PHOENIX_TELEMETRY_ENABLED=false` 即關。
+
+## 限制
+
+LICENSE 是 Elastic License 2.0（ELv2），允許使用、複製、散佈與衍生，同時禁止做成代管服務供第三人使用一整組功能，也禁止規避 license key。GitHub API 的 `license.spdx_id` 是 `NOASSERTION`，`pyproject.toml` 寫 `Elastic-2.0`。README 註明部分程式受美國專利保護。
+
+`requires-python` 為 `>=3.11, <3.16`。只有 PostgreSQL 替換描述欄 NUL；識別欄的 NUL 仍會被拒絕。`span_id` 衝突不更新舊列。REST 一批裡任一筆重複或無效就整批拒絕，gRPC `Export` 則解碼後即排隊。每次 `evaluate` 會再產生 evaluator span。同步批次遇錯預設停止。
+', 'https://github.com/Arize-ai/phoenix', timestamptz '2026-12-15 14:45:00+00');
+
 COMMIT;
