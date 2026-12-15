@@ -10,6 +10,7 @@ import { HomeMark } from '@/components/HomeMark';
 import { ReadingControl } from '@/components/ReadingControl';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import SectionArt, { EmptyStateArt } from '@/components/SectionArt';
+import { StatusSet } from '@/components/StatusArt';
 import {
   formatTaipeiMonthDay,
   getTaipeiDateKey,
@@ -658,8 +659,8 @@ export default function Home() {
 
         {/* 內容區 */}
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-accent"></div>
+          <div className="flex items-center justify-center py-10">
+            <StatusSet state="loading" categoryName={selectedCategoryName} />
           </div>
         ) : (
           renderPostCards()

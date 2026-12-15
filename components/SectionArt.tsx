@@ -1,4 +1,5 @@
 import { InlineSvg } from '@/components/InlineSvg';
+import { StatusSet } from '@/components/StatusArt';
 
 const AI_ICONS = [
   { name: 'ai/spark.svg', title: '火花' },
@@ -245,27 +246,5 @@ export default function SectionArt({
 }
 
 export function EmptyStateArt({ categoryName }: { categoryName: string }) {
-  const kind = matchCategoryArt(categoryName);
-  const items = kind === 'ai'
-    ? [{ name: 'ai-trends-empty.svg', title: '目前沒有 AI 趨勢新聞' }]
-    : kind === 'finance'
-      ? [{ name: 'finance-empty.svg', title: '目前沒有金融市場新聞' }]
-      : kind === 'chat'
-        ? [{ name: 'chat-empty.svg', title: '目前沒有與 AI 對話的內容' }]
-        : kind === 'live'
-          ? [{ name: 'live-empty.svg', title: '目前沒有即時 X 內容' }]
-          : [{ name: 'empty.svg', title: '目前沒有符合條件的內容' }];
-
-  return (
-    <div className={`mx-auto mb-6 grid max-w-3xl grid-cols-1 gap-4 ${items.length > 1 ? 'sm:grid-cols-3' : ''}`}>
-      {items.map((item) => (
-        <InlineSvg
-          key={item.name}
-          name={item.name}
-          title={item.title}
-          className="illustration-motion mx-auto h-36 w-full max-w-xs text-ink"
-        />
-      ))}
-    </div>
-  );
+  return <StatusSet state="empty" categoryName={categoryName} />;
 }
