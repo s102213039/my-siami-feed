@@ -304,6 +304,29 @@ html[data-theme="paper"] body {
   overflow: visible;
 }
 
+[data-theme="dark"] .illustration-motion,
+[data-theme="dark"] .home-mark,
+[data-theme="dark"] img,
+[data-theme="night"] .illustration-motion,
+[data-theme="night"] .home-mark,
+[data-theme="night"] img,
+[data-theme="christmas"] .illustration-motion,
+[data-theme="christmas"] .home-mark,
+[data-theme="christmas"] img,
+[data-theme="lunar"] .illustration-motion,
+[data-theme="lunar"] .home-mark,
+[data-theme="lunar"] img {
+  filter: brightness(0.86);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="paper"]):not([data-theme="contrast"]):not([data-theme="aaa"]):not([data-theme="dark"]):not([data-theme="night"]):not([data-theme="christmas"]):not([data-theme="lunar"]) .illustration-motion,
+  :root:not([data-theme="light"]):not([data-theme="paper"]):not([data-theme="contrast"]):not([data-theme="aaa"]):not([data-theme="dark"]):not([data-theme="night"]):not([data-theme="christmas"]):not([data-theme="lunar"]) .home-mark,
+  :root:not([data-theme="light"]):not([data-theme="paper"]):not([data-theme="contrast"]):not([data-theme="aaa"]):not([data-theme="dark"]):not([data-theme="night"]):not([data-theme="christmas"]):not([data-theme="lunar"]) img {
+    filter: brightness(0.86);
+  }
+}
+
 code,
 kbd,
 samp,
@@ -347,8 +370,11 @@ select.select-field {
     display: none !important;
   }
 
-  svg {
-    filter: grayscale(1);
+  svg,
+  img,
+  .illustration-motion,
+  .home-mark {
+    filter: grayscale(1) !important;
   }
 
   a[href^="http"]::after {
