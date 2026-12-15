@@ -14,13 +14,13 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@ai-sdk/google": "^3.0.75",
+    "@ai-sdk/google": "^3.0.155",
     "@supabase/supabase-js": "^2.105.4",
-    "ai": "^6.0.185",
+    "ai": "^6.0.347",
     "clsx": "^2.1.1",
-    "fast-xml-parser": "^5.8.0",
+    "fast-xml-parser": "^5.12.1",
     "lucide-react": "^1.16.0",
-    "next": "16.2.6",
+    "next": "16.5.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "tailwind-merge": "^3.6.0",
@@ -35,7 +35,7 @@
     "@types/react-dom": "^19",
     "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9",
-    "eslint-config-next": "16.2.6",
+    "eslint-config-next": "16.5.1",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.12"
