@@ -24,7 +24,7 @@
     "ai": "^6.0.347",
     "clsx": "^2.1.1",
     "fast-xml-parser": "^5.12.1",
-    "lucide-react": "^1.16.0",
+    "lucide-react": "^1.91.0",
     "next": "16.5.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
