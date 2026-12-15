@@ -52,15 +52,15 @@ export default function PostCard({
         <div className="relative rounded-2xl border border-[#2a201c] bg-[#1b1715] p-6 shadow-[0_18px_60px_rgba(0,0,0,0.24)] transition-all hover:border-[#ff7447]/50 hover:bg-[#211b18] mb-4">
             <div className="flex items-center gap-2 mb-3">
                 <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-medium text-white"
-                    style={{ backgroundColor: categoryColor }}
+                    className="rounded-full border px-2 py-0.5 text-[10px] font-medium text-zinc-100"
+                    style={{ borderColor: categoryColor }}
                 >
                     {categoryName}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-[#2b2420] text-[10px] font-medium text-[#ffb199]">
                     {typeLabel}
                 </span>
-                <time dateTime={createdAt} className="flex items-center gap-1 text-xs text-zinc-500">
+                <time dateTime={createdAt} className="flex items-center gap-1 text-xs text-zinc-400">
                     <Clock size={12} aria-hidden="true" />
                     {formatTaipeiDate(createdAt)}
                 </time>

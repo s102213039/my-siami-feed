@@ -18,6 +18,22 @@ import type { StockQuote } from '@/lib/market/stockQuotes';
 
 type FeedView = 'today' | 'archive';
 
+const postSelect = `
+  id,
+  title,
+  summary,
+  content,
+  detail,
+  type,
+  category_id,
+  created_at,
+  source_url,
+  categories (
+    name,
+    color_code
+  )
+`;
+
 interface CommentFormState {
   authorName: string;
   body: string;
@@ -64,22 +80,7 @@ export default function Home() {
       // 我們使用 SQL Join 的方式，同時抓取 post 的內容以及它所屬分類的名稱與顏色
       const { data, error } = await supabase
         .from('posts')
-        .select(`
-              id,
-              title,
-              summary,
-              content,
-              detail,
-              type,
-              category_id,
-              created_at,
-              source_url,
-              image_url,
-              categories (
-                name,
-                color_code
-              )
-            `)
+        .select(postSelect)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -97,6 +98,26 @@ export default function Home() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  const fetchPostById = useCallback(async (id: string) => {
+    const { data, error } = await supabase
+      .from('posts')
+      .select(postSelect)
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error || !data) {
+      console.error('Error fetching inserted post:', error);
+      return;
+    }
+
+    const post = formatPostRow(data);
+    if (!post) return;
+
+    setPosts((current) => (
+      current.some((item) => item.id === post.id) ? current : [post, ...current]
+    ));
   }, []);
 
   const fetchCategories = useCallback(async () => {
@@ -387,9 +408,10 @@ export default function Home() {
           table: 'posts',
         },
         (payload) => {
-          console.log('收到新貼文！', payload);
-          // 當收到新資料時，重新執行 fetchPosts 來更新畫面
-          void fetchPosts();
+          const inserted = payload.new as { id?: unknown };
+          if (typeof inserted?.id === 'string') {
+            void fetchPostById(inserted.id);
+          }
         }
       )
       .on(
@@ -426,7 +448,7 @@ export default function Home() {
       window.clearTimeout(initialFetch);
       supabase.removeChannel(channel);
     };
-  }, [fetchCategories, fetchCommentCounts, fetchPosts, fetchStockQuotes]);
+  }, [fetchCategories, fetchCommentCounts, fetchPostById, fetchPosts, fetchStockQuotes]);
 
   const renderPostCards = () => {
     if (mainPosts.length === 0) {
@@ -540,7 +562,7 @@ export default function Home() {
                           <p className="text-sm font-semibold text-zinc-100">
                             {comment.author_name}
                           </p>
-                          <time dateTime={comment.created_at} className="text-xs text-zinc-600">
+                          <time dateTime={comment.created_at} className="text-xs text-zinc-400">
                             {formatTaipeiDateTime(comment.created_at)}
                           </time>
                         </div>
@@ -580,6 +602,7 @@ export default function Home() {
               type="button"
               onClick={handleGoToday}
               className="transition hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
+              aria-label="Siami Feed，回到今日新聞"
               title="回到今日新聞並更新股價（收盤時僅回到今日新聞）"
             >
               Siami Feed
@@ -596,7 +619,9 @@ export default function Home() {
           error={stockQuotesError}
         />
 
-        <div className="lg:grid lg:grid-cols-[minmax(220px,260px)_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <div className={archiveGroups.length > 0
+          ? 'lg:grid lg:grid-cols-[minmax(220px,260px)_minmax(0,1fr)] lg:items-start lg:gap-6'
+          : ''}>
           <NewsArchiveSidebar
             groups={archiveGroups}
             collapsedDates={collapsedArchiveDates}

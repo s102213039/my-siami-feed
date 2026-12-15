@@ -98,7 +98,7 @@ export default function StockTicker({ quotes, loading, error }: StockTickerProps
                       {getCardTitle(quote)}
                       <span className="sr-only">（另開視窗）</span>
                     </p>
-                    <p className="mt-0.5 text-[11px] text-zinc-600">
+                    <p className="mt-0.5 text-[11px] text-zinc-400">
                       {quote.symbol}
                     </p>
                   </div>

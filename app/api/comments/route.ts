@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { fetchMarketQuote, generateCommentReply } from '@/lib/ai/commentReply';
+import { allowCommentPost } from '@/lib/comments/rateLimit';
 import { isComment, formatPostRow } from '@/lib/posts/rows';
-import { createServerSupabaseClient } from '@/lib/supabase';
+import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { cleanText } from '@/lib/text/cleanText';
+import { isUuid } from '@/lib/text/isUuid';
 import type { Post } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +22,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const postId = cleanText(searchParams.get('postId'), 80);
 
-  if (!postId) {
+  if (!isUuid(postId)) {
     return NextResponse.json({ error: 'postId is required' }, { status: 400 });
   }
 
@@ -50,11 +52,19 @@ export async function POST(request: Request) {
   const authorName = cleanText(payload?.authorName, 40) || '匿名訪客';
   const body = cleanText(payload?.body, 1000);
 
-  if (!postId || body.length < 2) {
+  if (!isUuid(postId) || body.length < 2) {
     return NextResponse.json(
       { error: 'postId and a comment body are required' },
       { status: 400 }
     );
+  }
+
+  const caller = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    || request.headers.get('x-real-ip')
+    || 'unknown';
+
+  if (!allowCommentPost(caller)) {
+    return NextResponse.json({ error: 'Too many comments' }, { status: 429 });
   }
 
   const supabase = createServerSupabaseClient();
@@ -70,7 +80,6 @@ export async function POST(request: Request) {
       type,
       created_at,
       source_url,
-      image_url,
       categories (
         name,
         color_code

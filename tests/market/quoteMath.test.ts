@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isQuoteCacheFresh } from '@/lib/market/stockQuotes';
 import { getQuoteStatus, quoteMove } from '@/lib/market/quoteMath';
 
 describe('quote math', () => {
@@ -9,6 +10,11 @@ describe('quote math', () => {
     expect(getQuoteStatus('PREPRE')).toBe('prepost');
     expect(getQuoteStatus(undefined)).toBe('closed');
     expect(getQuoteStatus('CLOSED')).toBe('closed');
+  });
+
+  it('keeps a quote cache for one minute', () => {
+    expect(isQuoteCacheFresh(1_000, 60_999)).toBe(true);
+    expect(isQuoteCacheFresh(1_000, 61_000)).toBe(false);
   });
 
   it('computes change and skips a zero previous close for percent', () => {

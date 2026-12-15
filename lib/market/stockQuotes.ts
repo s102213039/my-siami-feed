@@ -38,7 +38,7 @@ async function fetchStockQuote(
   stock: typeof STOCKS[number]
 ): Promise<StockQuote> {
   const response = await fetch(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${stock.symbol}?range=1d&interval=1m`,
+    `https://query1.finance.yahoo.com/v8/finance/chart/${stock.symbol}?range=1d&interval=1d`,
     {
       headers: {
         Accept: 'application/json',
@@ -107,10 +107,32 @@ function buildErrorQuote(stock: typeof STOCKS[number], error: unknown): StockQuo
   };
 }
 
-export async function fetchStockQuotes() {
-  return Promise.all(
+const QUOTE_TTL_MS = 60_000;
+
+type QuoteCache = {
+  storedAt: number;
+  quotes: StockQuote[];
+};
+
+let quoteCache: QuoteCache | undefined;
+
+export function isQuoteCacheFresh(storedAt: number, now: number, ttlMs = QUOTE_TTL_MS) {
+  return now - storedAt < ttlMs;
+}
+
+export async function fetchStockQuotes(now = Date.now()) {
+  // One isolate only. Other instances each keep their own minute. The response
+  // Cache-Control is what a shared CDN can honor.
+  if (quoteCache && isQuoteCacheFresh(quoteCache.storedAt, now)) {
+    return quoteCache.quotes;
+  }
+
+  const quotes = await Promise.all(
     STOCKS.map(async (stock) =>
       fetchStockQuote(stock).catch((error) => buildErrorQuote(stock, error))
     )
   );
+
+  quoteCache = { storedAt: now, quotes };
+  return quotes;
 }

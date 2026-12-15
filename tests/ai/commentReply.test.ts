@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  boundReply,
   buildNoAiConfiguredReply,
   normalizeWhitespace,
   wantsTsmcQuote,
@@ -15,8 +16,9 @@ const post = {
 };
 
 describe('comment reply helpers', () => {
-  it('normalizes whitespace', () => {
+  it('normalizes whitespace and bounds a reply', () => {
     expect(normalizeWhitespace('  台股 \n 開盤  ')).toBe('台股 開盤');
+    expect(boundReply(`\u0000${'甲'.repeat(2005)}`, 2000)).toHaveLength(2000);
   });
 
   it('detects a TSMC quote request and picks the listing', () => {
