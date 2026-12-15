@@ -174,4 +174,78 @@ INSERT INTO public.posts (category_id, type, title, summary, content, source_url
 - 本機 clone 的 `python/sglang/srt/mem_cache/radix_cache.py`
 ', 'https://github.com/sgl-project/sglang', timestamptz '2026-12-15 18:50:00+00');
 
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '原始碼導讀：MLX-LM 的 HTTP 伺服器用標準庫聽埠', 'mlx_lm.server 用 ThreadingHTTPServer。預設只綁 127.0.0.1 的 8080。POST 只認三條補全路徑，缺 Content-Length 回 411。', '檔案是當日 clone 的 `mlx_lm/server.py`，版權行是 2023 Apple Inc.。它不靠第三方 HTTP 框架，匯入的是 `http.server` 的 `BaseHTTPRequestHandler` 與 `ThreadingHTTPServer`。模型載入走同套件的 `load` 與 `sharded_load`，產生走 `stream_generate` 與 `BatchGenerator`。
+
+## 指紋、工具呼叫與對話
+
+`get_system_fingerprint` 把套件版本、`mx.__version__`、`platform.platform()` 與 `mx.device_info()["architecture"]` 用連字號接成一條字串。`ToolCallFormatter` 逐段解析工具文字。解析器丟任何例外都只記警告，文字寫工具呼叫可能在生成中途被截斷，然後 `continue`，這段不會進結果。成功時 `arguments` 用 `json.dumps`，`ensure_ascii` 是假。沒有 id 就用 `uuid4`。串流時每個呼叫帶遞增的 `index`。
+
+`convert_chat` 在沒有自訂對照時使用內建句子。系統提示是一段英文，規定助理遵守規則。`system` 前綴是 `ASSISTANT''s RULE: `，`user` 是 `USER: `，`assistant` 是 `ASSISTANT: `，`stop` 是換行。未知角色的前綴是空字串。最後再補上助理前綴並 `rstrip`。`_image_url` 只認 `image_url`、`input_image`、`image` 三種 type。`_inline_image_urls` 的文件寫把 http 或 https 的圖片網址換成 data URL，讓所有 rank 讀到同一批位元組。
+
+## 三條 POST 與健康檢查
+
+`APIHandler` 在建構時記下 `int(time.time())`，指紋省略時呼叫 `get_system_fingerprint`。CORS 看命令列的 `allowed_origins`。清單裡有 `*` 就回 `Access-Control-Allow-Origin: *`。否則只有請求的 `Origin` 正好在清單裡才回那個來源，並加 `Vary: Origin`。方法與標頭都是 `*`。`OPTIONS` 用補全標頭回 204。串流回應的類型是 `text/event-stream`，並加 `Cache-Control: no-cache`。
+
+`do_POST` 的表只有三條：`/v1/completions` 走文字補全，`/v1/chat/completions` 與 `/chat/completions` 走對話。其他路徑回 404，本文是 `Not Found`。沒有 `Content-Length` 回 411，JSON 錯誤是 `Content-Length header is required`。長度不是整數回 400，錯誤是 `Invalid Content-Length header`。JSON 解析失敗也會回錯誤，這段在 `json.JSONDecodeError` 的分支。文字補全要求本文有 `prompt`，否則斷言 `Request did not contain a prompt`。物件類型是 `text_completion`，識別是 `cmpl-` 加上 uuid。
+
+`do_GET` 只對以 `/v1/models` 開頭的路徑列模型，`/health` 看 `response_generator.is_healthy`。健康回 200 與 `{"status":"ok"}`，否則 503 與 `unavailable`。其餘 GET 回 404。列模型時 `probably_mlx_lm` 要求倉庫類型是 model、有 `main` 這個 ref，而且三個檔都在：`config.json`、`model.safetensors.index.json`、`tokenizer_config.json`。路徑超過三段時，後面拼回 repo id 當過濾。`scan_cache_dir` 若丟 `CacheNotFound`，清單是空的。註解寫只服務本機路徑的機器可能根本沒有 Hugging Face 快取，那是沒有快取模型，不是請求失敗。若命令列有 `--model` 且路徑存在，再追加一筆，id 是 `resolve` 後的路徑。註解寫狀態碼現在等本文準備好才送。以前先送 200，掃描失敗時客戶端會拿到 200 卻沒有本文。
+
+## 只有 rank 0 聽埠
+
+`_run_http_server` 預設的伺服器類別是 `ThreadingHTTPServer`，處理器是 `APIHandler`。呼叫端若 `group.rank()` 是 0 才跑 HTTP，其他 rank 只 `join` 產生器。`main` 的說明是 `MLX Http Server.`。`--model` 是權重、分詞器與設定的路徑。`--adapter-path` 可選。`--host` 預設 `127.0.0.1`，`--port` 預設 8080。`--allowed-origins` 用逗號切開，預設是 `*`。`--draft-model` 給推測解碼，`--num-draft-tokens` 預設 3。`--trust-remote-code` 只寫它會信任分詞器的遠端程式碼。日誌等級預設 INFO，可選 DEBUG、WARNING、ERROR、CRITICAL。`--temp` 預設 0.0，`--top-p` 預設 1.0，`--top-k` 預設 0，說明寫 0 表示關掉 top-k。
+
+本文解析成功後，若不是字典，回 400，錯誤是 `Request should be a JSON dictionary`。JSON 解碼失敗也是 400，錯誤前綴是 `Invalid JSON in request body:`。DEBUG 才會把整份本文寫進日誌。`stream` 預設假。模型名省略時用字串 `default_model`，草稿模型欄位同樣預設這個名字。`num_draft_tokens` 沒寫就用命令列，命令列預設是 3。`max_completion_tokens` 優先於 `max_tokens`，兩者都沒有再用命令列的 `max_tokens`。溫度、top-p、top-k、min-p 都先看本文，再退回命令列。重複、出現、頻率懲罰的預設是 0.0，對應的上下文視窗預設 20。`xtc_probability` 預設 0.0。
+
+`ModelProvider` 的文件寫模型按需載入，並在整個行程裡留著。`mx.distributed.init()` 的 size 大於 1 且開了 pipeline 時，群組是管線群組。size 大於 1 且沒開 pipeline 時，群組是張量群組。對照表把字串 `default_model` 映到命令列的 `--model`、`--adapter-path` 與 `--draft-model`。分散式而且又給了 adapter 或草稿模型時，`_load` 丟 `ValueError`，訊息是分散式模式不支援帶 adapter 或草稿模型載入。換模型前先 `reset`、`gc.collect`、`mx.clear_cache`。註解寫丟掉參考只把權重還給 MLX 的緩衝池，不是還給作業系統，所以要清那個池，否則下一個不同的模型會把之前每個模型都留著。
+
+非分散式的產生迴圈用牆鐘和預算比較，超時就 `StopIteration`。分散式則每隔 `_sync_frequency` 次用 `all_sum` 把各 rank 的迴圈時間加總，再除以 rank 數與同步頻率，用預算除以平均時間去調整下一次迭代次數，至少是 1。這段是讓各 rank 在同一段預算裡做接近的工作量，不是 HTTP 的逾時標頭。
+
+這篇沒有載入模型，也沒有發請求。更早的種子寫的是 MLX 陣列框架 0.32.5 的發版，不是這個 HTTP 伺服器。預設綁的是迴環位址。若把 `--host` 改成對外，允許來源的預設仍是 `*`，CORS 會回星號。換模型會清 MLX 快取，但不會因此變成多行程安全。只有 rank 0 聽埠，其他 rank 不接受連線。工具呼叫解析失敗只丟那一段，前後的文字仍會繼續。缺少 Content-Length 與 JSON 不是物件是兩種不同的 4xx，客戶端不要混成同一種錯誤。`_apply_stop_words` 在還沒有結束原因時把文字餵進 reader，已有結束原因則呼叫 `finish`。reader 報告停了，結束原因改成 `stop`，並只回傳停詞之前的那段。這是補全串流的切段，不是 HTTP 連線的關閉。`_image_parts` 只走訊息裡型別是清單的 content，再留下有圖片網址的部分。字串 content 不會被當成圖片。系統指紋含 GPU 架構，所以同一份權重在不同機器上指紋不同。`ThreadingHTTPServer` 讓每個連線一個執行緒，但模型本體仍是行程裡那一個 `ModelProvider`。文件寫它跨整個行程留著，並沒有寫每個執行緒一份權重。分散式時 adapter 與草稿模型會在載入前就失敗，錯誤是 ValueError，不是 404。命令列沒給模型時，`default_model` 對到的路徑是空的，請求若也不改模型名，就會走到這張對照表的空值。這篇沒有把那個空值實際載入，所以不描述會出現哪一句檔案找不到。推測解碼的草稿數若請求沒寫，就用命令列的 3。top-k 的 0 在說明裡是關閉，不是只留第零名。日誌預設 INFO，本文要到 DEBUG 才印。健康檢查看的是產生器的旗標，不是重新載入模型。503 的狀態字串是 unavailable，200 是 ok。列模型時本機路徑會追加在快取清單後面，識別是解析後的絕對路徑。
+
+## 參考來源
+
+- https://github.com/ml-explore/mlx-lm
+- 本機 clone 的 `mlx_lm/server.py`
+', 'https://github.com/ml-explore/mlx-lm', timestamptz '2026-12-15 19:00:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '原始碼導讀：TGI 路由器把產生與健康檢查分成兩張表', 'router/src/server.rs 用 axum。API key 只包住產生路徑。健康檢查在另一張表，不健康回 503 與 unhealthy。', '倉庫 README 最上面是警告：text-generation-inference 進入維護模式，之後接受小錯誤修補、文件與輕量維護，並建議改用 vLLM、SGLang，以及可互通的本地引擎如 llama.cpp 或 MLX。正文仍寫它是 Rust、Python 與 gRPC 的文字生成伺服器，曾用於 Hugging Face 的聊天與推論端點。這篇不重寫那份功能清單，改讀 `router/src/server.rs` 怎麼掛路由。
+
+## 健康與產生的狀態碼
+
+`health` 呼叫 `infer.health().await`。真就回成功。假就回 503，JSON 的 `error` 是 `unhealthy`，`error_type` 是 `healthcheck`。OpenAPI 註解把 200 寫成一切正常，503 寫成推論服務掛了。`/generate` 的註解另列 424 生成錯誤、429 模型過載、422 驗證錯誤、500 生成不完整。對應的 `error_type` 依序是 generation、overloaded、validation、incomplete_generation。
+
+`run` 收下後端、同時請求上限、best-of 上限、停止序列上限、top-n token 上限、輸入與總 token 上限、驗證工作執行緒數、可選的 API key、分詞器名稱與修訂、是否信任遠端程式碼、主機與埠、CORS 來源、ngrok 旗標、文法開關、客戶端批次上限、用量統計等級、本文大小上限、圖片抓取上限與 Prometheus 埠。CORS 把每個來源 `parse` 成標頭值再放進 `AllowOrigin::list`。解析用 `unwrap`，格式不對會在這裡失敗。
+
+權杖先讀 `HF_TOKEN`，沒有再讀 `HUGGING_FACE_HUB_TOKEN`。`ApiBuilder` 關掉進度條。有權杖就 `with_token`。`HUGGINGFACE_HUB_CACHE` 存在就改快取目錄。`HF_HUB_USER_AGENT_ORIGIN` 存在就設使用者代理的 origin。分詞器路徑若帶了修訂，或本機路徑不存在、或不是目錄，就走 Hub API。
+
+## 兩張路由表
+
+`base_routes` 掛的是會產生或相容轉換的路徑：`POST /` 是 `compat_generate`，`/generate` 與 `/generate_stream`，`/v1/chat/completions` 與 `/v1/completions`，`/vertex`，`/invocations`（SageMaker），以及 `/tokenize`。有 API key 時，程式把字串接成 `Bearer ` 加上金鑰，再 `leak` 成 `''static`，註解寫這是為了讓閉包能當 `FnMut`。中介層讀 `AUTHORIZATION`。沒有標頭，或轉成字串失敗，或和金鑰的小寫比較不相等，回 `UNAUTHORIZED`。相等才 `next.run`。這層只套在 `base_routes`。
+
+`info_routes` 是另一張表，之後才 `merge`。`GET /`、`/health`、`/ping` 都是 `health`。另外有 `/chat_tokenize`、`/info`、`/metrics`、`/v1/models`。因為 API key 中介層沒有套到這張表，這些路徑不走上面的 Bearer 檢查。Swagger 掛在 `/docs`，OpenAPI JSON 在 `/api-doc/openapi.json`。
+
+`COMPUTE_TYPE` 環境變數省略時用 `gpu+optimized`。編譯帶 `google` 功能時，日誌寫會尊重 `AIP_PREDICT_ROUTE` 與 `AIP_HEALTH_ROUTE`。兩者若設了，分別再掛 vertex 相容與 health。埠在這個功能下先看 `AIP_HTTP_PORT`，解析失敗或沒設就用傳入的埠。kserve 功能另有 `/v2/health/ready`、`/v2/health/live` 與 `/v2`。
+
+## 綁定、本文上限與 ngrok
+
+層加在路由之後：推論、計算類型、Prometheus、OpenTelemetry、`DefaultBodyLimit::max(payload_limit)`、追蹤中介層，最後是 CORS。主機字串若解析不成 IP，警告 `Invalid hostname, defaulting to 0.0.0.0`，然後綁 `0.0.0.0` 與該埠。綁定失敗記錯誤並回 `WebServerError::Axum`。
+
+`ngrok` 為真時，若編譯有該功能，函式直接 `panic`，訊息寫 ngrok 功能在 axum 0.7 與 hyper 1 上不能用，並指向 ngrok-rust 的 pull 137。沒編譯該功能則 panic：`text-generation-router` 在沒有 `ngrok` 功能下編譯。兩條都是啟動時中止，不是回 HTTP 錯誤。
+
+沒有傳入 CORS 來源時，`allow_origin.unwrap_or(AllowOrigin::any())` 變成允許任何來源。有傳入才是那份清單。CORS 層只允許 GET 與 POST，標頭只放 `CONTENT_TYPE`。`Info` 帶回模型 id、sha、pipeline tag，以及同時請求、best-of、停止序列、輸入與總 token、驗證工作執行緒、客戶端批次這些上限。`router` 欄位是編譯期的 `CARGO_PKG_NAME`。註解裡有幾項被留空，包括 dtype、裝置類型、等待比例與批次上限，這份函式沒有把它們填進 `Info`。
+
+指標名稱在啟動時用 `describe_histogram!` 登記。我讀到的包括 `tgi_request_duration`（處理請求的總時間）、`tgi_batch_decode_duration`（註解寫每個方法的解碼時間，方法是 prefill 或 decode）、`tgi_request_input_length` 與 `tgi_batch_next_size`。單位是秒或次數。這些是描述，不是我量到的數字。
+
+驗證器在分詞器與設定就緒後建立，參數包含 best-of、停止序列、top-n、輸入與總 token、是否關掉文法，以及圖片抓取大小。圖片與本文的位元組上限是兩個參數，本文走 `DefaultBodyLimit`，圖片走驗證器。不要把其中一個數字說成兩個都適用。這次沒有讀預設數字從哪裡傳進 `run`，所以不寫 2MB 或任何具體位元組。
+
+API key 比較前先轉小寫，所以大小寫不同仍算同一把鑰匙。比對的是整段 `Bearer ` 加上鑰匙，不是只比鑰匙本體。標頭缺失與內容不符都是 401，沒有分開的錯誤本文。`info_routes` 上的 `/metrics` 與 `/health` 不在這層裡。若你把路由器暴露到網路，健康檢查與指標可以不帶鑰匙，產生路徑則要帶。Swagger 的 `/docs` 也在 merge 進來的另一張表，同樣不在那層 Bearer 中介層上。
+
+這篇沒有啟動容器，也沒有打 `/generate_stream`。更早的種子已經比較過維護模式與 Docker 例子。這裡確認的是路由器把產生路徑和健康檢查拆開、主機字串不合法時改綁所有介面，以及沒給 CORS 清單時允許任何來源。ngrok 兩種編譯結果都會 panic，不能當成可選的對外通道。維護模式的警告仍在 README 第一段，新部署不該忽略它。`encoding_to_tokens` 在偏移長度與 id 長度一致時，用位元組切片取出每個 token 的文字，再從有損 UTF-8 做成字串，並保留 start 與 stop。兩者長度不同時，文字是空字串，起點與終點都是 0。分詞結果與原文對不齊時，呼叫端仍拿得到 id，但拿不到對應片段。驗證用的分詞器註解寫只用來檢查本文，不一定是產生時那一份的全部行為。`use_api` 為真才向 Hub 要檔案。本機目錄已存在且沒有指定修訂時，不走這條。權杖只在走 Hub 時放進 builder。快取目錄與使用者代理的 origin 也是環境變數有值才改。沒設不代表匿名請求一定成功，那取決於 Hub 對該模型的權限，這篇沒有登入測試。`Info` 裡被註解掉的欄位不要從別的版本補回來。我讀到的建構式沒有填 dtype 與裝置。Prometheus 的描述字串是給指標系統的說明，`/metrics` 是否在 info 表上不帶鑰匙，和這些描述是否含有請求內容是兩件事。描述本身沒有請求本文。主機解析失敗時的 0.0.0.0 是所有 IPv4 介面。程式沒有改寫成迴環。要只聽本機，主機字串必須本身就是合法的迴環位址。埠在非 google 功能下就是傳入值，不會改寫成別的埠。
+
+## 參考來源
+
+- https://github.com/huggingface/text-generation-inference
+- 本機 clone 的 `README.md` 與 `router/src/server.rs`
+', 'https://github.com/huggingface/text-generation-inference', timestamptz '2026-12-15 19:10:00+00');
+
 COMMIT;
