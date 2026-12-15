@@ -45,8 +45,9 @@ describe('market quotes route', () => {
   });
 
   it('returns 429 after the public read limit', async () => {
+    const now = Date.now();
     for (let attempt = 0; attempt < 60; attempt += 1) {
-      allowPublicRead('203.0.113.50', 1_000);
+      allowPublicRead('203.0.113.50', now);
     }
 
     const response = await GET(new Request('http://localhost/api/market-quotes', {
