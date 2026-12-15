@@ -86,3 +86,29 @@ test('permalink, topic rss, and load more', async ({ page, request }) => {
   if (await more.count()) await more.click();
   await expect(page.getByRole('heading', { name: '即時 X' })).toBeVisible();
 });
+
+test('shortcuts, mute, and daily digest', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openLiveX(page);
+  await page.keyboard.press('?');
+  const dialog = page.getByRole('dialog', { name: '快捷鍵' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page.getByLabel('靜音關鍵字').fill('廣告詞');
+  await page.getByRole('button', { name: '加入關鍵字' }).click();
+  await expect(page.getByRole('button', { name: '解除關鍵字 廣告詞' })).toBeVisible();
+  await page.getByLabel('靜音作者').fill('spammer');
+  await page.getByRole('button', { name: '加入作者' }).click();
+  await expect(page.getByRole('button', { name: '解除作者 spammer' })).toBeVisible();
+
+  await page.getByRole('link', { name: '當日摘要' }).click();
+  await expect(page).toHaveURL(/\/x\/digest\/\d{4}-\d{2}-\d{2}/);
+  await expect(page.getByRole('heading', { name: /每日摘要/ })).toBeVisible();
+  await expect(page).toHaveTitle(/每日摘要/);
+
+  const missing = await page.goto('/x/digest/2026-02-31');
+  expect(missing?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: '找不到摘要' })).toBeVisible();
+});
