@@ -12,7 +12,7 @@
 - 可在文章下方留言，系統會根據文章與留言產生 Siami AI 回覆
 - 可由 Vercel Cron 每天台灣時間 08:55 抓取台股相關 RSS 新聞並寫入 feed
 - 提供 `/api/cron/fetch-news` 相容端點，方便 Hermes agent cron job 呼叫同一套新聞整合流程
-- `/sound-lab` 用瀏覽器即時合成音效，可彈鍵盤、左右定位，並把聽到的聲音存成 WAV。文章「聽新聞」朗讀時會壓低環境音。不使用外部音檔或付費語音
+- `/sound-lab` 用瀏覽器即時合成音效，可彈鍵盤、打 16 步鼓、左右定位，並把聽到的聲音存成 WAV。文章可「聽新聞」或連播，朗讀時會壓低環境音。不使用外部音檔或付費語音
 
 ## 資料庫
 
@@ -53,6 +53,7 @@ npm run dev
 
 ```bash
 npm test
+npm run test:e2e
 npm run lint
 npm run build
 ```

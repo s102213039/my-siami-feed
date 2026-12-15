@@ -25,10 +25,12 @@ Siami Feed 的聲音都在瀏覽器裡產生。提示音、環境音、走勢、
 | `components/audio/FeedSounds.tsx` | 掛在全站布局末端。解鎖音訊、訂閱匯流排、渲染浮動開關。 |
 | `components/audio/SoundToggle.tsx` | 右下角的音效開關與音量，不屬於導覽列。 |
 | `components/audio/ListenArticle.tsx` | 文章卡片上的「聽新聞」。 |
+| `components/audio/NarrationPlaylist.tsx` | 今日新聞的連播。一篇結束接下一篇。 |
 | `components/audio/SoundLab.tsx` | `/sound-lab` 的試聽、波形與走勢。 |
 | `components/audio/GenerativeMusic.tsx` | 讀今天的新聞並播放生成循環。 |
 | `components/audio/SynthEditor.tsx` | ADSR、波形、濾波器與 JSON 匯出。 |
 | `components/audio/KeyboardSynth.tsx` | 一個八度的鍵盤。按住發聲，放開停止。 |
+| `components/audio/DrumGrid.tsx` | 16 步鼓組、BPM 與節拍器。 |
 | `components/audio/PanStage.tsx` | 用 `PannerNode` 把聲音放在左右，或從一側掃到另一側。 |
 | `components/audio/WavRecorder.tsx` | 開始錄音，停止後下載 `siami-lab.wav`。 |
 | `tests/audio/` | 上面純函式的單元測試。 |
@@ -79,7 +81,9 @@ Siami Feed 的聲音都在瀏覽器裡產生。提示音、環境音、走勢、
 
 `ListenArticle` 用 `speechSynthesis` 朗讀標題加摘要，最長 500 字。語速限制在 0.6 到 1.6，畫面上的選項是 0.8、1、1.2、1.4。聲音優先順序是台灣中文、香港中文、其他中文；可指定 `voiceURI`。這個功能和音效靜音分開，沒按就不會念。
 
-朗讀開始或繼續時呼叫 `setNarrationDuck(true)`。環境音若開著，增益從 0.02 降到 0.004，偏好本身不關。暫停、停止、念完或離開卡片時恢復。後結束的舊朗讀不會把新的壓低關掉。feed 一次只處理正在念的那一篇，不會自動往下播佇列。
+朗讀開始或繼續時呼叫 `setNarrationDuck(true)`。環境音若開著，增益從 0.02 降到 0.004，偏好本身不關。暫停、停止、念完或離開卡片時恢復。後結束的舊朗讀不會把新的壓低關掉。
+
+今日新聞標題下有「連播新聞」。它用 `narrationQueue` 排現在畫面上的文章，一篇念完接下一篇，按鈕可停止。單篇「聽新聞」和連播共用同一個權杖。
 
 ## 走勢 sonification
 
@@ -147,16 +151,17 @@ Siami Feed 的聲音都在瀏覽器裡產生。提示音、環境音、走勢、
 
 錄音從分析器後面的輸出擷取，混成單聲道，編成 16-bit WAV。停止後下載 `siami-lab.wav`。記憶體裡最多留兩分鐘（以 48 kHz 計）。沒有取樣時不下載。`ScriptProcessorNode` 負責擷取；之後若要更長的錄音，可改成 `AudioWorklet` 送出同一種取樣。
 
-`scheduleHit` 可以排 `kick`、`snare`、`hat`、`downbeat`、`beat`。實驗室頁面還沒有鼓組格子，鼓組資料與節拍器重音只在純函式裡。
+鼓組是 16 步。每一格可開關 kick、snare、hat，另外有 BPM（40 到 200）和節拍器。播放時用 `currentTime` 提前約 0.12 秒呼叫 `scheduleHit`。方向鍵在格子間移動。`prefers-reduced-motion: reduce` 時不閃跑動拍點，聲音仍照播放。
 
 ## 測試
 
 ```bash
 npm test
+npm run test:e2e
 npm run lint
 npm run build
 ```
 
-`npm test` 跑 `tests/audio/*.test.ts`，使用 Node 內建測試與型別剝除，不啟動瀏覽器。測試涵蓋偏好、行情門檻、貼文分類、走勢、語音選擇、情緒、和弦節奏、合成器 JSON、WAV 標頭、聲像、鍵盤音高、朗讀壓低與鼓組。Web Audio 與 `speechSynthesis` 本身需要在瀏覽器裡按一次才能聽。
+`npm test` 跑 `tests/audio/*.test.ts`，使用 Node 內建測試與型別剝除，不啟動瀏覽器。測試涵蓋偏好、行情門檻、貼文分類、走勢、語音選擇、情緒、和弦節奏、合成器 JSON、WAV 標頭、聲像、鍵盤音高、朗讀壓低與鼓組。`npm run test:e2e` 用 Playwright 打開 `/sound-lab`，點鍵盤、左右定位、錄音下載和鼓組。Web Audio 與 `speechSynthesis` 本身需要在瀏覽器裡按一次才能聽。
 
 本機 `npm run build` 需要既有的 `NEXT_PUBLIC_SUPABASE_URL` 與 `NEXT_PUBLIC_SUPABASE_ANON_KEY`。沒有這兩個值時，`lib/supabase.ts` 在收集頁面資料時會失敗。這和音訊模組無關。
