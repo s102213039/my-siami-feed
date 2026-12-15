@@ -15,8 +15,9 @@ import {
   createdAfterIso,
   mergeLivePost,
   mergeLiveReply,
+  cursorFilter,
   orIlikeFilter,
-  pageWindow,
+  PAGE_SIZE,
   takePage,
 } from '@/lib/x/feedQuery.mjs';
 import { BOOKMARK_STORAGE_KEY, isBookmarked, parseBookmarks, toggleBookmark } from '@/lib/x/bookmarks.mjs';
@@ -73,7 +74,7 @@ export default function LiveXFeed() {
   const followRef = useRef({ enabled: false, names: [] as string[] });
   const bookmarkRef = useRef({ enabled: false, ids: [] as string[] });
   const postsRef = useRef<XPost[]>([]);
-  const offsetRef = useRef(0);
+  const cursorRef = useRef<{ id: string; created_at: string; hot_score: number | null } | null>(null);
   const requestRef = useRef(0);
   const busyRef = useRef(false);
   const hasMoreRef = useRef(false);
@@ -138,7 +139,7 @@ export default function LiveXFeed() {
     const current = filtersRef.current;
     const currentFollow = followRef.current;
     const currentSaved = bookmarkRef.current;
-    const offset = replace ? 0 : offsetRef.current;
+    const cursor = replace ? null : cursorRef.current;
     if (replace && ((currentFollow.enabled && currentFollow.names.length === 0) || (currentSaved.enabled && currentSaved.ids.length === 0))) {
       busyRef.current = false;
       postsRef.current = [];
@@ -162,21 +163,23 @@ export default function LiveXFeed() {
       if (after) request = request.gte('created_at', after);
       const keyword = current.query.trim();
       if (keyword) request = request.or(orIlikeFilter(keyword));
-      const windowRange = pageWindow(offset);
-      const { data, error: queryError } = await request
-        .order(current.sort === 'hot' ? 'hot_score' : 'created_at', {
-          ascending: false,
-          nullsFirst: false,
-        })
-        .range(windowRange.from, windowRange.to);
+      const cursorQuery = cursor ? cursorFilter(current.sort, cursor) : null;
+      if (cursorQuery) request = request.or(cursorQuery);
+      const ordered = current.sort === 'hot'
+        ? request.order('hot_score', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false })
+        : request.order('created_at', { ascending: false });
+      const { data, error: queryError } = await ordered.order('id', { ascending: false }).limit(PAGE_SIZE + 1);
       if (queryError) throw queryError;
       if (requestId !== requestRef.current) return;
       const page = takePage(((data ?? []) as Record<string, unknown>[]).map(mapDbPost));
       setPosts((existing) => (
         replace ? page.rows : dedupePosts([...existing, ...page.rows])
       ));
-      offsetRef.current = offset + page.rows.length;
-      setHasMore(page.hasMore);
+      const last = page.rows[page.rows.length - 1];
+      cursorRef.current = last?.created_at
+        ? { id: last.id, created_at: last.created_at, hot_score: last.hot_score }
+        : null;
+      setHasMore(page.hasMore && Boolean(last?.created_at));
       if (replace) {
         const fetched = await supabase
           .from('x_posts')
@@ -206,7 +209,7 @@ export default function LiveXFeed() {
     }
   }, []);
   useEffect(() => {
-    offsetRef.current = 0;
+    cursorRef.current = null;
     const timer = window.setTimeout(() => {
       void loadPage(true);
     }, 0);
