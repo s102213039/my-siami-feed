@@ -234,4 +234,188 @@ https://arxiv.org/html/2611.24689
   'https://arxiv.org/abs/2611.24689',
   '2026-12-16 08:35:00+08'
 );
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at)
+VALUES (
+  'ffab903a-8dff-4b02-b64e-b32e2938f09a',
+  'news',
+  '依載入路徑選擇 GGUF 檔或 AWQ 權重',
+  '這則教學幫你判斷該把量化留在 GGUF 檔交給執行器，還是把 AWQ 的 4 位元權重交給會維持量化計算的服務。',
+  '## 這件事在解決什麼
+
+總覽寫明，模型多半以 bf16 載入，每個參數 2 個位元組；一個 8B 模型的權重在 bf16 大約 16GB，8 位元大約 8GB，4 位元大約 4 到 5GB。GGUF 與 AWQ 都不能在 Transformers 裡邊載入邊量化。選擇頁寫明，這兩種都只能載入事先做好的檢查點，量化要先在各自的工具裡做完。
+
+差別在檢查點怎麼被用。GGUF 是單一檔，裡面同時有張量與標準中繼資料，給 GGML 執行器快速載入與儲存。選擇頁把 GGUF 列成位元寬度 1 到 8，硬體含 CUDA、MPS、XPU 與 CPU，不能從 Transformers 存回，也不能在裡面微調。Hub 的型別表給出多種寬度，例如 Q4_K 是每個權重 4.5 位元，Q2_K 是 2.625 位元。
+
+AWQ 是活化值感知的權重量化，保留一小部分對結果重要的權重，把模型壓到 4 位元。選擇頁只給它 4 位元，硬體是 CUDA、ROCm、XPU 與 CPU。Transformers 負責載入 llm-awq 或 autoawq 做好的檢查點，服務從 config.json 讀到 quant_method 為 awq 之後，用對應的運算核計算。選擇頁把「要最好的 4 位元精度」的起點放在載入時會校正的 GPTQ，並寫明若改用 AWQ，就要先用它自己的程式庫量化再載入。
+
+## 怎麼做
+
+先看檢查點，再決定路徑。AWQ 倉庫的 quantization_config 裡，quant_method 是 awq。文件例子同時寫著 bits 為 4、group_size 為 128、zero_point 為 true、version 為 gemm。from_pretrained 會把其餘權重預設成 fp16。模型若先落在 CPU，要用 device_map 送到加速器。Llama 與 Mistral 可以開融合模組；融合時 fuse_max_seq_len 要涵蓋上下文加上預期的生成長度。要更快的預填與解碼，把 version 設成 exllama，文件寫明 ExLlamaV2 支援 AMD GPU。
+
+GGUF 沒有那份 config.json。在 Transformers 裡用 gguf_file 指到單一檔。多數載入會把權重解回全精度，記憶體與未量化模型相同。權重保持打包，只發生在裝了 kernels、模型是 Qwen3.5 或 Qwen3.5 MoE、而且走 MPS 的時候。其他架構走舊式載入器，一律解量化。要讓檔案上的低位元留在計算裡，把 GGUF 交給會按打包區塊計算的執行器。服務若是 Transformers，而且模型不在這條打包路徑，這份檔不會留下 4 位元的記憶體。
+
+選擇頁的 AWQ 測量只能當數量級：Llama 3.1 8B、批次 1、生成 64 個 token、單張 A100 80GB。AWQ 4 位元平均準確率 0.6006，bf16 基線 0.6106；吞吐量每秒 43.09 對 38.82 個 token；峰值行程 VRAM 是 8.11808 GB 對 16.77302 GB。這一列含權重以外的佔用；總覽的 4 到 5GB 才是 8B 權重本身的估計。
+
+## 容易踩的坑
+
+把 GGUF 丟進 Transformers 就以為服務吃到檔案上的位元寬度。舊式載入器會解包，峰值回到密集權重。打包路徑目前只寫了 Qwen3.5 與 Qwen3.5 MoE。
+
+融合模組與 FlashAttention2 不能並用。ExLlama 後端在選擇表的儲存欄是例外。autoawq 會把 Transformers 降到 4.47.1，推論前可能要把你的版本裝回來。
+
+GGUF 的選擇表沒有微調。AWQ 的微調欄只寫 gptqmodel 5.0.0 以上。選擇頁把 QLoRA 的起點放在 bitsandbytes，那是另一條載入時量化的路。
+
+## 工程師可以怎麼落地
+
+用三個問題選路徑。服務是否要讀單一 GGUF，或你要的位元寬度不是 4：走檔案，用 Hub 檢視器核對張量名稱、形狀與精度，再交給會保持打包計算的執行器。服務是否用 Transformers 這類權重核心，而且你接受 4 位元、並願意先在體外量化：走 AWQ。上線設定寫下 quant_method、bits、group_size、version，以及有沒有開融合或 ExLlama。
+
+載入之後記錄峰值記憶體。GGUF 在 Transformers 裡的峰值若接近未量化模型，這次走了解量化，檔案上的低位元沒有留在服務裡。A100 那一列只當數量級，上線前再用自己的任務量一次。
+
+## 參考連結
+
+https://huggingface.co/docs/transformers/main/en/quantization/awq
+https://huggingface.co/docs/hub/gguf
+https://huggingface.co/docs/transformers/main/en/quantization/selecting
+https://huggingface.co/docs/transformers/main/en/quantization/gguf
+',
+  'https://huggingface.co/docs/transformers/main/en/quantization/selecting',
+  '2026-12-16 08:40:00+08'
+);
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at)
+VALUES (
+  'ffab903a-8dff-4b02-b64e-b32e2938f09a',
+  'news',
+  '一起調 LoRA 的秩、縮放、目標層與學習率',
+  '這則教學幫你同時看秩、alpha、目標層與學習率，避免只改其中一項卻把縮放或可訓練參數弄歪。',
+  '## 這件事在解決什麼
+
+LoRA 把權重更新拆成兩塊較小的矩陣，原權重凍結。可訓練參數的數量主要由秩 r 與原矩陣的形狀決定。概念指南寫明，為了省參數，Transformer 裡通常只加在注意力區塊；任何一組權重矩陣都可以套。lora_alpha 是縮放係數。每次前向把適配器乘上一個在初始化時就固定的倍數：預設是 lora_alpha 除以 r；use_rslora 為真時改成 lora_alpha 除以 r 的平方根。文件寫明後者比較穩，也讓較高的秩有機會發揮。
+
+學習率不在 LoraConfig。它在訓練迴圈裡乘上這兩塊矩陣的梯度。秩同時決定容量與預設縮放的分母，alpha 決定分子，目標層決定哪些矩陣參與，學習率決定這次更新走多快。四個一起改，驗證集的變化就分不清是容量變了還是步長變了。
+
+## 怎麼做
+
+先讓縮放等於 1，再動容量。影像分類教學把 r 與 lora_alpha 都設成 16，目標是注意力的 query 與 value，lora_dropout 為 0.1，bias 為 none，並把新的 classifier 放進 modules_to_save。那次印出可訓練參數 667,493、全部 86,543,818、比例 0.7712775047664294%。預設縮放是 16 除以 16。學習率放在 TrainingArguments，該範例是 5e-3，每裝置批次 128，梯度累積 4，訓練 5 個 epoch。同一段寫明，LoRA 類方法可以負擔較高的批次與學習率。這組數字屬於 google/vit-base-patch16-224-in21k 配 Food-101 的那份教學。
+
+秩要加大時，同時看縮放。r 提高而 alpha 不變，預設倍數變小。你若要更大的容量，打開 use_rslora，或讓 alpha 與新的 r 維持原本的比例。不同層可以用 rank_pattern 與 alpha_pattern，鍵是層名或正則；沒點名的層沿用 r 與 lora_alpha。目標從 query、value 擴到全部線性層時，套件說明把 target_modules 設成 all-linear，並寫明這是 QLoRA 的鋪法，有機會達到與全參數微調相當的表現。layers_to_transform 可以只改其中幾層；沒指定就改目標模組裡的每一層。
+
+每改一項就呼叫 print_trainable_parameters，並留下驗證集。一次只改秩、只改 alpha、只改目標，或只改學習率。隨機初始化的新頭要留在 modules_to_save，概念指南說這類模組會被設成可訓練並寫進檢查點。
+
+## 容易踩的坑
+
+把 5e-3 抄到每一個模型。文件只在那個影像範例裡使用它，沒有另外公布一組語言模型的學習率。秩從 16 提高到更高、alpha 仍是 16 時，預設縮放會小於 1。驗證集沒有變好時，先算一次 alpha 除以 r，確認倍數有沒有被縮小。
+
+all-linear 讓可訓練參數增加。沿用只調 query 與 value 時選的學習率，等於在更多矩陣上走同一步。套件文件把「接近全參數微調」歸因於目標層覆蓋到全部線性層，沒有說學習率可以維持不變。
+
+bias 設成 all 會連原模型的 bias 一起訓練。預設初始化用 Kaiming 均勻分布設定 A，把 B 設成 0，開始時適配器是恆等變換。訓練前期的權重增量從這個起點長出來。
+
+## 工程師可以怎麼落地
+
+每一輪記錄 r、lora_alpha、use_rslora、target_modules、學習率，以及 print_trainable_parameters 印出的兩個整數。縮放用你實際的公式寫下來：預設是 alpha 除以 r，rsLoRA 是 alpha 除以 r 的平方根。
+
+順序固定。先用注意力的 query 與 value，並讓 alpha 與 r 相同，確認損失會下降。接著只加大 r，並打開 use_rslora。最後才把目標改成 all-linear，依新的可訓練參數重選學習率。隨機初始化的頭一直放在 modules_to_save。
+
+訓練結束若要拿掉基座與適配器分開載入的延遲，用 merge_and_unload 併進基座。概念指南寫明，合併後的矩陣與分開相加的結果相同，推論不再多一段延遲。合併前的四欄紀錄仍要留下，合併後的權重看不出 r 與 alpha。
+
+## 參考連結
+
+https://huggingface.co/docs/peft/main/en/conceptual_guides/lora
+https://huggingface.co/docs/peft/main/en/task_guides/lora_based_methods
+https://huggingface.co/docs/peft/package_reference/lora
+',
+  'https://huggingface.co/docs/peft/main/en/conceptual_guides/lora',
+  '2026-12-16 08:45:00+08'
+);
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at)
+VALUES (
+  'ffab903a-8dff-4b02-b64e-b32e2938f09a',
+  'news',
+  '用 token 遮罩做約束解碼，解析留到抽樣之後',
+  '這則教學幫你分清抽樣前的 token 遮罩與生成後的 JSON 解析，以及拼寫相同卻對不上 token 編號的情況。',
+  '## 這件事在解決什麼
+
+約束解碼要處理的是下一個 token 還沒抽出來之前的事。vLLM 的結構化輸出用 xgrammar 或 guidance 當後端，預設 backend 是 auto。json 讓輸出符合 JSON Schema，另外還有 regex、choice、EBNF 文法與 structural_tag。官方介面把文法為這個請求填好的 bitmask 就地套到模型的 logits，呼叫的是 xgrammar 的 apply_token_bitmask_inplace。對應的核心會把被遮住的 logit 寫成負無窮，抽樣看不到那些 token。文法的 accept_tokens 若無法前進，就拒絕這個 token。
+
+事後解析發生在字串已經生成之後。用戶端的 parse 讀完成訊息裡的 content，再收成 parsed 物件。這一層看的是成品，不會把已經抽過的 token 收回去。提示裡只要求合法 JSON、生成完再解析，失敗出現在解析，不出現在抽樣。遮罩則在生成過程中就把不合法的下一個 token 拿掉。使用指南仍建議把 schema 與欄位怎麼填寫進提示，因為遮罩管的是形狀，欄位裡的值仍靠模型填。
+
+## 怎麼做
+
+要形狀在抽樣時就合法，請求要帶上約束。線上服務把 json schema 放在 response_format，或放在 extra_body 的 structured_outputs。choice 讓輸出剛好是其中一個選項。regex 用 Rust 風格語法。從 lm-format-enforcer 遷出時要重驗舊樣式，該後端已在 v0.35.0 移除。v0.12.0 起，guided_json 這類舊欄位已刪除，改走 structured_outputs。
+
+推理若寫在文法之外，約束會在第一個推理結束前綴之後生效。之後的投機 token 就算想重新打開思考，也不會把約束延後。這條路徑不支援在邊界之後再打開一段不受約束的思考。Qwen3 Coder 若推理內容沒有被拆進 reasoning 欄，結構化輸出可能被關掉；要同時使用，啟動時加上 enable_in_reasoning。這個開關決定約束何時開始，不會把文字字面轉成 token 編號約束。
+
+解析器若依 token 編號認邊界，文法就要要求那個編號。使用指南以 Qwen3 的串流解析器為例：它用專用 token 編號辨識工具呼叫的邊界。純文字的 EBNF 字面可以走出另一串普通詞，解碼後拼寫相同，呼叫卻留在 reasoning，tool_calls 是空的。XGrammar 對這種邊界改用 structural_tag 的 token 元素。診斷時打開 return_token_ids，拿輸出的編號對同一份 tokenizer。成品文字重新編碼推不出這些編號，因為多種 token 序列可以解成同一段文字。
+
+## 容易踩的坑
+
+解析成功只代表成品文字過了解析器。請求沒有帶 json、regex、choice 或 grammar 時，抽樣沒有被遮罩限制，你只是在結尾做了一次解析。解析失敗也不都是 schema 寫錯。拼寫對上、token 編號對不上時，下游仍會把工具呼叫留在 reasoning。
+
+遮罩通過只代表每個已抽出的 token 當時被文法允許。提示沒有說明欄位含義時，使用指南說結果通常較差。日期與姓名這類值，遮罩不會替你核對。
+
+推理與答案交界之後，後續 token 必須符合文法。enable_in_reasoning 只改變約束開始的時機。文字形式的邊界標籤仍然可能對不上解析器期待的 token 編號。
+
+## 工程師可以怎麼落地
+
+同一題留兩條紀錄。一條帶 structured_outputs 或 response_format，保存完成後的文字、parsed 是否成功，以及邊界上的 token 編號。另一條不帶約束，只在結尾解析，用來分辨失敗出在抽樣還是出在解析器。帶約束的那條若文字能解析、工具呼叫卻是空的，改對 token 編號，並把邊界改成 structural_tag 的 token 元素。
+
+上線的請求把後端寫死成 auto、xgrammar 或 guidance 其中一個。正則先用該後端的 Rust 語法測過。schema 與欄位說明同時放在提示與約束裡：約束負責不合法的 token 進不了抽樣，提示負責欄位怎麼填。只做結尾解析的路徑，不要拿來當形狀已經被保證的證據。
+
+## 參考連結
+
+https://docs.vllm.ai/en/latest/features/structured_outputs/
+https://docs.vllm.ai/en/latest/api/vllm/v1/structured_output/utils/
+',
+  'https://docs.vllm.ai/en/latest/features/structured_outputs/',
+  '2026-12-16 08:50:00+08'
+);
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at)
+VALUES (
+  'ffab903a-8dff-4b02-b64e-b32e2938f09a',
+  'news',
+  '分開量召回、上下文精度與答案是否有根據',
+  '這則教學幫你把檢索召回、上下文排序與回答是否根據上下文分成三個分數，避免合成一個總分。',
+  '## 這件事在解決什麼
+
+這三個分數各問一件事。上下文召回問參考答案裡的要點有沒有被檢索到。上下文精度問相關片段有沒有排在無關片段前面。Faithfulness 問回答裡的陳述有沒有被檢索到的上下文支持。總覽把單一面向列成指標設計的第一條：一個分數只量一件事，才知道該改檢索還是該改生成。分數落在 0 到 1，方便並排，卻不該先平均成一個總分。
+
+召回的公式是：參考答案裡能被檢索上下文支持的陳述數，除以參考答案的陳述總數。它一定要有對照。LLM 版用 reference 代理 reference_contexts，因為逐段標註參考上下文很花時間。精度量的是排序。Context Precision 對每個片段算 precision@k，再對有相關標記的名次取平均；相關與否是拿片段和參考答案比。沒有參考答案時，Context Utilization 改拿生成出的回答來比。Faithfulness 的公式是：回答裡能從檢索上下文推論出來的陳述數，除以回答的陳述總數。它量的是回答與這次上下文一不一致，總覽另把答案正確性列成端到端指標。
+
+總覽把檢索當成元件分數。文件舉低到 50% 的檢索為例：修它有機會讓整體變好，只修元件並不保證端到端變好。
+
+## 怎麼做
+
+同一筆樣本分成三欄。召回使用 user_input、retrieved_contexts 與 reference。問艾菲爾鐵塔在哪、參考答案寫在巴黎、檢索到巴黎是法國首都時，LLM 版召回印出 1.0。NonLLMContextRecall 用字串比對 reference_contexts；例子裡兩段參考只對上一段，印出 0.5。有文件編號時，IDBasedContextRecall 只算參考編號出現在檢索編號的比例，不比較內文。
+
+精度看同一份清單的順序。有參考答案用 ContextPrecision，拿片段和參考答案比。沒有參考答案用 ContextUtilization，改拿回答比。文件註明，無關片段在第二位時精度可以不變；換到第一位，ContextUtilization 從 0.9999999999 降到 0.49999999995。IDBasedContextPrecision 的例子取出四個編號、對上兩個，印出 0.5。
+
+Faithfulness 使用 response 與 retrieved_contexts，不讀參考答案。愛因斯坦的上下文寫 1879 年 3 月 14 日；回答若寫德國與 3 月 20 日，兩條陳述只有出生地被支持，分數是 0.5。新程式用 collections。舊的 SingleTurnSample 路徑在 0.4 棄用，並在 1.0 移除。
+
+## 容易踩的坑
+
+用回答判斷片段相不相關時，精度跟著這次生成走。手邊有參考答案時，精度走 ContextPrecision，召回用 reference，Faithfulness 才看 response。
+
+召回低而 Faithfulness 高，表示回答貼著拿到的上下文，參考答案還有陳述沒被檢索到。召回高而 Faithfulness 低，表示上下文蓋得到參考答案，回答多寫了推不出的陳述。愛因斯坦那個 0.5 是後者。兩欄都低時，平均會把該先修的那一邊蓋住。
+
+Faithfulness 高只表示陳述能從這次上下文推出。上下文寫錯時，忠實的回答會把錯的內容再說一次。答案對不對世界，總覽放在端到端的答案正確性。
+
+LLM 指標對同一筆輸入可能給出不同分數，總覽說它們通常更接近人。非 LLM 是確定的，和人的相關較低；非 LLM 精度要裝 rapidfuzz。編號指標不看內文。
+
+## 工程師可以怎麼落地
+
+每一筆留下 user_input、按排序存的 retrieved_contexts、reference、response，以及三個分數。召回下降就看哪幾條參考陳述沒被上下文支持。精度下降而召回沒動，就看相關片段有沒有排到第一位；文件的對調實驗是第一位與第二位互換。兩個檢索分數沒動、Faithfulness 下降，就看回答新增了哪幾條推不出的陳述。
+
+三條線分開畫。用 LLM 當評審時，讓不同的人獨立標同一批樣本，一致率至少 80% 再放進回歸。元件分數變好之後，仍另看端到端的答案正確性。
+
+## 參考連結
+
+https://docs.ragas.io/en/stable/concepts/metrics/overview/
+https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_recall/
+https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_precision/
+https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/
+',
+  'https://docs.ragas.io/en/stable/concepts/metrics/overview/',
+  '2026-12-16 08:55:00+08'
+);
 COMMIT;
