@@ -7,7 +7,7 @@ vi.mock('@/lib/market/stockQuotes', () => ({
   fetchStockQuotes: (...args: unknown[]) => fetchStockQuotes(...args),
 }));
 
-const { GET } = await import('@/app/api/market-quotes/route');
+const { GET, revalidate } = await import('@/app/api/market-quotes/route');
 
 describe('market quotes route', () => {
   beforeEach(() => {
@@ -25,7 +25,9 @@ describe('market quotes route', () => {
 
     expect(response.status).toBe(200);
     expect(body.quotes[0]?.symbol).toBe('2330.TW');
+    expect(revalidate).toBe(60);
     expect(response.headers.get('cache-control')).toContain('s-maxage=60');
+    expect(response.headers.get('cache-control')).toContain('stale-while-revalidate=120');
   });
 
   it('rejects unexpected query parameters', async () => {
@@ -41,6 +43,7 @@ describe('market quotes route', () => {
       headers: { 'x-real-ip': '203.0.113.9' },
     }));
     expect(response.status).toBe(500);
+    expect(response.headers.get('cache-control')).toContain('no-store');
     expect(await response.json()).toEqual({
       error: { code: 'QUOTE_FAILED', message: '股價讀取失敗' },
     });

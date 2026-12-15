@@ -15,7 +15,7 @@ vi.mock('@/lib/ai/commentReply', () => ({
   generateCommentReply: vi.fn(async () => '測試回覆'),
 }));
 
-const { GET, POST } = await import('@/app/api/comments/route');
+const { GET, POST, dynamic } = await import('@/app/api/comments/route');
 
 const postId = '3f1bd4fe-4149-4096-8031-510b32932d1e';
 
@@ -87,7 +87,9 @@ describe('comments route', () => {
     const response = await GET(new Request(`http://localhost/api/comments?postId=${postId}&offset=0`));
     const body = await response.json() as { comments: unknown[]; hasMore: boolean };
 
+    expect(dynamic).toBe('force-dynamic');
     expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('no-store');
     expect(body.comments).toHaveLength(50);
     expect(body.hasMore).toBe(true);
   });

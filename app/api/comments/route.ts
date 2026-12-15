@@ -10,6 +10,7 @@ import { cleanText } from '@/lib/text/cleanText';
 import { isUuid } from '@/lib/text/isUuid';
 import type { Post } from '@/lib/types';
 
+// New comments show up immediately. Do not cache either method.
 export const dynamic = 'force-dynamic';
 
 async function generateReply(post: Post, comment: string) {

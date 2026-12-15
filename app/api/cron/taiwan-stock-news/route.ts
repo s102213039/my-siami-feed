@@ -3,6 +3,7 @@ import { apiError, privateJson } from '@/lib/http/jsonResponse';
 import { isCronRequestAuthorized } from '@/lib/cron/authorize';
 import { runTaiwanStockNewsDigest } from '@/lib/news/taiwanStockNews';
 
+// Writes posts. A cached response would skip the digest or replay it.
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 

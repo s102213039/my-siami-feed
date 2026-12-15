@@ -6,8 +6,8 @@ vi.mock('@/lib/news/taiwanStockNews', () => ({
   runTaiwanStockNewsDigest: (...args: unknown[]) => runTaiwanStockNewsDigest(...args),
 }));
 
-const { GET } = await import('@/app/api/cron/taiwan-stock-news/route');
-await import('@/app/api/cron/fetch-news/route');
+const { GET, dynamic } = await import('@/app/api/cron/taiwan-stock-news/route');
+const fetchNews = await import('@/app/api/cron/fetch-news/route');
 
 const digest = {
   inserted: 1,
@@ -40,7 +40,10 @@ describe('taiwan stock news cron', () => {
     const ok = await GET(new Request('http://localhost/api/cron/taiwan-stock-news?dryRun=1', {
       headers: { authorization: 'Bearer top-secret' },
     }));
+    expect(dynamic).toBe('force-dynamic');
+    expect(fetchNews.dynamic).toBe('force-dynamic');
     expect(ok.status).toBe(200);
+    expect(ok.headers.get('cache-control')).toContain('no-store');
     expect(runTaiwanStockNewsDigest).toHaveBeenCalledWith(true);
 
     runTaiwanStockNewsDigest.mockRejectedValueOnce(new Error('db down'));

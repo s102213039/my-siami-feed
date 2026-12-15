@@ -5,7 +5,9 @@ import { allowPublicRead } from '@/lib/comments/rateLimit';
 import { clientAddress } from '@/lib/http/clientAddress';
 import { fetchStockQuotes } from '@/lib/market/stockQuotes';
 
-export const dynamic = 'force-dynamic';
+// Same payload for every caller. The handler still runs for rate limits;
+// a CDN that honors s-maxage can skip it for 60 seconds.
+export const revalidate = 60;
 
 export async function GET(request: Request) {
   const params = Object.fromEntries(new URL(request.url).searchParams);
