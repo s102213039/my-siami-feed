@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   allowedDevOrigins: ['127.0.0.1'],
+  env: {
+    APP_BUILD_TIME: new Date().toISOString(),
+  },
   async headers() {
     return [{
       source: '/:path*',
