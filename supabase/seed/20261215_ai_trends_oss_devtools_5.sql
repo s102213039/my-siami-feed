@@ -128,4 +128,74 @@ OAuth 的註解把高風險範圍隔開。登入成功不代表能刪倉庫。�
 - 本機 clone 的 `README.md` 與 `cmd/github-mcp-server/main.go`
 ', 'https://github.com/github/github-mcp-server', timestamptz '2026-12-15 16:15:00+00');
 
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '原始碼導讀：Playwright MCP 用無障礙快照操作瀏覽器', '@playwright/mcp 0.0.87 以無障礙樹操作頁面。cli.js 轉給 Playwright 的 MCP 命令。允許來源與檔案範圍都不是安全邊界。', '這份 clone 的套件名是 `@playwright/mcp`，版本 `0.0.87`，授權 Apache-2.0，`engines.node` 是 `>=20`。相依的 `playwright` 與 `playwright-core` 都釘在 `1.67.0-alpha-2026-12-14`。`mcpName` 是 `io.github.microsoft/playwright-mcp`。二進位 `playwright-mcp` 指向 `cli.js`。README 說它讓模型用結構化的無障礙快照操作網頁，不靠截圖，也不靠看圖的模型。
+
+## 進入點做了什麼
+
+`cli.js` 很短。若 argv 含 `install-browser`，它把那個字換成 `install`，交給 Playwright 的安裝程式。其餘情況讀 `package.json`，把版本印成 `Version ` 加上套件版本，再呼叫 `tools.decorateMCPCommand`。真正的工具實作在 `playwright-core` 的 bundle 裡，這份倉庫的進入點只負責把命令列交出去。README 的標準設定是 `npx` 配 `@playwright/mcp@latest`。這次讀的是 clone 裡的 `0.0.87`，`latest` 標籤當下指向哪一版，這份檔案沒有寫。
+
+## 快照與命令列怎麼選
+
+README 把這個套件和 Playwright CLI 分開。它寫，寫程式的代理愈來愈常走命令列加技能，因為命令列不必把整份工具綱要和冗長的無障礙樹塞進上下文。MCP 仍適合要維持瀏覽器狀態、反覆看頁面結構的迴圈，例如探索、自我修復的測試，或長時間自己跑的流程。三個特點寫在同一節：用無障礙樹而不是像素、不需要視覺模型、工具套用比較確定。需求是 Node.js 20 或更新，以及任何 MCP 客戶端。README 點名 VS Code、Cursor、Windsurf、Claude Desktop、Goose、Grok、Junie。
+
+## 哪些旗標不是安全邊界
+
+產生出來的選項表很長，這裡只記會影響邊界判斷的幾條。`--allowed-origins` 的說明寫：預設允許全部，它不是安全邊界，也不影響重新導向。`--blocked-origins` 在允許清單之前評估；沒用允許清單時，沒被擋的請求仍放行，同樣寫明不是安全邊界、不影響重新導向。`--allowed-hosts` 預設是 localhost、迴環位址，以及 `--host` 傳入的主機；其他主機要明確列出，`*` 會關掉主機檢查。`--allow-unrestricted-file-access` 允許工作區根以外的檔案，也允許任意 `file://`。預設只限工作區根，沒有根就用目前工作目錄，而且擋住 `file://`。設定檔註解把這道限制寫成方便用的護欄，故意繞過並不難，真正的安全要靠客戶端權限。`--no-sandbox` 關掉通常有沙箱的行程類型，對應環境變數是 `PLAYWRIGHT_MCP_SANDBOX=false`。`--sandbox` 則是把通常沒沙箱的類型打開。
+
+瀏覽器預設是有視窗的。`--headless` 才改成無頭。`--idle-timeout` 在多久沒有完成的工具呼叫後關掉瀏覽器，下一次呼叫再啟動。說明寫無頭預設一小時，有視窗預設永不關閉，`0` 停用。設定檔的 `timeouts.idle` 再補一句：命令列會把整個工作階段關掉，而不是重新啟動。動作逾時預設 5000 毫秒，導覽 60000 毫秒，每次動作後等待 settle 預設 500 毫秒。`--caps` 的選項表列出 `vision`、`pdf`、`devtools`。工具一節另外用 `--caps=` 標出 config、network、storage、devtools、vision、pdf、testing。兩處用詞不完全同一份清單，寫設定時以你要開的那一節為準。
+
+## 設定檔、逾時與使用者資料
+
+`--config` 指向 JSON。瀏覽器名稱可以是 chromium、firefox、webkit。命令列的 `--browser` 還列出 chrome、msedge。`--isolated` 把設定檔留在記憶體，不寫磁碟。關閉瀏覽器後，這次的儲存狀態就沒了，可用 `--storage-state` 先載入 cookie 與 local storage。持久設定檔預設路徑：macOS 在 `~/Library/Caches/ms-playwright/mcp-{channel}-{workspace-hash}`，Linux 在 `~/.cache/ms-playwright/` 下同樣的目錄名，Windows 在 `%USERPROFILE%\AppData\Local\ms-playwright\`。雜湊來自客戶端的工作區根，不同專案會分開。README 用重要提示寫：同一份持久設定檔同時只能給一個瀏覽器，共用工作區的客戶端會衝突。要平行跑，額外的客戶端加 `--isolated`，或各用不同的 `--user-data-dir`。`--extension` 接到已開著的 Edge 或 Chrome，需要 Playwright 擴充功能。`--port` 開 HTTP。範例是 `npx @playwright/mcp@latest --port 8931`，客戶端 URL 寫 `http://localhost:8931/mcp`。說明寫，沒有顯示器或從 IDE 工作行程跑有視窗瀏覽器時，要在有 `DISPLAY` 的環境啟動，並加上這個埠。
+
+`--image-responses` 可為 allow、omit、only，預設 allow。only 時，帶圖的回應只留圖、不留文字。`--snapshot-mode` 是 full 或 none，預設 full。`--snapshot-boxes` 在快照裡加視埠相對的方框。`--redact-url-params` 把列出的查詢與片段參數值換成 `<redacted>`。`--secrets` 指向 dotenv 檔。`--codegen` 預設 typescript，也可選 python、java、csharp、none。`--mobile` 模擬通用手機，Chromium 用 Pixel 10、WebKit 用 iPhone 17，不能和 `--device` 一起用。
+
+## 工具怎麼對到快照
+
+核心工具裡，`browser_click` 的 `target` 是快照裡的元素參照，或一個唯一選擇器。`element` 是給人讀的說明，用來取得互動許可。唯讀標成 false。`browser_find` 在目前頁面的無障礙快照裡搜文字或正則，回傳少量上下文，README 寫這比整份快照便宜。`browser_navigate` 只收 URL。`browser_evaluate` 在頁面或元素上跑 JavaScript，回傳格式可選 json、string、default。`browser_tabs` 能列出、建立、關閉或選分頁；`isolatedContext` 讓同名上下文共享 cookie，不同上下文彼此隔離。network、storage、devtools、vision、pdf、testing 都要另外開能力才會出現。`browser_pdf_save` 在 pdf 能力下，沒給檔名就存成輸出目錄裡的 `page-{timestamp}.pdf`。testing 能力下有 `browser_generate_locator` 與 `browser_verify_element_visible`。config 能力下的 `browser_get_config` 回傳合併命令列、環境變數與設定檔之後的結果，標成唯讀。
+
+## 容器與程式內嵌
+
+安全一節開頭寫：Playwright MCP 不是安全邊界，並指向 MCP 的安全實務文件。Docker 註記目前只支援無頭 Chromium。映像是 `mcr.microsoft.com/playwright/mcp`。長駐範例把埠 8931 映出來，進入點是 `node /app/cli.js`，參數含 `--headless --browser chromium --no-sandbox --port 8931 --host 0.0.0.0`。自己建映像時，`NODE_VERSION` 從檔案 `NODE_VERSION` 讀。程式內嵌的範例從 `@playwright/mcp` 匯入 `createConnection`，配 `@modelcontextprotocol/sdk` 的 `SSEServerTransport`，連線時把 `launchOptions.headless` 設成 true。這篇沒有啟動瀏覽器，也沒有跑測試。工具名單以 README 產生段落為準，沒有逐一打開 `playwright-core` 裡每個處理函式。
+
+`--init-page` 指向一支 TypeScript，在 Playwright 的 page 物件上執行。README 的例子先授予地理位置、再設經緯度與視埠。`--init-script` 是每個頁面在自己的腳本之前會跑的 JavaScript，例子只設一個全域旗標。`--init-page` 能呼叫 Playwright API，`--init-script` 跑在頁面裡。兩者都是啟動時的頁面狀態，和 `--storage-state` 的 cookie 不是同一層。`--ignore-roots` 不再向客戶端要工作區根，改用目前工作目錄。說明寫這是給會廣告 Roots、卻答不出 Roots 請求的客戶端。`--output-dir` 只影響沒有明確檔名的自動輸出，有明確檔名的檔案仍相對工作區根解析。`--console-level` 從 error 到 debug，每一級包含更嚴重的訊息。`--test-id-attribute` 預設 `data-testid`。這些旗標多數都有同名環境變數，README 寫在選項表的 env 欄。寫代理設定時，命令列、環境變數與 `--config` 會合併，最後結果要用 config 能力的讀取工具看，而不是假設某一層蓋過另一層。檔案上傳的 `paths` 要絕對路徑，省略則取消檔案選擇器。拖放檔案同樣要絕對路徑。相對路徑只出現在結果要存檔、且說明寫明相對工作區根的那些參數。
+
+## 參考來源
+
+- https://github.com/microsoft/playwright-mcp
+- 本機 clone 的 `package.json`、`cli.js` 與 `README.md`
+', 'https://github.com/microsoft/playwright-mcp', timestamptz '2026-12-15 16:40:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '原始碼導讀：TypeScript SDK 的 serveStdio 如何釘死協定年代', 'serveStdio 在連線開場選一次年代。initialize 走 2025，帶有效現代信封或後續請求才釘 2026-07-28。探測不會先釘死。', '`packages/server/src/server/serveStdio.ts` 的檔頭把這支函式定義成 2026-07-28 的 stdio 入口，同時讓用 `initialize` 開場的客戶端走 2025。入口擁有傳輸，也擁有這條連線的年代決定。它只在開場分類一次，用和 HTTP 入口相同的「以本文為主」規則，從呼叫者的工廠建出一個伺服器實例，釘在這條連線上，之後每則訊息直接轉交。釘死之後不再逐則重判年代。註解寫這和 `createMcpHandler` 在實例存在前先分類 HTTP 請求是同一套。
+
+## 開場的四種結果
+
+檔頭把開場分成幾條。`initialize`，或任何沒有信封聲明的訊息，開的是 2025 工作階段：工廠建舊實例，連線釘在上面。`legacy` 預設是 `serve`。設成 `reject` 時，開場請求會收到不支援的協定版本錯誤，錯誤裡列出支援的現代修訂；沒有聲明的通知被丟掉，連線仍開著，等現代開場。帶有效 `_meta` 信封、且信封裡的修訂是這支入口支援的現代版本時，連線釘到現代實例，並裝上只給現代用的處理器。`server/discover` 會用一個樂觀建出的現代實例回答，但還不釘連線。註解寫規格允許客戶端先探測，再繼續送現代請求（那時才釘成現代），或在沒有共同的現代修訂時退回 `initialize`。退回時，探測實例丟掉，另建一個新的舊實例來做握手。現代年代一旦釘死，之後沒有現代信封的 `initialize` 會被拒，錯誤同樣列出支援的修訂。註解寫規格建議在回給 `initialize` 的錯誤裡列出它們，而且現代年代確認後禁止退回。
+
+`protocolEras.ts` 把年代寫死成兩段。舊年代是 2025-11-25 這一家以及更早，版本靠 `initialize` 協商。現代從 2026-07-28 起，沒有 `initialize`，伺服器用 `server/discover` 廣告版本，每個請求都帶 `_meta` 信封。`FIRST_MODERN_PROTOCOL_VERSION` 是字串 `2026-07-28`。`SUPPORTED_MODERN_PROTOCOL_VERSIONS` 目前只有這一筆。註解寫這份清單故意和舊的 `initialize` 支援清單分開，避免現代版本字串漏進 2025 握手。`initialize` 不會接受或回覆現代修訂，`server/discover` 的廣告也只含現代修訂。
+
+## 分類函式看本文
+
+stdio 沒有標頭，本文是唯一信號。`classifyOpeningMessage` 先看方法是不是 `initialize`，而且參數沒有有效的現代信封聲明。是的話回傳 legacy，原因是 initialize，若 `protocolVersion` 是字串就一併帶上。沒有信封聲明的訊息回傳 legacy，原因是 no-claim。有聲明就驗證，不會靜默忽略。格式錯的信封是 invalid-params，不會退回舊服務。註解寫這對齊 HTTP 入口的信封那一階。聲明的版本不在支援清單裡，包含未知的未來版本，或用信封機制送來的 2025 版本，都回 unsupported-revision。請求會收到 `UnsupportedProtocolVersionError`，通知則只記錄後丟掉。
+
+## 探測實例為什麼可以丟掉
+
+傳輸本身不交給實例。實例連的是 `StdioConnectionChannel`，寫出時再轉到入口擁有的線路。註解寫這樣才能關掉探測實例的通道，而不拆掉整條連線。丟掉前會等已交付的請求回答完，上限是 `DISCARD_ANSWER_TIMEOUT_MS`，常數是 3000。通常在 DiscoverResult 寫上線路時就結束；客戶端若已取消，交付的取消會先把請求結算掉，因為取消的請求可以不回答。逾時仍有未答請求時，入口回報錯誤並繼續退回，不會把連線卡在丟棄上。探測期間再來一次 `server/discover`，仍交給同一個樂觀實例，協商窗口保持開著。只有非 discover 的帶信封請求才把連線提交成現代。探測期間的帶信封通知，例如取消，也只交給探測實例，不釘年代。
+
+工廠在探測後退回時會被呼叫兩次：一次給即將丟掉的探測實例，一次給舊實例。檔頭因此要求工廠便宜、建構時沒有副作用，和 `createMcpHandler` 對每次請求建構的期待相同。自己拿 `StdioServerTransport` 接上的伺服器不受這支入口影響，它們繼續提供當初寫定的 2025 協定。
+
+## 釘死之後的訂閱
+
+`subscriptions/listen` 只在現代連線由入口處理。已達上限時，在確認前以 `-32603` 與訊息 `Subscription limit reached` 拒絕。`maxSubscriptions` 預設來自 `DEFAULT_MAX_SUBSCRIPTIONS`，`listenRouter.ts` 把它設成 1024。現代實例送出的變更通知會改寫到已訂閱的對象上，沒有人要的變更類型不會主動廣播。舊連線的變更通知直接通過，註解寫 2025 的主動送達模型不變。現代的 listen 還會再驗一次信封：沒有信封時，問題文字寫 2026-07-28 必須有每個請求的信封。取消一筆 listen 之後，那個訂閱識別不再往下送。
+
+`connectInstance` 先 `await factory({ era })`，再等擴充安裝完成。現代路徑會 `setNegotiatedProtocolVersion`，然後 `installModernOnlyHandlers`。連線被拆掉時，若工廠才剛建完，實例會被關掉，不會把協商窗口救回來。進入的訊息依到達順序排隊。工廠或連線在開場丟出例外時，請求會得到內部錯誤，程式碼是 `ProtocolErrorCode.InternalError`，訊息是 `Internal server error`。通知沒有 id，只回報。`onerror` 註解寫它只負責回報，不會改寫到線路上的內容。`close` 會先為每個有效訂閱送出空的 `subscriptions/listen` 結果，註解稱這是規格的優雅關閉信號，然後才關線路，讓客戶端分得清正常結束和傳輸斷線。
+
+範例寫在函式註解裡：從 `@modelcontextprotocol/server/stdio` 匯入 `serveStdio`，工廠裡 `new McpServer({ name: ''my-server'', version: ''1.0.0'' }, { capabilities: { tools: {} } })`，同一支工廠服務兩個年代。自備傳輸可以是 Unix domain socket 或 TCP，預設是目前行程的 stdio。這篇只讀了 `serveStdio.ts`、`protocolEras.ts` 與 `listenRouter.ts` 的預設常數，沒有跑連線，也沒有把 `SUPPORTED_PROTOCOL_VERSIONS` 的舊清單逐項抄出。開場若先收到 JSON-RPC 回應，入口會丟掉並回報，因為此時還沒向客戶端問過任何事。線路自己的 onclose 若發生在關閉流程之外，會把已連上的實例關掉，不再送優雅關閉的訂閱結果。那條路徑和 `close()` 不同：後者會先把每個訂閱的空結果寫出去。寫伺服器的人若要兩個年代共用註冊，把工具註冊放進工廠，不要放在工廠外面的一次性副作用裡，否則探測後退回時第二次建構會漏掉，或重複執行不該重複的事。`legacy: ''reject''` 只拒絕舊開場，連線還在，客戶端仍可改送現代請求。這和現代已釘死之後拒絕 `initialize` 是兩個時機。第一個還沒選邊，第二個已經選了現代、規格不允許退回。
+
+## 參考來源
+
+- https://github.com/modelcontextprotocol/typescript-sdk
+- 本機 clone 的 `packages/server/src/server/serveStdio.ts` 與 `packages/core-internal/src/shared/protocolEras.ts`
+', 'https://github.com/modelcontextprotocol/typescript-sdk', timestamptz '2026-12-15 16:50:00+00');
+
 COMMIT;
