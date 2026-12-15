@@ -11,16 +11,16 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import type { StockQuote } from '@/lib/market/stockQuotes';
 
 const COLOR_TOKENS = [
-  'bg',
-  'surface',
-  'elevated',
-  'ink',
-  'muted',
-  'line',
-  'accent',
-  'accent-fill',
-  'up',
-  'down',
+  { token: 'bg', className: 'bg-bg' },
+  { token: 'surface', className: 'bg-surface' },
+  { token: 'elevated', className: 'bg-elevated' },
+  { token: 'ink', className: 'bg-ink' },
+  { token: 'muted', className: 'bg-muted' },
+  { token: 'line', className: 'bg-line' },
+  { token: 'accent', className: 'bg-accent' },
+  { token: 'accent-fill', className: 'bg-accent-fill' },
+  { token: 'up', className: 'bg-up' },
+  { token: 'down', className: 'bg-down' },
 ] as const;
 
 const CATEGORY_COLORS = [
@@ -30,7 +30,15 @@ const CATEGORY_COLORS = [
 ] as const;
 
 // 間距刻度沒有 --space-7，從 6 直接到 8。
-const SPACE_STEPS = [1, 2, 3, 4, 5, 6, 8] as const;
+const SPACE_STEPS = [
+  { step: 1, className: 'w-[var(--space-1)]' },
+  { step: 2, className: 'w-[var(--space-2)]' },
+  { step: 3, className: 'w-[var(--space-3)]' },
+  { step: 4, className: 'w-[var(--space-4)]' },
+  { step: 5, className: 'w-[var(--space-5)]' },
+  { step: 6, className: 'w-[var(--space-6)]' },
+  { step: 8, className: 'w-[var(--space-8)]' },
+] as const;
 
 const RADII = [
   { name: 'rounded-sm', className: 'rounded-sm' },
@@ -174,12 +182,9 @@ function ThemePane({ theme, label }: { theme: GalleryTheme; label: string }) {
       <div className="mt-6">
         <h3 className="text-sm font-medium text-muted">色票</h3>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          {COLOR_TOKENS.map((token) => (
+          {COLOR_TOKENS.map(({ token, className }) => (
             <div key={token} className="border border-line">
-              <div
-                className="h-10"
-                style={{ backgroundColor: `var(--${token})` }}
-              />
+              <div className={`h-10 ${className}`} />
               <p className="px-2 py-1 text-xs text-ink">{token}</p>
             </div>
           ))}
@@ -198,15 +203,12 @@ function ThemePane({ theme, label }: { theme: GalleryTheme; label: string }) {
       <div className="mt-8">
         <h3 className="text-sm font-medium text-muted">間距</h3>
         <ul className="mt-3 space-y-2 overflow-x-auto">
-          {SPACE_STEPS.map((step) => (
+          {SPACE_STEPS.map(({ step, className }) => (
             <li key={step} className="flex items-center gap-3">
               <span className="w-16 shrink-0 font-mono text-xs text-muted">
                 space-{step}
               </span>
-              <span
-                className="block h-3 shrink-0 bg-accent-fill"
-                style={{ width: `var(--space-${step})` }}
-              />
+              <span className={`block h-3 shrink-0 bg-accent-fill ${className}`} />
             </li>
           ))}
         </ul>

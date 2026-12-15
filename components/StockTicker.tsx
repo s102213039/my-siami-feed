@@ -1,4 +1,6 @@
+import { memo } from 'react';
 import type { StockQuote } from '@/lib/market/stockQuotes';
+import { safeHttpUrl } from '@/lib/url/safeHttpUrl';
 
 interface StockTickerProps {
   quotes: StockQuote[];
@@ -32,7 +34,7 @@ function getCardTitle(quote: StockQuote) {
   return quote.displayName;
 }
 
-export default function StockTicker({ quotes, loading, error }: StockTickerProps) {
+function StockTicker({ quotes, loading, error }: StockTickerProps) {
   return (
     <section className="mb-6 rounded-xl border border-line bg-surface p-4 shadow-lg">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
@@ -45,42 +47,62 @@ export default function StockTicker({ quotes, loading, error }: StockTickerProps
           </h2>
         </div>
         <p className="text-xs text-muted">
-          Yahoo Finance 免費行情，約每分鐘更新
+          Yahoo Finance 免費行情，進入頁面時更新；盤中點標題可再更新
         </p>
       </div>
 
       {error && (
-        <p className="rounded-xl border border-line bg-elevated p-3 text-sm text-up">
+        <p role="alert" className="rounded-xl border border-line bg-elevated p-3 text-sm text-up">
           {error}
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      {!loading && quotes.length === 0 && !error && (
+        <p className="text-sm text-muted">目前沒有可顯示的行情。</p>
+      )}
+
+      <div
+        className="flex gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible"
+        tabIndex={0}
+        role="region"
+        aria-label="個股行情，可左右捲動"
+      >
         {loading && quotes.length === 0 ? (
-          Array.from({ length: 5 }).map((_, index) => (
-            <div
-              key={`stock-placeholder-${index}`}
-              className="h-28 animate-pulse rounded-xl border border-line bg-elevated"
-            />
-          ))
+          <>
+            <span role="status" className="sr-only">股價載入中</span>
+            {Array.from({ length: 5 }).map((_, index) => (
+              <div
+                key={`stock-placeholder-${index}`}
+                className="h-28 w-36 shrink-0 animate-pulse rounded-xl border border-line bg-elevated motion-reduce:animate-none lg:w-auto"
+              />
+            ))}
+          </>
         ) : (
           quotes.map((quote) => {
-            const isUp = typeof quote.change === 'number' && quote.change >= 0;
-            const accentClass = isUp ? 'text-up' : 'text-down';
-            const changePrefix = isUp ? '+' : '';
+            const change = quote.change;
+            const hasChange = typeof change === 'number';
+            const isUp = hasChange && change >= 0;
+            const accentClass = !hasChange
+              ? 'text-muted'
+              : isUp
+                ? 'text-up'
+                : 'text-down';
+            const changePrefix = hasChange && isUp ? '+' : '';
+            const sourceUrl = safeHttpUrl(quote.sourceUrl);
 
             return (
               <a
                 key={quote.symbol}
-                href={quote.sourceUrl}
+                href={sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-w-0 rounded-xl border border-line bg-elevated p-2 transition hover:border-accent"
+                className="w-36 shrink-0 rounded-xl border border-line bg-elevated p-2 transition hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 lg:w-auto"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-ink">
                       {getCardTitle(quote)}
+                      <span className="sr-only">（另開視窗）</span>
                     </p>
                     <p className="mt-0.5 text-[11px] text-muted">
                       {quote.symbol}
@@ -113,3 +135,5 @@ export default function StockTicker({ quotes, loading, error }: StockTickerProps
     </section>
   );
 }
+
+export default memo(StockTicker);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import vm from "node:vm";
 import {
   EXPLICIT_THEMES,
@@ -26,7 +26,7 @@ function memoryStorage(initial: Record<string, string> = {}): ThemeStorage & { d
   return {
     data,
     getItem(key) {
-      return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null;
+      return Object.prototype.hasOwnProperty.call(data, key) ? (data[key] ?? null) : null;
     },
     setItem(key, value) {
       data[key] = value;

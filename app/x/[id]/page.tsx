@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
+import { createServerSupabaseClient } from '@/lib/supabase-server';
 
 const COLUMNS = 'id, author_username, author_name, text, url, created_at, like_count, repost_count, reply_count';
 
@@ -18,6 +18,7 @@ type XPostRow = {
 };
 
 async function loadPost(id: string) {
+  const supabase = createServerSupabaseClient();
   const { data, error } = await supabase.from('x_posts').select(COLUMNS).eq('id', id).maybeSingle();
   if (error || !data) return null;
   return data as XPostRow;

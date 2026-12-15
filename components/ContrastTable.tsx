@@ -45,9 +45,12 @@ export function ContrastTable({ theme }: { theme: GalleryTheme }) {
     const frame = requestAnimationFrame(() => {
       const root = probes.current;
       if (!root || root.dataset.theme !== theme) return;
-      const next = PAIRS.map((_, index) => {
+      const next = PAIRS.map((pair, index) => {
         const node = root.querySelector<HTMLElement>(`[data-pair="${index}"]`);
         if (!node) return null;
+        // CSSOM writes are allowed under a strict style-src; style attributes are not.
+        node.style.backgroundColor = `var(${pair.bg})`;
+        node.style.color = `var(${pair.fg})`;
         const style = getComputedStyle(node);
         const fg = parseRgb(style.color);
         const bg = parseRgb(style.backgroundColor);
@@ -69,11 +72,7 @@ export function ContrastTable({ theme }: { theme: GalleryTheme }) {
         className="pointer-events-none absolute h-px w-px overflow-hidden"
       >
         {PAIRS.map((pair, index) => (
-          <span
-            key={pair.label}
-            data-pair={index}
-            style={{ backgroundColor: `var(${pair.bg})`, color: `var(${pair.fg})` }}
-          />
+          <span key={pair.label} data-pair={index} />
         ))}
       </div>
       <table className="mt-6 w-full border-collapse border border-line bg-surface text-left text-sm text-ink">
@@ -87,7 +86,7 @@ export function ContrastTable({ theme }: { theme: GalleryTheme }) {
         </thead>
         <tbody>
           {PAIRS.map((pair, index) => {
-            const ratio = ratios[index];
+            const ratio = ratios[index] ?? null;
             return (
               <tr key={pair.label}>
                 <td className="border border-line px-2 py-1">{pair.label}</td>

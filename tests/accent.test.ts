@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { adjustAccent, contrastRatio, normalizeHex } from "../lib/accent.ts";
 
 test("valid accent on a light background stays unchanged", () => {

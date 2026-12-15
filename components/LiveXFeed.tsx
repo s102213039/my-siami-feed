@@ -1,6 +1,6 @@
 'use client';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { getSupabase } from '@/lib/supabase';
 import type { XPost } from '@/lib/types';
 import XDailyDigest from '@/components/XDailyDigest';
 import XTopicTrend from '@/components/XTopicTrend';
@@ -122,6 +122,7 @@ export default function LiveXFeed() {
   }, [query]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      const supabase = getSupabase();
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       void supabase
         .from('x_posts')
@@ -159,6 +160,7 @@ export default function LiveXFeed() {
     else setLoadingMore(true);
     if (replace) setError(null);
     try {
+      const supabase = getSupabase();
       let request = supabase.from('x_posts').select(POST_COLUMNS).eq('kind', 'post');
       if (currentFollow.enabled) request = request.in('author_username', currentFollow.names);
       if (currentSaved.enabled) request = request.in('id', currentSaved.ids);
@@ -220,6 +222,7 @@ export default function LiveXFeed() {
     return () => window.clearTimeout(timer);
   }, [bookmarks, debouncedQuery, followed, followedOnly, loadPage, range, savedOnly, sort, topic]);
   useEffect(() => {
+    const supabase = getSupabase();
     const channel = supabase
       .channel('x-posts-live')
       .on(
@@ -294,6 +297,7 @@ export default function LiveXFeed() {
   const loadReplies = useCallback(async (postId: string) => {
     setReplyLoadingId(postId);
     try {
+      const supabase = getSupabase();
       const { data, error: queryError } = await supabase
         .from('x_posts')
         .select(POST_COLUMNS)

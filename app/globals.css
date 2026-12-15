@@ -217,8 +217,6 @@
   --shadow-sm: var(--shadow-sm-value);
   --shadow-md: var(--shadow-md-value);
   --shadow-lg: var(--shadow-lg-value);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
 }
 
 :root {
@@ -244,7 +242,7 @@
 body {
   background-color: var(--bg);
   color: var(--ink);
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: Arial, Helvetica, sans-serif;
 }
 
 html[data-theme="paper"] body {
@@ -331,7 +329,7 @@ code,
 kbd,
 samp,
 pre {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: ui-monospace, monospace;
 }
 
 ::selection {

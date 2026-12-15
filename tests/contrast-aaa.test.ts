@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test } from "vitest";
 
 function lin(channel: number): number {
   const c = channel / 255;
@@ -25,8 +25,8 @@ function themeBlock(css: string, name: string): Record<string, string> {
   const match = css.match(new RegExp(`\\[data-theme="${name}"\\]\\s*\\{([\\s\\S]*?)\\n\\}`));
   assert.ok(match, `missing theme ${name}`);
   const tokens: Record<string, string> = {};
-  for (const entry of match[1].matchAll(/--([a-z-]+):\s*(#[0-9A-Fa-f]{6})/g)) {
-    tokens[entry[1]] = entry[2];
+  for (const entry of (match[1] ?? "").matchAll(/--([a-z-]+):\s*(#[0-9A-Fa-f]{6})/g)) {
+    if (entry[1] && entry[2]) tokens[entry[1]] = entry[2];
   }
   return tokens;
 }
@@ -53,7 +53,7 @@ for (const name of ["contrast", "aaa"]) {
       ["down", "surface"],
     ];
     for (const [fg, bg] of pairs) {
-      const ratio = contrast(tokens[fg], tokens[bg]);
+      const ratio = contrast(tokens[fg] as string, tokens[bg] as string);
       assert.ok(ratio >= 7, `${name} ${fg} on ${bg} is ${ratio.toFixed(2)}`);
     }
   });

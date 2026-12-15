@@ -1,49 +1,70 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { headers } from "next/headers";
 import "./globals.css";
 import "./motion.css";
 import { themeBootScript } from "@/lib/theme";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+const description = "即時台股新聞、行情與 AI 對話牆。每日彙整金融 RSS，並可針對文章留言。";
+const FALLBACK_SITE_URL = "https://my-siami-feed.vercel.app";
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+function metadataBaseFromEnv() {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL;
+  if (!raw) return new URL(FALLBACK_SITE_URL);
+
+  try {
+    const url = new URL(raw);
+    if (url.protocol === "https:" || url.protocol === "http:") return url;
+  } catch {
+    return new URL(FALLBACK_SITE_URL);
+  }
+
+  return new URL(FALLBACK_SITE_URL);
+}
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://my-siami-feed.vercel.app"),
-  title: "Siami Feed",
-  description: "即時資訊推送與 AI 對話牆",
+  metadataBase: metadataBaseFromEnv(),
+  title: {
+    default: "Siami Feed",
+    template: "%s | Siami Feed",
+  },
+  description,
+  applicationName: "Siami Feed",
+  keywords: ["台股", "新聞", "Siami Feed", "股市"],
   openGraph: {
     title: "Siami Feed",
-    description: "即時資訊推送與 AI 對話牆",
+    description,
+    locale: "zh_TW",
+    type: "website",
     images: [{ url: "/og", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Siami Feed",
-    description: "即時資訊推送與 AI 對話牆",
+    description,
     images: [{ url: "/og", width: 1200, height: 630 }],
+  },
+  robots: {
+    index: true,
+    follow: true,
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // proxy.ts issues a per-request nonce; reading headers also makes the layout dynamic.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     <html
       lang="zh-Hant"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className="h-full antialiased"
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript() }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBootScript() }} />
         {children}
       </body>
     </html>

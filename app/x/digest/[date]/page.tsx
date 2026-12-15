@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
+import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { taipeiDayRange } from '@/lib/x/digestDate.mjs';
 
 const COLUMNS = 'id, author_username, author_name, text, created_at, hot_score';
@@ -20,6 +20,7 @@ type PageProps = { params: Promise<{ date: string }> };
 async function loadDay(date: string) {
   const range = taipeiDayRange(date);
   if (!range) return { range: null, posts: [] as DigestRow[], error: false };
+  const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from('x_posts')
     .select(COLUMNS)

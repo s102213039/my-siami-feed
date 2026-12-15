@@ -10,7 +10,7 @@ function channel(value: number): number {
 function parseHex(value: string): [number, number, number] | null {
   const match = value.trim().match(/^#?([0-9a-fA-F]{6})$/);
   if (!match) return null;
-  const hex = parseInt(match[1], 16);
+  const hex = parseInt(match[1] ?? "", 16);
   return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
 }
 
@@ -36,7 +36,7 @@ function mix(from: string, to: string, amount: number): string {
   const start = parseHex(from);
   const end = parseHex(to);
   if (!start || !end) return from;
-  const mixed = start.map((part, index) => Math.round(part + (end[index] - part) * amount));
+  const mixed = start.map((part, index) => Math.round(part + ((end[index] ?? part) - part) * amount));
   return `#${mixed.map((part) => part.toString(16).padStart(2, "0")).join("")}`;
 }
 
