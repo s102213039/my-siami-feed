@@ -46,7 +46,7 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
             即時股價
           </h2>
         </div>
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-zinc-400">
           Yahoo Finance 免費行情，進入頁面時更新；盤中點標題可再更新
         </p>
       </div>
@@ -58,12 +58,13 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
       )}
 
       {!loading && quotes.length === 0 && !error && (
-        <p className="text-sm text-zinc-500">目前沒有可顯示的行情。</p>
+        <p className="text-sm text-zinc-400">目前沒有可顯示的行情。</p>
       )}
 
       <div
         className="flex gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible"
         tabIndex={0}
+        role="region"
         aria-label="個股行情，可左右捲動"
       >
         {loading && quotes.length === 0 ? (
@@ -107,7 +108,7 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
                       {quote.symbol}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full border border-[#2a201c] px-1.5 py-0.5 text-[10px] text-zinc-500">
+                  <span className="shrink-0 rounded-full border border-[#2a201c] px-1.5 py-0.5 text-[10px] text-zinc-400">
                     {getStatusLabel(quote.status)}
                   </span>
                 </div>

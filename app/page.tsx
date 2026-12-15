@@ -441,7 +441,7 @@ export default function Home() {
   const renderPostCards = () => {
     if (mainPosts.length === 0) {
       return (
-        <div className="py-20 text-center text-zinc-500">
+        <div className="py-20 text-center text-zinc-400">
           <p>
             {feedView === 'archive'
               ? '找不到這則歷史新聞，請從左側重新選擇。'
@@ -487,7 +487,7 @@ export default function Home() {
 
                 <div className="space-y-3">
                   {commentLoadingByPost[post.id] ? (
-                    <p role="status" className="text-sm text-zinc-500">讀取留言中...</p>
+                    <p role="status" className="text-sm text-zinc-400">讀取留言中...</p>
                   ) : commentErrors[post.id] ? (
                     <p role="alert" className="text-sm text-red-300">{commentErrors[post.id]}</p>
                   ) : comments.length > 0 ? (
@@ -540,7 +540,7 @@ export default function Home() {
     <main className="min-h-screen bg-[#080604] py-10 px-4 text-zinc-100 sm:px-6 lg:px-8">
       <a
         href="#feed"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#ff7447] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#ff7447] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#1a100c]"
       >
         跳到新聞
       </a>
@@ -611,7 +611,7 @@ export default function Home() {
               ))}
             </select>
           </div>
-          <p className="mt-3 text-xs text-zinc-500">
+          <p className="mt-3 text-xs text-zinc-400">
             主畫面預設只顯示今日新聞；較早的新聞請從左側依日期瀏覽。點選標題可回到今日並在盤中更新股價。
           </p>
           {categoriesError && (

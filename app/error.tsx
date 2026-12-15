@@ -26,7 +26,7 @@ export default function AppError({
       <button
         type="button"
         onClick={reset}
-        className="mt-6 rounded-full bg-[#ff7447] px-4 py-2 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
+        className="mt-6 rounded-full bg-[#ff7447] px-4 py-2 text-sm font-semibold text-[#1a100c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
       >
         重新載入
       </button>

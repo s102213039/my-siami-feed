@@ -50,7 +50,7 @@ function NewsArchiveSidebar({
                   aria-expanded={!isCollapsed}
                 >
                   <span>{group.label}</span>
-                  <span className="flex items-center gap-1 text-xs font-normal text-zinc-500">
+                  <span className="flex items-center gap-1 text-xs font-normal text-zinc-400">
                     {group.posts.length} 則
                     {isCollapsed ? (
                       <ChevronRight size={16} aria-hidden />

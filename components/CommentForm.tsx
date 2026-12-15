@@ -72,7 +72,7 @@ export default function CommentForm({ postId, onSubmit }: CommentFormProps) {
           onClick={() => void handleSubmit()}
           disabled={submitting}
           aria-busy={submitting}
-          className="w-fit rounded-full bg-[#ff7447] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#ff8b63] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40 disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-fit rounded-full bg-[#ff7447] px-4 py-2 text-sm font-semibold text-[#1a100c] transition hover:bg-[#ff8b63] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? 'AI 回覆生成中...' : '送出留言並取得 AI 回覆'}
         </button>
