@@ -1,6 +1,6 @@
 BEGIN;
 
--- 2026-12-15 第三批 AI 開源深度解析，前兩組共六篇。
+-- 2026-12-15 第三批 AI 開源深度解析，前三組共九篇。
 -- SGLang、Ollama、ComfyUI、Dify、Haystack 已在既有 seed，這批不重複。
 -- 架構與程式片段來自當日淺層 clone 後打開的原始碼。
 
@@ -388,5 +388,196 @@ exllamav2/exllamav2_ext/cuda/q_matrix.cu
 
 README 已宣告封存，最後推送停在 2026-03-04。README 寫到 8 位元，但 `QMODE_8BIT` 為 0；`qdq_8.cuh` 開啟分支僅註 Not implemented，`shuffle_8bit_4` 是空函式，遮罩停在 6 位元的 `0b00100000`。量化 GEMM 只到 4 列，`size_m` 超過 32 改 cuBLAS。分頁要 Flash Attention 2.5.7 以上。動態產生器不含 FP8 cache，Q4 cache 可用。seed 不保證可重現。佇列有 job 時不能換 LoRA。
 ', 'https://github.com/turboderp-org/exllamav2', timestamptz '2026-12-15 13:25:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Diffusers：影像影片音訊的擴散推論庫', 'Diffusers 用 DiffusionPipeline 與 model_index.json 組裝模型與排程器。文生圖走 UNet 與 VAE，影片與音訊沿用同一去噪迴圈。', '## 架構
+
+README 把 Diffusers 定義成預訓練擴散模型的工具箱，取捨是可用性優先於效能、簡單優先於容易、可調整性優先於抽象。三塊零件是 diffusion pipeline、可互換的 noise scheduler，以及可再組合的預訓練模型。
+
+`DiffusionPipeline` 的 `config_name` 是 `model_index.json`。`register_modules` 把子模組記成 `(library, class_name)`。`from_pretrained` 經 `snapshot_download` 讀 `_class_name`，模型進入 `eval()`。`dtype` 可按元件指定，其餘關鍵字覆寫元件。`save_pretrained` 預設 safetensors。`to` 搬移所有 `torch.nn.Module`。
+
+Stable Diffusion 同時要 `AutoencoderKL`、條件式 UNet、CLIP 文字編碼器、scheduler、`CLIPImageProcessor` 與 safety checker，由 `__call__` 串起。官方管線不訓練，範例在 `examples/`。文生圖、圖生影片、文生音訊的 `__call__` 都有 `@torch.no_grad()`。Text2Image、Image2Image、Inpainting、Text2Audio 四個自動入口不能 `__init__`，只從索引選類別。
+
+## 核心模組
+
+`pipelines` 有 87 個子目錄，旁邊是 `models`、`schedulers`、`loaders`。模型再分成 `autoencoders`、`unets`、`transformers`、`controlnets`。
+
+`StableDiffusionPipeline.__call__` 預設 50 步、`guidance_scale` 7.5。高寬缺省為 `sample_size * vae_scale_factor`，後者是 `2 ** (len(block_out_channels) - 1)`。尺度大於 1 且沒有 `time_cond_proj_dim` 時，負向與正向 embedding 拼批。迴圈是 `scale_model_input`、UNet、guidance、`scheduler.step`。然後 `vae.decode(latents / scaling_factor)` 與 safety checker。
+
+UNet 預設 4 通道，下採樣 `CrossAttnDownBlock2D`，中間 `UNetMidBlock2DCrossAttn`，通道 `(320, 640, 1280, 1280)`。`AutoencoderKL.encode` 回傳對角高斯，`scaling_factor` 預設 0.18215。大圖走 `tiled_decode`，SD-XL 的 VAE 以 `force_upcast` 回到 float32。
+
+圖生影片用時序 VAE、`UNetSpatioTemporalConditionModel`、`EulerDiscreteScheduler`。幀數預設 14，xt 為 25。解碼按 `decode_chunk_size` 分塊以避免 OOM。文生音訊用 `AutoencoderOobleck`、T5 與 `StableAudioDiTModel`。條件是文字加起迄秒，超過 `sample_size * hop_length / sampling_rate` 就拒絕。
+
+`DDIMScheduler.step` 支援 `epsilon`、`sample`、`v_prediction`。`eta` 0 為確定性 DDIM，1 為 DDPM。呼叫前必須 `set_timesteps`。
+
+## 關鍵程式
+
+`StableDiffusionPipeline.__call__` 把 guidance 與 `scheduler.step` 放在同一次迭代：
+
+src/diffusers/pipelines/stable_diffusion/pipeline_stable_diffusion.py
+
+```python
+                # perform guidance
+                if self.do_classifier_free_guidance:
+                    noise_pred_uncond, noise_pred_text = noise_pred.chunk(2)
+                    noise_pred = noise_pred_uncond + self.guidance_scale * (noise_pred_text - noise_pred_uncond)
+
+                if self.do_classifier_free_guidance and self.guidance_rescale > 0.0:
+                    # Based on 3.4. in https://huggingface.co/papers/2305.08891
+                    noise_pred = rescale_noise_cfg(noise_pred, noise_pred_text, guidance_rescale=self.guidance_rescale)
+
+                # compute the previous noisy sample x_t -> x_t-1
+                latents = self.scheduler.step(noise_pred, t, latents, **extra_step_kwargs, return_dict=False)[0]
+```
+
+`DDIMScheduler.step` 依預測類型還原 x0，對應論文公式 (12)：
+
+src/diffusers/schedulers/scheduling_ddim.py
+
+```python
+        if self.config.prediction_type == "epsilon":
+            pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
+            pred_epsilon = model_output
+        elif self.config.prediction_type == "sample":
+            pred_original_sample = model_output
+            pred_epsilon = (sample - alpha_prod_t ** (0.5) * pred_original_sample) / beta_prod_t ** (0.5)
+        elif self.config.prediction_type == "v_prediction":
+            pred_original_sample = (alpha_prod_t**0.5) * sample - (beta_prod_t**0.5) * model_output
+            pred_epsilon = (alpha_prod_t**0.5) * model_output + (beta_prod_t**0.5) * sample
+```
+
+## 適用情境
+
+README 用 `DiffusionPipeline.from_pretrained("stable-diffusion-v1-5/stable-diffusion-v1-5")` 取 `.images[0]`。同一套零件可拆成 `DDPMScheduler` 與 `UNet2DModel` 自己寫迴圈。一任務一管線。LoRA、textual inversion、IP-Adapter 由 loader mixin 載入。圖生影片回 `frames`，文生音訊回波形。
+
+## 限制
+
+`__call__` 簽名隨任務改變，父類只共用載入與 `to`。三條 `__call__` 都有 `@torch.no_grad()`，訓練在 `examples/`。文字編碼器在 Transformers。SVD 分塊解碼、VAE float32 upcast、音訊長度上限、`device_map` 只支援 `"balanced"`，都是邊界。關掉 safety checker 會警告仍應過濾公開結果。Stable Audio 文件寫的回傳型別是 `StableDiffusionPipelineOutput`，程式回傳 `AudioPipelineOutput`。讀到的 commit 是 `a83cd62`。
+', 'https://github.com/huggingface/diffusers', timestamptz '2026-12-15 13:30:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Firecrawl 把網頁收成代理可讀 Markdown', '自架單頁抓取依功能旗標在 fetch 與 Playwright 間瀑布，清掉樣板後轉成 GitHub 風味 Markdown，並可再抽出連結或交給模型整理。', '## 架構
+
+README 分三條：apps/local 單機二進位、雲端（搜尋與 Alexandria 等）、自架 apps/api。這次只追自架單頁如何把 HTML 收成 Markdown。Compose 啟動 api、playwright-service、redis、rabbitmq、nuq-postgres、foundationdb。SELF_HOST.md 寫預設是 Playwright 再退回 fetch，模型格式要另接 OpenAI 或 Ollama。根 LICENSE 為 AGPL-3.0；README 寫 SDK 與部分 UI 為 MIT，那些檔沒打開。
+
+scrapeController 驗證並預扣後，用 teamConcurrencySemaphore 限併發（有 timeout 時搶鎖約三分之二，否則最多 60000 毫秒）。job 為 single_urls 且 skipNuq，同步經 processJobInternal、processJobWithTracing 到 processJob。爬蟲起始 URL 先過 isRobotsAllowed，否則 CrawlDenialError。有 crawl_id 就加 rawHtml。runWebScraper 單頁一次、爬蟲最多三次，狀態碼 200 到 299 或 304 即停，再呼叫 scrapeURL。
+
+## 核心模組
+
+單頁查 robots.txt 只在 checkRobotsOnScrape 為真且非 lockdown 時發生；lockdown 連 robots.txt 都不抓。README 寫預設遵守；旗標沒開時 shouldCheckRobots 回傳假。爬蟲起始 URL 另在 processJob 檢查。
+
+品質分：wikipedia 500（企業帳密，非維基剔除）、playwright 20（要微服務 URL）、fetch 5（常開）、pdf 與 document 為 -20 且 fileOnly。selectFallbackList 以優先權總和的一半為門檻，再按支援分與 quality 排。pdf、document 權重 100，actions 與 stealthProxy 為 20。不能解析該檔的引擎會被拿掉。全失敗是 NoEnginesLeftError，lockdown 是 LockdownMissError。actions 無人支援就丟 ActionsNotSupportedError，內建五引擎都沒有它。
+
+fetch 用 undici 跟隨重新導向，decodeHtmlBuffer 解字元集後把本文放進 html，proxyUsed 為 basic，合理時間 15000 毫秒。勝出的 html 成為 document.rawHtml。
+
+## 關鍵程式
+
+transformerStack 先 deriveHTMLFromRawHTML、deriveMarkdownFromHTML、去掉 NUL，再查提示注入、抽連結、圖片與 metadata，然後才做 LLM 抽取、摘要與 query。onlyMainContent 的三個模式變數預設都是 shadow，只在背景比較，回傳仍是 baseline；要改 DOM 得設 enforce。
+
+transformHtmlSingle 先呼叫 @mendable/firecrawl-rs 的 transformHtml，失敗才用 cheerio：刪 script、style、noscript、meta、head，onlyMainContent 再刪 header、footer、nav、aside 與 .ad、.sidebar、.modal，但不刪已在 [data-cprole="mainContentContainer"] 內的節點。Rust 內部沒讀到。
+
+deriveMarkdownFromHTML 在 markdown、json、summary、question、query 或 needsMarkdown 時才轉。json 包成圍欄，text/plain 原樣保留以免底線被跳脫，其餘走 parseMarkdown；主文為空就關掉 onlyMainContent 再轉。parseMarkdown 先 HTTP 服務，再 koffi 呼叫 Go，最後 turndown 加 GFM，成功後都做 postProcessMarkdown，失敗回空字串。
+
+apps/api/sharedLibs/go-html-to-md/html-to-markdown.go
+
+```
+//export ConvertHTMLToMarkdown
+func ConvertHTMLToMarkdown(html *C.char) *C.char {
+	converter := md.NewConverter("", true, nil)
+	converter.Use(plugin.GitHubFlavored())
+	converter.Use(plugin.RobustCodeBlock())
+
+	markdown, err := converter.ConvertString(C.GoString(html))
+	if err != nil {
+		// log.Fatal(err)
+	}
+	return C.CString(markdown)
+}
+```
+
+錯誤時 log.Fatal 被註解掉，仍回傳當下的 C 字串。HTML 大於 300*1024 位元組就跳過轉換，只看 HTML 是否非空。
+
+apps/api/src/scraper/scrapeURL/index.ts
+
+```
+    const isLongEnough = checkMarkdown.trim().length > 0;
+    const isGoodStatusCode =
+      (engineResult.statusCode >= 200 && engineResult.statusCode < 300) ||
+      engineResult.statusCode === 304;
+    const hasNoPageError = engineResult.error === undefined;
+    const allowsEmptyContent =
+      service.engines.get(engine)?.allowEmptyContent === true &&
+      isGoodStatusCode &&
+      hasNoPageError;
+```
+
+長度大於 0，或狀態碼不好，或 allowEmptyContent，即成功。401、403、429 且 proxy 為 auto 時改加 stealthProxy。
+
+## 適用情境
+
+已有 URL、要放進上下文的 Markdown 時用這條。靜態頁走 fetch；要 JavaScript 接 Playwright，品質分較高。PDF 與 Office 走 fileOnly，負分避免搶 HTML。links、images、schema JSON 在 Markdown 之後，抽取要模型而自架預設沒接。爬整站仍逐 URL 呼叫 scrapeURL 並留 rawHtml。apps/local 轉檔碼沒讀。
+
+## 限制
+
+長度大於 0 就可能把短錯誤頁當成內容。cheerio 主內容根只有該 data-cprole 選擇器，shadow 預設不改輸出。actions 與截圖不在內建能力表。NUL 會刪掉，註解寫 PostgreSQL text 不接受它。
+', 'https://github.com/firecrawl/firecrawl', timestamptz '2026-12-15 13:35:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'MinerU：PDF 與 Office 轉成 Markdown／JSON', 'MinerU 4.4.6 將 PDF、掃描圖與 Office 解析成 MiddleJson，再輸出 Markdown 或 JSON。PDF 分四檔，Office 只走 flash。', '## 架構
+
+MinerU 4.4.6 把 PDF、圖片與 Office 收成 MiddleJson，再渲染 Markdown 或 JSON。README 以本機解析與頁塊續讀為主，定位器寫成 `doc:{short_id}/tier:{tier}/page:{page_no}/block:{block_no}`。授權識別是 `LicenseRef-MinerU-Open-Source-License`，GitHub 的 SPDX 為 NOASSERTION。
+
+`effort_for_tier` 把 flash、basic、standard、advanced 對成 flash、medium、high、xhigh。`parse_cmd` 寫 markdown、middle_json 或 zip，未指定時用 standard，並呼叫 `MinerUParser.parse`。圖片先轉 PDF，過長頁再分頁；只有 PDF 能切頁，密碼與損壞分別是 `file_encrypted`、`file_corrupted`。
+
+`doc_analyze` 把 pdf 送到 `analyze_pdf`，csv、tsv、epub、html、mhtml、ofd 各自分析，其餘進 `analyze_office`。producer 名稱是 mineru。只有 PDF 會 remap 版面幾何並套用 `llm_aided`。`render_markdown` 與 `render_content_list` 分別出 Markdown 與 JSON。原生非同步只覆蓋 PDF 的 high、xhigh，且要 `uses_native_async_vlm`。
+
+## 核心模組
+
+PDF 與 png、jpg、jpeg、webp、gif、bmp、tiff、jp2 可走四檔。Office、ODF、RTF、HTML、MHTML、CSV、TSV、EPUB、OFD 只在 `FLASH_ONLY_PARSE_EXTENSIONS`，而且必須整份解析。txt、md、rst、tex 不進解析器。
+
+flash 加 txt 的 PDF 先用 DocVortex `PdfModel`。信心低於 `layout_confidence_threshold` 且小於 1.0 的頁，才由 PP-DocLayoutV2 回填；空輸出、漏字或碎裂反轉會留原生塊。`order_repairs` 只被統計。其他檔位用 Hybrid 視窗，預設 64 頁：先 `batch_predict`；flash、medium 與 high 校正表格方向，txt 的 medium 與 high 優先原生表格。high 把框交給 `batch_extract_with_layout`，xhigh 改走 `batch_two_step_extract`。
+
+ONNX 每框 8 欄，門檻後用第 6、7 欄做 `lexsort`，當作閱讀順序。text、標題與 display_formula 的門檻是 0.4，abstract 是 0.5，預設多為 0.45。後處理還會去重、濾複合表，並按 index 或圖片子框中位數重排。Office 只呼叫對應原生模型的 `predict`，結果寫死 flash 與 txt。依賴是 Python `>=3.11,<3.15`、`docvortex>=0.8.8,<0.9`、ONNX Runtime 與 llama.cpp；模型在第一次使用時下載。standard 若沒有遠端 VLM 位址，還要本地引擎。
+
+## 關鍵程式
+
+mineru/backend/analysis/office.py
+
+```python
+def analyze_office(file_bytes: bytes, file_suffix: OfficeSuffix) -> AnalysisResult:
+    """调用对应 Flash Office 模型并精确统计 predict 阶段耗时。"""
+    office_model = _OFFICE_MODEL_MAP[file_suffix]()
+    infer_started_at = time.perf_counter()
+    model_list = office_model.predict(BytesIO(file_bytes))
+    infer_elapsed = time.perf_counter() - infer_started_at
+    return AnalysisResult(
+        model_list=model_list,
+        effort="flash",
+        parse_mode="txt",
+        elapsed=infer_elapsed,
+    )
+```
+
+mineru/model/layout/pp_doclayout_v2_onnx.py
+
+```python
+            if sample.shape[1] >= 8:
+                order_idx = np.lexsort((-sample[:, 7], sample[:, 6]))
+                sample = sample[order_idx]
+
+            batch_predictions.append(
+                {
+                    "scores": sample[:, 1],
+                    "labels": sample[:, 0].astype(np.int64),
+                    "boxes": sample[:, 2:6],
+                }
+            )
+```
+
+## 適用情境
+
+適合表格、公式、圖都要保住，而且要穩定頁塊定位的 PDF 與掃描件。README 4.4 會切開長圖與過長 PDF 頁，濾掉已被子表蓋住的外層表格框，並修補不平衡的 `\left` 與 `\right`。4.3 起 flash 依頁面偽信心回退版面模型，樣本集約 7% 的頁會用到。Word、簡報、試算表、RTF 與 OpenDocument 適合整份 flash 轉換。EPUB 按 OPF spine 解析並保留內部連結。高吞吐可裝 `mineru[full]`，Linux 用 vLLM，Windows 用 LMDeploy。`mineru parse --json` 預設 PDF 前 10 頁，`mineru-kit parse` 預設全部頁面。
+
+## 限制
+
+`LICENSE.md` 以 Apache License 2.0 為底。合併計算的月活躍用戶超過 1 億，或月收入超過 2000 萬美元，須另取得商業授權；對第三方提供線上服務必須標明使用 MinerU，否則授權終止。頁範圍只支援 PDF。Office、HTML、MHTML、CSV、EPUB、OFD 只能整份 flash。加密或損壞的 PDF 在打開時失敗。lexsort 之後後處理仍會重排。Torch 另有 `DEFAULT_CLASS_ORDER`。LLM 增強只作用於 PDF。high 與 xhigh 需要 VLM。Hugging Face 示範只有 flash 與 basic；非 NVIDIA 的 Docker 部署尚待更新。
+', 'https://github.com/opendatalab/MinerU', timestamptz '2026-12-15 13:40:00+00');
 
 COMMIT;
