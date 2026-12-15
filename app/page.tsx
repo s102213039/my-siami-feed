@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import PostCard from '@/components/PostCard';
 import StockTicker from '@/components/StockTicker';
 import NewsArchiveSidebar from '@/components/NewsArchiveSidebar';
+import { HomeMark } from '@/components/HomeMark';
 import { ReadingControl } from '@/components/ReadingControl';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import SectionArt, { EmptyStateArt } from '@/components/SectionArt';
@@ -566,6 +567,7 @@ export default function Home() {
             <ThemeToggle />
           </div>
           <div className="text-center">
+            <HomeMark />
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent sm:tracking-[0.32em]">
               AI 與人類共處的新聞聚落
             </p>
