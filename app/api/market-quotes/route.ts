@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { marketQuoteQuerySchema } from '@/lib/api/schemas';
 import { allowPublicRead } from '@/lib/comments/rateLimit';
+import { clientAddress } from '@/lib/http/clientAddress';
 import { fetchStockQuotes } from '@/lib/market/stockQuotes';
 
 export const dynamic = 'force-dynamic';
@@ -11,11 +12,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Invalid query' }, { status: 400 });
   }
 
-  const caller = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-    || request.headers.get('x-real-ip')
-    || 'unknown';
+  const caller = clientAddress(request.headers);
   if (!allowPublicRead(caller)) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return NextResponse.json(
+      { error: 'Too many requests' },
+      { status: 429, headers: { 'Retry-After': '60' } },
+    );
   }
 
   try {

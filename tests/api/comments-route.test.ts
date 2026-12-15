@@ -67,6 +67,7 @@ describe('comments route', () => {
 
     const short = await POST(new Request('http://localhost/api/comments', {
       method: 'POST',
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ postId, body: 'a' }),
     }));
     expect(short.status).toBe(400);
@@ -113,7 +114,7 @@ describe('comments route', () => {
 
     const saved = await POST(new Request('http://localhost/api/comments', {
       method: 'POST',
-      headers: { 'x-forwarded-for': '203.0.113.10' },
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.10' },
       body: JSON.stringify({ postId, authorName: 'Yan', body: '這則新聞呢' }),
     }));
     expect(saved.status).toBe(201);
@@ -128,7 +129,7 @@ describe('comments route', () => {
 
     const missing = await POST(new Request('http://localhost/api/comments', {
       method: 'POST',
-      headers: { 'x-forwarded-for': '203.0.113.11' },
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.11' },
       body: JSON.stringify({ postId, body: '找不到文章' }),
     }));
     expect(missing.status).toBe(404);
@@ -151,7 +152,7 @@ describe('comments route', () => {
 
     const failed = await POST(new Request('http://localhost/api/comments', {
       method: 'POST',
-      headers: { 'x-forwarded-for': '203.0.113.12' },
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.12' },
       body: JSON.stringify({ postId, body: '寫入失敗' }),
     }));
     expect(failed.status).toBe(500);
@@ -173,7 +174,7 @@ describe('comments route', () => {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const response = await POST(new Request('http://localhost/api/comments', {
         method: 'POST',
-        headers: { 'x-forwarded-for': '203.0.113.13' },
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.13' },
         body: JSON.stringify({ postId, body: `留言 ${attempt}` }),
       }));
       expect(response.status).toBe(201);
@@ -181,7 +182,7 @@ describe('comments route', () => {
 
     const limited = await POST(new Request('http://localhost/api/comments', {
       method: 'POST',
-      headers: { 'x-forwarded-for': '203.0.113.13' },
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.13' },
       body: JSON.stringify({ postId, body: '太多了' }),
     }));
     expect(limited.status).toBe(429);
@@ -204,7 +205,7 @@ describe('comments route', () => {
 
     const response = await POST(new Request('http://localhost/api/comments', {
       method: 'POST',
-      headers: { 'x-forwarded-for': '203.0.113.40' },
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.40' },
       body: JSON.stringify({ postId, body: '格式不對' }),
     }));
     expect(response.status).toBe(404);

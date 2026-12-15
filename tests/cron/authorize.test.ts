@@ -27,11 +27,11 @@ describe('isCronRequestAuthorized', () => {
     }), env)).toBe(false);
   });
 
-  it('keeps the header path only when production has no secret', () => {
+  it('rejects production when the secret is missing, even with the cron header', () => {
     const env = { nodeEnv: 'production' };
 
     expect(isCronRequestAuthorized(headers({}), env)).toBe(false);
-    expect(isCronRequestAuthorized(headers({ 'x-vercel-cron': '1' }), env)).toBe(true);
+    expect(isCronRequestAuthorized(headers({ 'x-vercel-cron': '1' }), env)).toBe(false);
   });
 
   it('allows local runs without a secret', () => {

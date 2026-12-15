@@ -15,11 +15,8 @@ function matchesSecret(authorization: string, secret: string) {
 }
 
 /**
- * Production callers must send CRON_SECRET when it is configured.
- * `x-vercel-cron` alone is spoofable, so it cannot override a configured secret.
- * When the secret is unset, non-production stays open for local runs, and
- * production still accepts the header so an existing Vercel cron without the
- * env var does not stop. Set CRON_SECRET in production and this header path closes.
+ * Production always requires CRON_SECRET. `x-vercel-cron` is not a credential.
+ * Local runs without a secret stay open so the digest can be tried by hand.
  */
 export function isCronRequestAuthorized(
   headers: Pick<Headers, 'get'>,
@@ -31,13 +28,11 @@ export function isCronRequestAuthorized(
   const secret = env.cronSecret?.trim();
   const authorization = headers.get('authorization')?.trim();
 
+  if (env.nodeEnv === 'production' && !secret) return false;
+
   if (secret) {
     return Boolean(authorization && matchesSecret(authorization, secret));
   }
 
-  if (headers.get('x-vercel-cron') === '1') {
-    return true;
-  }
-
-  return env.nodeEnv !== 'production';
+  return true;
 }

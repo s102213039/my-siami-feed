@@ -9,7 +9,7 @@ export const commentPostSchema = z.object({
   postId: z.string().optional(),
   authorName: z.string().optional(),
   body: z.string().optional(),
-});
+}).strict();
 
 export const cronQuerySchema = z.object({
   dryRun: z.enum(['1']).nullable(),

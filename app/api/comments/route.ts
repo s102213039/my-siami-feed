@@ -1,5 +1,6 @@
-import { NextResponse } from 'next/server';
 import { commentListQuerySchema, commentPostSchema } from '@/lib/api/schemas';
+import { clientAddress } from '@/lib/http/clientAddress';
+import { privateJson } from '@/lib/http/jsonResponse';
 import { fetchMarketQuote, generateCommentReply } from '@/lib/ai/commentReply';
 import { COMMENT_PAGE_SIZE, readCommentOffset } from '@/lib/comments/paging';
 import { allowCommentPost } from '@/lib/comments/rateLimit';
@@ -27,13 +28,13 @@ export async function GET(request: Request) {
     offset: searchParams.get('offset'),
   });
   if (!parsedQuery.success) {
-    return NextResponse.json({ error: 'postId is required' }, { status: 400 });
+    return privateJson({ error: 'postId is required' }, 400);
   }
 
   const postId = cleanText(parsedQuery.data.postId, 80);
 
   if (!isUuid(postId)) {
-    return NextResponse.json({ error: 'postId is required' }, { status: 400 });
+    return privateJson({ error: 'postId is required' }, 400);
   }
 
   const offset = readCommentOffset(parsedQuery.data.offset);
@@ -47,25 +48,41 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error('Comment list failed:', error);
-    return NextResponse.json({ error: 'Failed to load comments' }, { status: 500 });
+    return privateJson({ error: 'Failed to load comments' }, 500);
   }
 
   const rows = (data ?? []).filter(isComment);
   const hasMore = rows.length > COMMENT_PAGE_SIZE;
 
-  return NextResponse.json({
+  return privateJson({
     comments: rows.slice(0, COMMENT_PAGE_SIZE),
     hasMore,
   });
 }
 
 export async function POST(request: Request) {
-  const payload = await request.json().catch(() => null);
+  const contentType = request.headers.get('content-type') ?? '';
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return privateJson({ error: 'Content-Type must be application/json' }, 415);
+  }
+
+  const rawBody = await request.text();
+  if (rawBody.length > 8_000) {
+    return privateJson({ error: 'Request body is too large' }, 413);
+  }
+
+  const payload = (() => {
+    try {
+      return JSON.parse(rawBody) as unknown;
+    } catch {
+      return null;
+    }
+  })();
   const parsedBody = commentPostSchema.safeParse(payload);
   if (!parsedBody.success) {
-    return NextResponse.json(
+    return privateJson(
       { error: 'postId and a comment body are required' },
-      { status: 400 }
+      400,
     );
   }
 
@@ -74,18 +91,16 @@ export async function POST(request: Request) {
   const body = cleanText(parsedBody.data.body, 1000);
 
   if (!isUuid(postId) || body.length < 2) {
-    return NextResponse.json(
+    return privateJson(
       { error: 'postId and a comment body are required' },
-      { status: 400 }
+      400,
     );
   }
 
-  const caller = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-    || request.headers.get('x-real-ip')
-    || 'unknown';
+  const caller = clientAddress(request.headers);
 
   if (!allowCommentPost(caller)) {
-    return NextResponse.json({ error: 'Too many comments' }, { status: 429 });
+    return privateJson({ error: 'Too many comments' }, 429, { 'Retry-After': '60' });
   }
 
   const supabase = createServerSupabaseClient();
@@ -112,15 +127,15 @@ export async function POST(request: Request) {
   if (postError || !postData) {
     console.error('Comment post lookup failed:', postError);
     const missing = !postData && postError?.code === 'PGRST116';
-    return NextResponse.json(
+    return privateJson(
       { error: missing ? 'Post not found' : 'Failed to load post' },
-      { status: missing ? 404 : 500 }
+      missing ? 404 : 500,
     );
   }
 
   const post = formatPostRow(postData);
   if (!post) {
-    return NextResponse.json({ error: 'Post not found' }, { status: 404 });
+    return privateJson({ error: 'Post not found' }, 404);
   }
 
   const aiReply = await generateReply(post, body);
@@ -137,8 +152,8 @@ export async function POST(request: Request) {
 
   if (insertError || !isComment(comment)) {
     console.error('Comment insert failed:', insertError);
-    return NextResponse.json({ error: 'Failed to save comment' }, { status: 500 });
+    return privateJson({ error: 'Failed to save comment' }, 500);
   }
 
-  return NextResponse.json({ comment }, { status: 201 });
+  return privateJson({ comment }, 201);
 }
