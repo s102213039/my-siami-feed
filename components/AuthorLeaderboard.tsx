@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { supabase } from '@/lib/supabase';
+import { getSupabase } from '@/lib/supabase';
 import { rankAuthors } from '@/lib/x/authorRank.mjs';
 
 type AuthorRank = {
@@ -77,6 +77,7 @@ export default function AuthorLeaderboard() {
 
     async function load() {
       try {
+        const supabase = getSupabase();
         const { data, error: queryError } = await supabase
           .from('x_posts')
           .select(COLUMNS)

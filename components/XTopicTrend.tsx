@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { getSupabase } from '@/lib/supabase';
 import { TREND_TOPICS, topicTrend } from '@/lib/x/topicTrend.mjs';
 import { MUTE_EVENT, MUTE_STORAGE_KEY, emptyMutes, isMuted, parseMutes } from '@/lib/x/mute.mjs';
 
@@ -30,6 +30,7 @@ export default function XTopicTrend() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      const supabase = getSupabase();
       const since = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
       void supabase
         .from('x_posts')

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { getSupabase } from '@/lib/supabase';
 import { pickRelatedPosts, relatedOrFilter, titleKeywords } from '@/lib/x/relatedPosts.mjs';
 
 type RelatedPost = {
@@ -36,6 +36,7 @@ export default function RelatedXPosts({ title }: { title: string }) {
     }
     const filter = relatedOrFilter(keywords);
     const timer = window.setTimeout(() => {
+      const supabase = getSupabase();
       void supabase
         .from('x_posts')
         .select('id, text, url, created_at, author_name, author_username, kind')
@@ -44,7 +45,7 @@ export default function RelatedXPosts({ title }: { title: string }) {
         .order('created_at', { ascending: false })
         .limit(30)
         .then(({ data }) => {
-          setPosts(pickRelatedPosts(data ?? [], title, 5) as RelatedPost[]);
+          setPosts(pickRelatedPosts(Array.isArray(data) ? data : [], title, 5) as RelatedPost[]);
         });
     }, 0);
     return () => window.clearTimeout(timer);
@@ -56,7 +57,7 @@ export default function RelatedXPosts({ title }: { title: string }) {
     <section className="mb-4" aria-label="相關 X 討論">
       <h4 className="mb-2 text-sm font-semibold text-zinc-50">相關 X 討論</h4>
       {posts.length === 0 ? (
-        <p className="text-sm text-zinc-500">目前沒有對得上的 X 討論。</p>
+        <p className="text-sm text-zinc-400">目前沒有對得上的 X 討論。</p>
       ) : (
         <ul className="space-y-2">
           {posts.map((post) => {
@@ -64,7 +65,7 @@ export default function RelatedXPosts({ title }: { title: string }) {
             const who = post.author_name || (post.author_username ? `@${post.author_username}` : '未知作者');
             return (
               <li key={post.id} className="rounded-xl bg-[#120f0e] px-3 py-2">
-                <p className="text-xs text-zinc-500">{who}</p>
+                <p className="text-xs text-zinc-400">{who}</p>
                 {href ? (
                   <a href={href} target="_blank" rel="noopener noreferrer" className="text-sm text-[#ff7447] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]">
                     {post.text}

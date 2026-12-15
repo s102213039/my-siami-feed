@@ -1,51 +1,56 @@
 "use client"; // 因為我們要用到即時監聽與狀態管理，必須宣告為客戶端組件
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { getSupabase } from '@/lib/supabase';
+import FeedErrorBoundary from '@/components/FeedErrorBoundary';
+import OfflineNotice from '@/components/OfflineNotice';
 import PostCard from '@/components/PostCard';
 import RelatedXPosts from '@/components/RelatedXPosts';
 import StockTicker from '@/components/StockTicker';
-import NewsArchiveSidebar from '@/components/NewsArchiveSidebar';
-import LiveXFeed from '@/components/LiveXFeed';
+const CommentForm = dynamic(() => import('@/components/CommentForm'));
+const NewsArchiveSidebar = dynamic(() => import('@/components/NewsArchiveSidebar'));
+const LiveXFeed = dynamic(() => import('@/components/LiveXFeed'));
 import {
+  formatTaipeiDateTime,
   formatTaipeiMonthDay,
   getTaipeiDateKey,
   getTodayTaipeiDateKey,
 } from '@/lib/dates/taipei';
 import { shouldRefreshStockQuotes } from '@/lib/market/shouldRefreshQuotes';
-import type { Category, Comment, Post, SupabasePostRow } from '@/lib/types';
+import { morePostsRemain, postRange, readEmbeddedCommentCount } from '@/lib/posts/paging';
+import { formatCategoryRow, formatPostRow, isComment } from '@/lib/posts/rows';
+import type { Category, Comment, Post } from '@/lib/types';
 import type { StockQuote } from '@/lib/market/stockQuotes';
 
 type FeedView = 'today' | 'archive';
 type MainTab = 'news' | 'x';
 
-interface CommentFormState {
-  authorName: string;
-  body: string;
-  submitting: boolean;
-  error?: string;
-}
+const postSelect = `
+  id,
+  title,
+  summary,
+  content,
+  detail,
+  type,
+  category_id,
+  created_at,
+  source_url,
+  categories (
+    name,
+    slug,
+    color_code
+  ),
+  comments(count)
+`;
 
-function formatPost(item: SupabasePostRow): Post {
-  const category = Array.isArray(item.categories)
-    ? item.categories[0]
-    : item.categories;
-
-  return {
-    id: item.id,
-    category_id: item.category_id || undefined,
-    category_slug: category?.slug,
-    title: item.title,
-    summary: item.summary,
-    content: item.content || undefined,
-    detail: item.detail || undefined,
-    type: item.type,
-    category_name: category?.name || '未分類',
-    category_color: category?.color_code || '#94a3b8',
-    created_at: item.created_at,
-    source_url: item.source_url || undefined,
-    image_url: item.image_url || undefined,
-  };
+function errorText(error: unknown, fallback: string) {
+  if (typeof error === 'string' && error) return error;
+  if (error && typeof error === 'object' && 'message' in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === 'string' && message) return message;
+  }
+  return fallback;
 }
 
 function mergeComments(existing: Comment[], incoming: Comment) {
@@ -59,64 +64,100 @@ function mergeComments(existing: Comment[], incoming: Comment) {
 }
 
 export default function Home() {
+  const supabase = getSupabase();
   const [posts, setPosts] = useState<Post[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [commentsByPost, setCommentsByPost] = useState<Record<string, Comment[]>>({});
   const [commentCountsByPost, setCommentCountsByPost] = useState<Record<string, number>>({});
   const [commentLoadingByPost, setCommentLoadingByPost] = useState<Record<string, boolean>>({});
-  const [commentForms, setCommentForms] = useState<Record<string, CommentFormState>>({});
+  const [commentHasMore, setCommentHasMore] = useState<Record<string, boolean>>({});
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null);
   const [feedView, setFeedView] = useState<FeedView>('today');
   const [archivePostId, setArchivePostId] = useState<string | null>(null);
-  const [collapsedArchiveDates, setCollapsedArchiveDates] = useState<Set<string>>(
+  const [expandedArchiveDates, setExpandedArchiveDates] = useState<Set<string>>(
     () => new Set()
   );
   const [mainTab, setMainTab] = useState<MainTab>('news');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [postsError, setPostsError] = useState<string | undefined>();
+  const [categoriesError, setCategoriesError] = useState(false);
+  const [commentErrors, setCommentErrors] = useState<Record<string, string>>({});
   const [stockQuotes, setStockQuotes] = useState<StockQuote[]>([]);
   const [stockQuotesLoading, setStockQuotesLoading] = useState(true);
   const [stockQuotesError, setStockQuotesError] = useState<string | undefined>();
+  const [postsHasMore, setPostsHasMore] = useState(false);
+  const [postsLoadingMore, setPostsLoadingMore] = useState(false);
+  const queriedCount = useRef(0);
 
-  // 函數：從 Supabase 抓取所有貼文 (包含分類資訊)
-  const fetchPosts = useCallback(async () => {
+  const fetchPosts = useCallback(async (offset = 0) => {
+    if (offset > 0) setPostsLoadingMore(true);
+
+    const { from, to } = postRange(offset);
+
     try {
-      // 我們使用 SQL Join 的方式，同時抓取 post 的內容以及它所屬分類的名稱與顏色
-      const { data, error } = await supabase
+      const { data, error, count } = await supabase
         .from('posts')
-        .select(`
-              id,
-              title,
-              summary,
-              content,
-              detail,
-              type,
-              category_id,
-              created_at,
-              source_url,
-              image_url,
-              categories (
-                name,
-                slug,
-                color_code
-              )
-            `)
-        .order('created_at', { ascending: false });
+        .select(postSelect, { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
 
       if (error) throw error;
 
-      // 整理資料格式，讓它符合 Post 介面
-      const rows = (data ?? []) as SupabasePostRow[];
-      const formattedData = rows.map(formatPost);
+      const rows = data ?? [];
+      const formattedData = rows.flatMap((row) => {
+        const post = formatPostRow(row);
+        return post ? [post] : [];
+      });
+      const counts = Object.fromEntries(rows.flatMap((row) => {
+        const post = formatPostRow(row);
+        return post ? [[post.id, readEmbeddedCommentCount(row)]] : [];
+      }));
 
-      setPosts(formattedData);
+      setPostsError(undefined);
+      setPosts((current) => {
+        if (offset === 0) return formattedData;
+        const seen = new Set(current.map((post) => post.id));
+        return [...current, ...formattedData.filter((post) => !seen.has(post.id))];
+      });
+      setCommentCountsByPost((current) => (
+        offset === 0 ? counts : { ...current, ...counts }
+      ));
+      setPostsHasMore(morePostsRemain(offset, formattedData.length, count));
+      queriedCount.current = offset + formattedData.length;
     } catch (error) {
       console.error('Error fetching posts:', error);
+      if (offset === 0) setPostsError('新聞暫時讀取失敗，請稍後再試。');
     } finally {
       setLoading(false);
+      setPostsLoadingMore(false);
     }
-  }, []);
+  }, [supabase]);
+
+  const fetchPostById = useCallback(async (id: string) => {
+    const { data, error } = await supabase
+      .from('posts')
+      .select(postSelect)
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error || !data) {
+      console.error('Error fetching inserted post:', error);
+      return;
+    }
+
+    const post = formatPostRow(data);
+    if (!post) return;
+
+    setPosts((current) => (
+      current.some((item) => item.id === post.id) ? current : [post, ...current]
+    ));
+    setCommentCountsByPost((current) => ({
+      ...current,
+      [post.id]: readEmbeddedCommentCount(data),
+    }));
+  }, [supabase]);
 
   const fetchCategories = useCallback(async () => {
     const { data, error } = await supabase
@@ -124,10 +165,18 @@ export default function Home() {
       .select('id,name,slug,color_code')
       .order('name', { ascending: true });
 
-    if (!error) {
-      setCategories((data ?? []) as Category[]);
+    if (error) {
+      console.error('Error fetching categories:', error);
+      setCategoriesError(true);
+      return;
     }
-  }, []);
+
+    setCategoriesError(false);
+    setCategories((data ?? []).flatMap((row) => {
+      const category = formatCategoryRow(row);
+      return category ? [category] : [];
+    }));
+  }, [supabase]);
 
   const fetchStockQuotes = useCallback(async () => {
     setStockQuotesLoading(true);
@@ -137,11 +186,11 @@ export default function Home() {
       const response = await fetch('/api/market-quotes');
       const payload = await response.json() as {
         quotes?: StockQuote[];
-        error?: string;
+        error?: unknown;
       };
 
       if (!response.ok) {
-        throw new Error(payload.error || '股價讀取失敗');
+        throw new Error(errorText(payload.error, '股價讀取失敗'));
       }
 
       setStockQuotes(payload.quotes ?? []);
@@ -152,53 +201,59 @@ export default function Home() {
     }
   }, []);
 
-  const fetchCommentCounts = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('comments')
-      .select('post_id');
-
-    if (error) {
-      console.error('Error fetching comment counts:', error);
-      return;
+  const fetchComments = useCallback(async (postId: string, offset = 0) => {
+    if (offset === 0) {
+      setCommentLoadingByPost((current) => ({ ...current, [postId]: true }));
     }
 
-    const counts = (data ?? []).reduce<Record<string, number>>((current, row) => {
-      const postId = row.post_id as string | null;
-
-      if (postId) {
-        current[postId] = (current[postId] ?? 0) + 1;
-      }
-
-      return current;
-    }, {});
-
-    setCommentCountsByPost(counts);
-  }, []);
-
-  const fetchComments = useCallback(async (postId: string) => {
-    setCommentLoadingByPost((current) => ({ ...current, [postId]: true }));
-
     try {
-      const response = await fetch(`/api/comments?postId=${encodeURIComponent(postId)}`);
+      const response = await fetch(
+        `/api/comments?postId=${encodeURIComponent(postId)}&offset=${offset}`,
+      );
       const payload = await response.json() as {
         comments?: Comment[];
-        error?: string;
+        hasMore?: boolean;
+        error?: unknown;
       };
 
       if (!response.ok) {
-        throw new Error(payload.error || '留言讀取失敗');
+        throw new Error(errorText(payload.error, '留言讀取失敗'));
       }
 
-      setCommentsByPost((current) => ({
+      const comments = (payload.comments ?? []).filter(isComment);
+      setCommentErrors((current) => {
+        const next = { ...current };
+        delete next[postId];
+        return next;
+      });
+      setCommentsByPost((current) => {
+        const merged = offset === 0
+          ? comments
+          : [...(current[postId] ?? []), ...comments].filter((comment, index, all) =>
+            all.findIndex((item) => item.id === comment.id) === index
+          );
+
+        return {
+          ...current,
+          [postId]: merged,
+        };
+      });
+      setCommentHasMore((current) => ({
         ...current,
-        [postId]: payload.comments ?? [],
+        [postId]: Boolean(payload.hasMore),
       }));
       setCommentCountsByPost((current) => ({
         ...current,
-        [postId]: payload.comments?.length ?? 0,
+        [postId]: offset === 0
+          ? comments.length
+          : (current[postId] ?? 0) + comments.length,
       }));
     } catch (error) {
       console.error('Error fetching comments:', error);
+      setCommentErrors((current) => ({
+        ...current,
+        [postId]: '留言暫時讀取失敗，請稍後再試。',
+      }));
     } finally {
       setCommentLoadingByPost((current) => ({ ...current, [postId]: false }));
     }
@@ -276,6 +331,7 @@ export default function Home() {
   ]);
 
   const handleGoToday = useCallback(() => {
+    setMainTab('news');
     setFeedView('today');
     setArchivePostId(null);
     setExpandedPostId(null);
@@ -295,14 +351,17 @@ export default function Home() {
     }
   };
 
+  const collapsedArchiveDates = useMemo(() => {
+    const collapsed = new Set(archiveGroups.map((group) => group.dateKey));
+    for (const dateKey of expandedArchiveDates) collapsed.delete(dateKey);
+    return collapsed;
+  }, [archiveGroups, expandedArchiveDates]);
+
   const handleToggleArchiveDate = (dateKey: string) => {
-    setCollapsedArchiveDates((current) => {
+    setExpandedArchiveDates((current) => {
       const next = new Set(current);
-      if (next.has(dateKey)) {
-        next.delete(dateKey);
-      } else {
-        next.add(dateKey);
-      }
+      if (next.has(dateKey)) next.delete(dateKey);
+      else next.add(dateKey);
       return next;
     });
   };
@@ -316,70 +375,37 @@ export default function Home() {
     }
   };
 
-  const updateCommentForm = (
-    postId: string,
-    patch: Partial<CommentFormState>
+  const handleSubmitComment = async (
+    post: Post,
+    input: { authorName: string; body: string },
   ) => {
-    const defaultForm: CommentFormState = {
-      authorName: '',
-      body: '',
-      submitting: false,
+    const response = await fetch('/api/comments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        postId: post.id,
+        authorName: input.authorName,
+        body: input.body,
+      }),
+    });
+    const payload = await response.json() as {
+      comment?: Comment;
+      error?: unknown;
     };
 
-    setCommentForms((current) => ({
+    const comment = payload.comment;
+    if (!response.ok || !isComment(comment)) {
+      throw new Error(errorText(payload.error, '留言送出失敗'));
+    }
+
+    setCommentsByPost((current) => ({
       ...current,
-      [postId]: {
-        ...defaultForm,
-        ...current[postId],
-        ...patch,
-      },
+      [post.id]: mergeComments(current[post.id] ?? [], comment),
     }));
-  };
-
-  const handleSubmitComment = async (post: Post) => {
-    const form = commentForms[post.id] ?? {
-      authorName: '',
-      body: '',
-      submitting: false,
-    };
-
-    if (form.body.trim().length < 2) {
-      updateCommentForm(post.id, { error: '請輸入至少 2 個字的留言。' });
-      return;
-    }
-
-    updateCommentForm(post.id, { submitting: true, error: undefined });
-
-    try {
-      const response = await fetch('/api/comments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          postId: post.id,
-          authorName: form.authorName,
-          body: form.body,
-        }),
-      });
-      const payload = await response.json() as {
-        comment?: Comment;
-        error?: string;
-      };
-
-      if (!response.ok || !payload.comment) {
-        throw new Error(payload.error || '留言送出失敗');
-      }
-
-      setCommentsByPost((current) => ({
-        ...current,
-        [post.id]: mergeComments(current[post.id] ?? [], payload.comment as Comment),
-      }));
-      updateCommentForm(post.id, { body: '', submitting: false });
-    } catch (error) {
-      updateCommentForm(post.id, {
-        submitting: false,
-        error: error instanceof Error ? error.message : '留言送出失敗',
-      });
-    }
+    setCommentCountsByPost((current) => ({
+      ...current,
+      [post.id]: (current[post.id] ?? commentsByPost[post.id]?.length ?? 0) + 1,
+    }));
   };
 
   useEffect(() => {
@@ -387,7 +413,6 @@ export default function Home() {
     const initialFetch = window.setTimeout(() => {
       void fetchPosts();
       void fetchCategories();
-      void fetchCommentCounts();
       void fetchStockQuotes();
     }, 0);
 
@@ -402,9 +427,10 @@ export default function Home() {
           table: 'posts',
         },
         (payload) => {
-          console.log('收到新貼文！', payload);
-          // 當收到新資料時，重新執行 fetchPosts 來更新畫面
-          void fetchPosts();
+          const inserted = payload.new as { id?: unknown };
+          if (typeof inserted?.id === 'string') {
+            void fetchPostById(inserted.id);
+          }
         }
       )
       .on(
@@ -415,7 +441,9 @@ export default function Home() {
           table: 'comments',
         },
         (payload) => {
-          const comment = payload.new as Comment;
+          if (!isComment(payload.new)) return;
+
+          const comment = payload.new;
           setCommentsByPost((current) => {
             if (!(comment.post_id in current)) {
               return current;
@@ -439,12 +467,12 @@ export default function Home() {
       window.clearTimeout(initialFetch);
       supabase.removeChannel(channel);
     };
-  }, [fetchCategories, fetchCommentCounts, fetchPosts, fetchStockQuotes]);
+  }, [fetchCategories, fetchPostById, fetchPosts, fetchStockQuotes, supabase]);
 
   const renderPostCards = () => {
     if (mainPosts.length === 0) {
       return (
-        <div className="py-20 text-center text-zinc-500">
+        <div className="py-20 text-center text-zinc-400">
           <p>
             {feedView === 'archive'
               ? '找不到這則歷史新聞，請從左側重新選擇。'
@@ -463,11 +491,6 @@ export default function Home() {
           const commentCount = commentsByPost[post.id]?.length
             ?? commentCountsByPost[post.id]
             ?? 0;
-          const form = commentForms[post.id] ?? {
-            authorName: '',
-            body: '',
-            submitting: false,
-          };
           const isArchiveView = feedView === 'archive';
           const isExpanded = isArchiveView || expandedPostId === post.id;
 
@@ -491,46 +514,17 @@ export default function Home() {
               renderMarkdown={post.category_slug === 'ai-trends'}
               onToggle={() => handleTogglePost(post.id)}
             >
-              <div className="space-y-4">
-                <div>
-                  <p className="mb-3 text-xs font-semibold text-zinc-500">
-                    留言給 Siami AI，讓它根據這篇文章補充更細的脈絡。
-                  </p>
-                  <div className="grid gap-3">
-                    <input
-                      value={form.authorName}
-                      onChange={(event) =>
-                        updateCommentForm(post.id, { authorName: event.target.value })
-                      }
-                      placeholder="你的名稱（可留空匿名）"
-                      className="rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
-                    />
-                    <textarea
-                      value={form.body}
-                      onChange={(event) =>
-                        updateCommentForm(post.id, { body: event.target.value })
-                      }
-                      placeholder="例如：這件事後續可能影響什麼？有沒有更多背景？"
-                      rows={3}
-                      className="rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
-                    />
-                    {form.error && (
-                      <p className="text-xs text-red-400">{form.error}</p>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => void handleSubmitComment(post)}
-                      disabled={form.submitting}
-                      className="w-fit rounded-full bg-[#ff7447] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#ff8b63] disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {form.submitting ? 'AI 回覆生成中...' : '送出留言並取得 AI 回覆'}
-                    </button>
-                  </div>
-                </div>
+              {isExpanded ? <div className="space-y-4">
+                <CommentForm
+                  postId={post.id}
+                  onSubmit={(input) => handleSubmitComment(post, input)}
+                />
 
                 <div className="space-y-3">
                   {commentLoadingByPost[post.id] ? (
-                    <p className="text-sm text-zinc-500">讀取留言中...</p>
+                    <p role="status" className="text-sm text-zinc-400">讀取留言中...</p>
+                  ) : commentErrors[post.id] ? (
+                    <p role="alert" className="text-sm text-red-300">{commentErrors[post.id]}</p>
                   ) : comments.length > 0 ? (
                     comments.map((comment) => (
                       <article
@@ -541,8 +535,8 @@ export default function Home() {
                           <p className="text-sm font-semibold text-zinc-100">
                             {comment.author_name}
                           </p>
-                          <time className="text-xs text-zinc-600">
-                            {new Date(comment.created_at).toLocaleString()}
+                          <time dateTime={comment.created_at} className="text-xs text-zinc-400">
+                            {formatTaipeiDateTime(comment.created_at)}
                           </time>
                         </div>
                         <p className="text-sm leading-6 text-zinc-300">{comment.body}</p>
@@ -555,12 +549,21 @@ export default function Home() {
                       </article>
                     ))
                   ) : (
-                    <p className="rounded-xl border border-[#2a201c] bg-[#120f0e] p-4 text-sm text-zinc-500">
+                    <p className="rounded-xl border border-[#2a201c] bg-[#120f0e] p-4 text-sm text-zinc-400">
                       還沒有留言，成為第一個提問的人吧。
                     </p>
                   )}
+                  {commentHasMore[post.id] && (
+                    <button
+                      type="button"
+                      onClick={() => void fetchComments(post.id, comments.length)}
+                      className="text-xs font-medium text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
+                    >
+                      載入更多留言
+                    </button>
+                  )}
                 </div>
-              </div>
+              </div> : null}
             </PostCard>
           );
         })}
@@ -570,20 +573,31 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-[#080604] py-10 px-4 text-zinc-100 sm:px-6 lg:px-8">
+      <a
+        href="#feed"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#ff7447] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#1a100c]"
+      >
+        跳到新聞
+      </a>
       <div className="mx-auto max-w-6xl">
+        <OfflineNotice />
+        <FeedErrorBoundary>
         {/* 頁首 */}
         <header className="mb-10 text-center">
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.32em] text-[#ff7447]">
             AI 與人類共處的新聞聚落
           </p>
-          <button
-            type="button"
-            onClick={handleGoToday}
-            className="text-4xl font-bold tracking-tight text-zinc-50 transition hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
-            title="回到今日新聞並更新股價（收盤時僅回到今日新聞）"
-          >
-            Siami Feed
-          </button>
+          <h1 className="text-4xl font-bold tracking-tight text-zinc-50">
+            <button
+              type="button"
+              onClick={handleGoToday}
+              className="transition hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
+              aria-label="Siami Feed，回到今日新聞"
+              title="回到今日新聞並更新股價（收盤時僅回到今日新聞）"
+            >
+              Siami Feed
+            </button>
+          </h1>
           <p className="mt-3 text-sm text-zinc-400">
             即時資訊推送與 AI 對話牆
           </p>
@@ -599,9 +613,9 @@ export default function Home() {
               type="button"
               aria-pressed={mainTab === value}
               onClick={() => setMainTab(value)}
-              className={`rounded-full px-5 py-2 text-sm font-semibold transition ${
+              className={`rounded-full px-5 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40 ${
                 mainTab === value
-                  ? 'bg-[#ff7447] text-white'
+                  ? 'bg-[#ff7447] text-[#1a100c]'
                   : 'border border-[#332721] bg-[#14100f] text-zinc-300 hover:border-[#ff7447]/50'
               }`}
             >
@@ -620,16 +634,20 @@ export default function Home() {
           error={stockQuotesError}
         />
 
-        <div className="lg:grid lg:grid-cols-[minmax(220px,260px)_minmax(0,1fr)] lg:items-start lg:gap-6">
-          <NewsArchiveSidebar
-            groups={archiveGroups}
-            collapsedDates={collapsedArchiveDates}
-            selectedPostId={archivePostId}
-            onToggleDate={handleToggleArchiveDate}
-            onSelectPost={handleSelectArchivePost}
-          />
+        <div className={archiveGroups.length > 0
+          ? 'lg:grid lg:grid-cols-[minmax(220px,260px)_minmax(0,1fr)] lg:items-start lg:gap-6'
+          : ''}>
+          {archiveGroups.length > 0 ? (
+            <NewsArchiveSidebar
+              groups={archiveGroups}
+              collapsedDates={collapsedArchiveDates}
+              selectedPostId={archivePostId}
+              onToggleDate={handleToggleArchiveDate}
+              onSelectPost={handleSelectArchivePost}
+            />
+          ) : null}
 
-          <div className="min-w-0">
+          <div id="feed" className="min-w-0">
         <section className="mb-6 rounded-2xl border border-[#2a201c] bg-[#14100f] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.25)]">
           <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
             <label className="sr-only" htmlFor="feed-search">搜尋新聞</label>
@@ -645,11 +663,7 @@ export default function Home() {
               id="category-filter"
               value={selectedCategory}
               onChange={(event) => setSelectedCategory(event.target.value)}
-              className="w-full appearance-none rounded-xl border border-[#332721] bg-[#0d0a09] bg-[length:12px_8px] bg-[position:right_18px_center] bg-no-repeat px-4 py-3 pr-10 text-sm text-zinc-100 outline-none transition focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
-              style={{
-                backgroundImage:
-                  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23a1a1aa' d='M1 1l5 5 5-5'/%3E%3C/svg%3E\")",
-              }}
+              className="w-full rounded-xl border border-[#332721] bg-[#0d0a09] py-3 pl-4 pr-10 text-sm text-zinc-100 outline-none transition focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
             >
               <option value="all">全部分類</option>
               {categories.map((category) => (
@@ -659,11 +673,16 @@ export default function Home() {
               ))}
             </select>
           </div>
-          <p className="mt-3 text-xs text-zinc-500">
+          <p className="mt-3 text-xs text-zinc-400">
             {selectedCategorySlug === 'ai-trends'
               ? 'AI 趨勢會列出這個分類的文章，不限今天。點選標題可回到今日新聞並在盤中更新股價。'
               : '主畫面預設只顯示今日新聞；較早的新聞請從左側依日期瀏覽。點選標題可回到今日並在盤中更新股價。'}
           </p>
+          {categoriesError && (
+            <p role="status" className="mt-2 text-xs text-zinc-400">
+              分類暫時無法載入，仍可搜尋全部新聞。
+            </p>
+          )}
         </section>
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -678,7 +697,7 @@ export default function Home() {
             <button
               type="button"
               onClick={handleGoToday}
-              className="text-xs font-medium text-[#ff7447] transition hover:text-[#ff8b63]"
+              className="text-xs font-medium text-[#ff7447] transition hover:text-[#ff8b63] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
             >
               回到今日新聞
             </button>
@@ -687,16 +706,44 @@ export default function Home() {
 
         {/* 內容區 */}
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-[#ff7447]"></div>
+          <div role="status" className="flex items-center justify-center py-20">
+            <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-[#ff7447] motion-reduce:animate-none"></div>
+            <span className="sr-only">新聞載入中</span>
+          </div>
+        ) : postsError ? (
+          <div role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
+            <p>{postsError}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                void fetchPosts();
+              }}
+              className="mt-3 text-xs font-semibold text-red-200 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300/40"
+            >
+              再試一次
+            </button>
           </div>
         ) : (
-          renderPostCards()
+          <>
+            {renderPostCards()}
+            {postsHasMore && (
+              <button
+                type="button"
+                onClick={() => void fetchPosts(queriedCount.current)}
+                disabled={postsLoadingMore}
+                className="mt-4 text-sm font-medium text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40 disabled:opacity-60"
+              >
+                {postsLoadingMore ? '載入中...' : '載入更多新聞'}
+              </button>
+            )}
+          </>
         )}
           </div>
         </div>
         </>
         )}
+        </FeedErrorBoundary>
       </div>
     </main>
   );

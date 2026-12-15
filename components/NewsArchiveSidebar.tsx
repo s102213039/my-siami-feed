@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { Post } from '@/lib/types';
 
@@ -15,7 +16,7 @@ interface NewsArchiveSidebarProps {
   onSelectPost: (postId: string) => void;
 }
 
-export default function NewsArchiveSidebar({
+function NewsArchiveSidebar({
   groups,
   collapsedDates,
   selectedPostId,
@@ -45,11 +46,11 @@ export default function NewsArchiveSidebar({
                 <button
                   type="button"
                   onClick={() => onToggleDate(group.dateKey)}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm font-semibold text-zinc-100 transition hover:text-[#ff7447]"
+                  className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm font-semibold text-zinc-100 transition hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
                   aria-expanded={!isCollapsed}
                 >
                   <span>{group.label}</span>
-                  <span className="flex items-center gap-1 text-xs font-normal text-zinc-500">
+                  <span className="flex items-center gap-1 text-xs font-normal text-zinc-400">
                     {group.posts.length} 則
                     {isCollapsed ? (
                       <ChevronRight size={16} aria-hidden />
@@ -69,7 +70,8 @@ export default function NewsArchiveSidebar({
                           <button
                             type="button"
                             onClick={() => onSelectPost(post.id)}
-                            className={`w-full rounded-lg px-2 py-2 text-left text-xs leading-5 transition ${
+                            aria-current={isSelected ? 'true' : undefined}
+                            className={`w-full rounded-lg px-2 py-2 text-left text-xs leading-5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40 ${
                               isSelected
                                 ? 'bg-[#ff7447]/15 text-[#ffb199]'
                                 : 'text-zinc-400 hover:bg-[#211b18] hover:text-zinc-100'
@@ -90,3 +92,5 @@ export default function NewsArchiveSidebar({
     </aside>
   );
 }
+
+export default memo(NewsArchiveSidebar);

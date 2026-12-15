@@ -1,6 +1,6 @@
 import type { StockQuote } from '@/lib/market/stockQuotes';
 
-function isTaiwanEquitySessionOpenNow(): boolean {
+export function isTaiwanEquitySessionOpen(now = new Date()): boolean {
   const formatter = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Taipei',
     weekday: 'short',
@@ -8,7 +8,7 @@ function isTaiwanEquitySessionOpenNow(): boolean {
     minute: 'numeric',
     hour12: false,
   });
-  const parts = formatter.formatToParts(new Date());
+  const parts = formatter.formatToParts(now);
   const weekday = parts.find((part) => part.type === 'weekday')?.value;
   const hour = Number(parts.find((part) => part.type === 'hour')?.value ?? NaN);
   const minute = Number(parts.find((part) => part.type === 'minute')?.value ?? NaN);
@@ -28,7 +28,7 @@ function isTaiwanEquitySessionOpenNow(): boolean {
   return minutesSinceMidnight >= sessionOpen && minutesSinceMidnight < sessionClose;
 }
 
-export function shouldRefreshStockQuotes(quotes: StockQuote[]): boolean {
+export function shouldRefreshStockQuotes(quotes: StockQuote[], now = new Date()): boolean {
   if (quotes.some((quote) => quote.status === 'regular' || quote.status === 'prepost')) {
     return true;
   }
@@ -37,5 +37,5 @@ export function shouldRefreshStockQuotes(quotes: StockQuote[]): boolean {
     return false;
   }
 
-  return isTaiwanEquitySessionOpenNow();
+  return isTaiwanEquitySessionOpen(now);
 }
