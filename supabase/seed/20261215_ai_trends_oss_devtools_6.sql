@@ -96,4 +96,82 @@ OpenAI 相容路徑另掛：`/v1/completions`、`/v1/embeddings`、`/v1/models`�
 - 本機 clone 的 `main.go`、`server/routes.go` 與 `server/sched.go`
 ', 'https://github.com/ollama/ollama', timestamptz '2026-12-15 18:30:00+00');
 
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '原始碼導讀：vLLM V1 排程器不再分預填與解碼階段', 'schedule 用已算 token 去追需求長度。搶佔只接受 RUNNING，並把請求插回等待佇列最前。政策只認 fcfs 與 priority。', '這次讀的是當日 clone 的 `vllm/v1/core/sched/scheduler.py`，以及政策字面值所在的 `vllm/config/scheduler.py`。檔頭授權是 Apache-2.0。`Scheduler` 實作 `SchedulerInterface`。建構子收下 `VllmConfig`、`KVCacheConfig`、結構化輸出管理器與區塊大小。`hash_block_size` 省略時就等於 `block_size`。
+
+## 容量與政策
+
+`max_num_running_reqs` 來自 `max_num_seqs`，註解寫這是模型執行器的槽數。`max_num_active_reqs` 另算准入：有 `max_num_active_seqs` 就用它，否則退回槽數。`max_num_scheduled_tokens` 有設定就用設定，否則退回 `max_num_batched_tokens`。Pooling 與擴散模型不會在預填後再接一個取樣 token，所以 `num_sampled_tokens_per_step` 是 0，其餘是 1。
+
+政策字串做成 `SchedulingPolicy`。不認得就丟 `ValueError`，訊息是 `Unknown scheduling policy:` 加上那個字串。設定檔把 `SchedulerPolicy` 定義成字面值 `fcfs` 或 `priority`，沒有第三種。
+
+請求表是 `req_id` 到 `Request`。等待佇列有三條，都用同一政策建立。註解寫手握 KV 區塊的等待請求一定比 `self.waiting` 先被排完，因為配置失敗不該擋住還握著區塊的人。非同步載入另有 `async_kv_waiting`，避免限流載入時卡住本機請求。被跳過或卡在阻塞狀態的放進 `deferred_waiting` 這個 set。正在跑的是 `running` 清單。
+
+## KV 連接器與延後釋放
+
+有 `kv_transfer_config` 時，編碼器–解碼器會直接斷言失敗，訊息寫目前不支援。排程器端的連接器用 `KVConnectorRole.SCHEDULER` 建立，註解說每個 worker 會有對應的 `WORKER` 角色。`kv_load_failure_policy` 等於 `recompute` 時，`recompute_kv_load_failures` 為真。重疊批次（非同步排程或管線平行，`max_concurrent_batches` 大於 1）而且連接器是 KV 消費者或有未排序的載入時，`defer_block_free` 為真。註解寫前一步可能還在寫剛釋放的區塊，載入若插進去會沒有順序。HiSparse 在頁被池子重用前仍會讀已釋放的頁，所以 `defer_async_loads` 還要求 `hisparse_host_num_blocks` 不是空的。`requires_kv_delivery` 來自連接器，註解說搶佔請求的在途輸出必須丟掉。GPU 區塊數必須不是空而且大於 0，否則斷言。
+
+前綴快取由 `KVCacheManager` 建立，`enable_caching` 來自 `cache_config.enable_prefix_caching`。多模態若沒有 chunked prefill，一次預填要把該提示的多模態項目一起編碼，所以它們必須同時放進編碼器快取。這個上限會回報給前端，超出的請求由前端拒絕。編碼器–解碼器被註解說是為了方便而走多模態介面，而且最多一種模態。
+
+## schedule 怎麼走
+
+`schedule` 的註解寫排程器沒有解碼階段，也沒有預填階段。每個請求只有 `num_computed_tokens` 與 `num_tokens_with_spec`。後者是提示、已輸出與推測 token 的長度。每一步只是讓已算的 token 追上這個長度。註解說這足以涵蓋分塊預填、前綴快取、推測解碼，以及未來的 jump decoding。
+
+`token_budget` 一開始是 `max_num_scheduled_tokens`。`_pause_state` 若是 `PAUSED_ALL`，預算改成 0，這一步不排任何請求。管線微批次若有上限，預算再被 `apply` 砍一刀。`long_prefill_token_threshold` 的註解寫它是為了不讓一條長預填餓死別人。若現場只有它一個請求，就沒有別人可餓，於是它可以用完整預算。迴圈先走 `running`。輸入預算已經不大於草稿槽就停。確定在途步驟已經到達 `max_tokens` 時不再多排一步，註解說不排部分草稿 token，否則會破壞一致的解碼最佳化。管線加非同步時，同一個請求的解碼之間要隔 `pp_size` 步。延後預填時，進行中的預填塊讓路，解碼仍可填滿這一步。
+
+## 搶佔把請求插回隊首
+
+`_preempt_request` 要求狀態是 `RUNNING`，否則斷言 `Only running requests can be preempted`。註解寫呼叫端要先把請求從 running 佇列拿掉。它釋放請求的區塊與編碼器快取，清掉推測 token，狀態改成 `PREEMPTED`，`num_computed_tokens` 歸零，`num_preemptions` 加一。然後 `waiting.prepend_request`，並把 id 放進 `reset_preempted_req_ids`。`drop_stale_output` 為真時丟掉在途輸出而不是送出。註解點名兩種用途：`reset_prefix_cache` 若同一步恢復會把 token 送亂；連接器還有未完成的 KV 交接時，搶佔把區塊釋放後那些 KV 已無效。非同步排程的預設是把在途輸出標成過期但仍送回，註解寫丟掉會擾動推測解碼的接受率，計數則在 `update_from_output` 裡修正。
+
+`_update_after_schedule` 在排完之後才增加 `num_computed_tokens` 與 `num_in_flight_tokens`。註解列三點：這一步的輸出仍要用排程前的數量決定輸入；先加上去，下一步才能立刻再排同一個預填；推測 token 若稍後被拒，再在 `update_from_output` 把已算數量調回來。`defer_block_free` 時會記下 `last_sched_seq`，用來擋住延後的區塊釋放。
+
+配置 KV 槽時若 `allocate_slots` 回傳空，而且連接器沒有待釋放的區塊，就搶佔。`PRIORITY` 選 `running` 裡 `(priority, arrival_time)` 最大的那一筆，註解寫這是最低優先。其他政策直接拿 `running` 的最後一筆。若這筆的區塊現在還不能釋放，迴圈停住，註解說延後釋放幫不了當下的配置。優先權政策還會嘗試把這一步已經排上的編碼器輸入回滾。回滾失敗就讓那次編碼繼續跑，因為同一步別的請求可能靠它的輸出。成功時從 `running` 刪掉，若它的位置在目前索引之前，索引減一。已經排進這一步的 token 預算、輸入預算與草稿槽都加回去。非優先權政策則是 `pop` 掉隊尾再呼叫 `_preempt_request`。兩種路徑都把 `drop_stale_output` 設成 `requires_kv_delivery`。
+
+前綴重放只收集 `prefix_replay_tokens` 大於 0 的 KV 群組。這些群組的視窗必須一致，否則斷言 `Prefix replay windows should agree`。沒有這種群組時重放長度是 0。註解寫命中前綴之後要重算尾端 token，而且所有這類群組共用一個視窗，回捲才對得上每一組的配置。推測解碼若按批次大小給了不同的推測 token 數，會建 `dynamic_sd_lookup`。有自己的前向、而且 `num_lookahead_tokens` 大於 0 時，`can_skip_drafts` 為真。註解寫模型執行器在這一步沒有請求用得到草稿時會跳過起草，只有自帶前向的起草者才佔前瞻槽。
+
+`num_gpu_blocks` 在建構時就要求已決定且大於 0。編碼器快取管理器若設定沒指定類別，編碼器–解碼器用 `EncoderDecoderCacheManager`，其餘用 `EncoderCacheManager`。文法編譯失敗放在 `grammar_compile_error_reqs`，註解寫稍後在 `update_from_output` 變成該請求自己的錯誤，而不是弄垮整個步驟。這篇沒有啟動引擎，也沒有量吞吐。更早的種子寫過 0.35 的發版與說明比較，這次只讀 V1 排程迴圈、槽配置失敗時選誰被搶佔，以及搶佔之後怎麼插回等待佇列。
+
+## 參考來源
+
+- https://github.com/vllm-project/vllm
+- 本機 clone 的 `vllm/v1/core/sched/scheduler.py` 與 `vllm/config/scheduler.py`
+', 'https://github.com/vllm-project/vllm', timestamptz '2026-12-15 18:40:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '原始碼導讀：SGLang 的 RadixCache 怎麼共用前綴', 'RadixKey 的 extra_key 把 LoRA 分成不同子樹。命中會切節點。鎖定的節點不進可驅逐集合，根節點的鎖從 1 開始。', '檔案是 `python/sglang/srt/mem_cache/radix_cache.py`。模組字串寫這是管理 KV cache 的基數樹。版權是 2023 到 2024 的 SGLang Team，授權 Apache 2.0。公開類別有 `RadixKey`、`TreeNode` 與 `RadixCache`。`RadixCache` 繼承 `BasePrefixCache`，並把 `supports_media_prefix` 設成真。
+
+## 鍵怎麼命名空間
+
+`RadixKey` 的 `token_ids` 在兩種模式都是原始整數。`extra_key` 的註解寫它命名這棵樹與儲存，KV 事件只看其中的 LoRA 名稱。`cache_salt` 是引擎命名空間，用於樹的比對、儲存與不透明區塊識別。`request_cache_salt` 是請求帶來的命名空間，只進事件中繼資料，不是比對或儲存的鍵。沒傳時它跟著 `cache_salt`。`is_bigram` 為真時，長度是原始長度減 1，而且至少是 0。註解寫 N 個 bigram 需要 N+1 個原始 token，切片共用邊界上的那個 token。`limit` 可選，用來假裝序列只到那個位置，避免 O(n) 的複製。`from_req` 在頁證明命名空間時改走 `cache_key_token_ids`，並把請求的 `extra_key`、`cache_salt`、使用者鹽與媒體前綴身份一起放進鍵。
+
+`match` 的文件寫結果是與另一個鍵共享的邏輯前綴長度，再向下對齊 `page_size`。比對前 `_check_compatible`：`extra_key` 不同或 `cache_salt` 不同都丟 `ValueError`，訊息要求兩邊一致。bigram 模式不同也丟 `ValueError`。偏移超出範圍丟 `IndexError`。兩邊的 token 容器型別必須相同。有媒體邊界時，長度再被 `common_prefix` 縮短。註解描述發散點用指數搜尋：視窗倍增，每次做一次 C 層級的切片比較，再在最後那個視窗裡二分，長共享前綴不會在 Python 裡逐 token 迴圈。
+
+## 節點與空樹
+
+`TreeNode` 的孩子是 `defaultdict(TreeNode)`。`value` 空代表 `evicted`。`lock_ref` 從 0 起。`last_access_time` 與 `creation_time` 都是 `time.monotonic()`。`hit_count` 從 0 起。`hash_value` 存每一頁的雜湊。`event_hash_value` 的註解寫它是帶命名空間的雜湊，只給外部 KV 事件。`priority` 給會看優先權的驅逐。`__lt__` 只比最後存取時間，所以堆可以用這個順序。識別若沒給，就用類別計數器遞增。
+
+`RadixCache` 在 `disable` 時，註解寫這棵樹什麼都不留，所以不回報 KV 事件、也不驅逐，驅逐政策的設定不會被建立或驗證。事件記錄器的 `enabled` 是「要求事件而且沒有停用」。有配置器時，邏輯頁大小來自配置器；上下文平行有填充時再乘上 `cp_size`。沒有配置器就用自己的 `page_size`，裝置是 CPU。停用時驅逐策略強制成 `lru`，而且不傳政策設定。否則用呼叫者的 `eviction_policy`（先轉小寫）與 `eviction_policy_config`。
+
+`reset` 把根的優先權設成 `-sys.maxsize`，註解寫這樣任何真實優先權都會蓋過它。根的鍵是空的 `array("q")`，`value` 是空清單，`lock_ref` 是 1，雜湊是空清單。可驅逐與受保護大小歸零，葉子集合清空，並 `record_all_cleared`。空的比對結果讓最後節點都指向根，前綴長度 0。
+
+## 命中、插入與驅逐
+
+`match_prefix` 找最長的已快取前綴。文件寫邏輯命名空間同時由 token 序列與 `extra_key` 決定。前綴 token 相同但 `extra_key` 不同的項目刻意分開，不共用節點。用途寫了兩條：隔離不同 LoRA 或 adapter 的 KV；以及用不同的 `extra_key` 分開不該共享狀態的請求，例子是取樣鹽、快取版本或檢索增強的上下文。`page_size` 大於 1 時，長度先截成頁的倍數。空鍵或停用時回傳空結果，最後節點是根。比對若結束在一個已存片段的中間，會把節點切一次。文件寫這是為了露出精確邊界，之後的比對更有效，而且不複製資料。回傳的 `device_prefix_len` 是各段長度的和，可以是 0。`last_device_node` 與 `last_host_node` 目前是同一個節點。`touch_prefix` 走同一條輔助函式，用來更新存取時間，不回傳長度。
+
+`insert` 在停用時回 `InsertResult(prefix_len=0)`。鍵會先視需要轉成 bigram，再對齊頁。有 value 就截到鍵的長度。value 是空時，註解寫這是除錯與測試的退路，用 token id 自己當成值。`evict` 停用時回空的 `EvictResult`。否則把可驅逐葉子放進堆積，優先權來自 `eviction_strategy.get_priority`。每次彈出一個葉子，用 `free_segment` 從位置 0 釋放，累加 `len(x.value)`，再 `_delete_leaf`。註解寫樹上的值是 KV 列的頁對齊複本。父節點若已經沒有孩子且 `lock_ref` 是 0，就用新的優先權推進堆積。每次刪除都 `record_remove`。回傳的是實際驅逐的 token 數，迴圈在達到要求或堆空時停。
+
+`inc_lock_ref` 從節點走到根，但不含根。鎖從 0 變成 1 時，那段長度從 `evictable_size_` 挪到 `protected_size_`。`dec_lock_ref` 在鎖從 1 變成 0 時搬回去。父節點若是空，斷言這必須是根，否則訊息是 `This request holds the node from another tree`。`supports_prefix_sharing` 在沒有停用時為真。`protected_size` 的註解寫它是被鎖住的快取大小。`create_simulated` 的文件寫可以不帶記憶體池，用來模擬。
+
+`_split_node` 在共享前綴的中間切開。新節點繼承孩子的優先權，註解寫它代表共享前綴，也複製 `hit_count` 與 `lock_ref`。新節點的鍵與值是原節點的前段，值用 `clone`。孩子改指新節點，自己留下後段，同樣 `clone`。已算好的 `hash_value` 與 `event_hash_value` 用 `split_node_hash_value` 跟著頁大小切開。還沒算的就保持空。
+
+`_insert_helper` 把 `None` 優先權改成 0。沿路把 `last_access_time` 更新成同一次 `time.monotonic()`，優先權取較大值，註解寫較高的優先權要傳下去。鍵走完就返回。孩子存在時用 `match` 算這一段的頁對齊前綴。前綴比節點短就切開，再把較高優先權寫上新節點。已經插入過的長度不重複加命中。註解寫那些節點當時已經數過。鍵還有剩就建新葉子，值再 `clone` 一次，可驅逐大小加上新鍵長度，並 `record_store`。註解寫雜湊等到發事件時才算。
+
+`_insert_cache` 從請求的 token 池取出 KV 索引，用 `RadixKey.from_req` 組鍵，再對齊頁。有 `key_limit` 就再切。註解寫基數快取會在記憶體池裡拿一個引用。這篇沒有打開池的配置器本體，所以不描述區塊怎麼對齊到實體頁，只保留樹上先 `page_aligned` 再寫入的順序。停用的樹 `supports_prefix_sharing` 為假，`match_prefix` 與 `insert` 都不會改樹。根的 `lock_ref` 從 1 開始，增減鎖的迴圈都在根停住，所以根不會被算進可驅逐大小。葉子變成可驅逐，要等鎖回到 0 而且沒有孩子。父節點被推進驅逐堆的條件也是這兩個。
+
+這篇沒有跑伺服器，也沒有量快取命中率。更早的種子比較過安裝說明，這次只讀鍵的命名空間、節點切開、插入時優先權取較大值，以及葉子怎麼被驅逐。
+
+## 參考來源
+
+- https://github.com/sgl-project/sglang
+- 本機 clone 的 `python/sglang/srt/mem_cache/radix_cache.py`
+', 'https://github.com/sgl-project/sglang', timestamptz '2026-12-15 18:50:00+00');
+
 COMMIT;
