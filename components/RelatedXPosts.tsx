@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/lib/supabase';
 import { pickRelatedPosts, relatedOrFilter, titleKeywords } from '@/lib/x/relatedPosts.mjs';
 
 type RelatedPost = {
@@ -30,24 +29,40 @@ export default function RelatedXPosts({ title }: { title: string }) {
   const [posts, setPosts] = useState<RelatedPost[]>([]);
 
   useEffect(() => {
+    let cancelled = false;
     if (keywords.length === 0) {
-      const timer = window.setTimeout(() => setPosts([]), 0);
-      return () => window.clearTimeout(timer);
+      const timer = window.setTimeout(() => {
+        if (!cancelled) setPosts([]);
+      }, 0);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timer);
+      };
     }
     const filter = relatedOrFilter(keywords);
     const timer = window.setTimeout(() => {
-      void supabase
-        .from('x_posts')
-        .select('id, text, url, created_at, author_name, author_username, kind')
-        .eq('kind', 'post')
-        .or(filter)
-        .order('created_at', { ascending: false })
-        .limit(30)
-        .then(({ data }) => {
-          setPosts(pickRelatedPosts(data ?? [], title, 5) as RelatedPost[]);
-        });
+      void (async () => {
+        try {
+          const { supabase } = await import('@/lib/supabase');
+          const { data } = await supabase
+            .from('x_posts')
+            .select('id, text, url, created_at, author_name, author_username, kind')
+            .eq('kind', 'post')
+            .or(filter)
+            .order('created_at', { ascending: false })
+            .limit(30);
+          if (!cancelled) {
+            setPosts(pickRelatedPosts(data ?? [], title, 5) as RelatedPost[]);
+          }
+        } catch {
+          // 忽略靜態預覽或離線情境的載入失敗
+        }
+      })();
     }, 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [keywords, title]);
 
   if (keywords.length === 0) return null;
