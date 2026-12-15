@@ -1,6 +1,12 @@
 export const THEME_STORAGE_KEY = "siami-theme";
 
-export const EXPLICIT_THEMES = ["light", "dark", "contrast", "paper"] as const;
+export const EXPLICIT_THEMES = ["light", "dark", "contrast", "paper", "night"] as const;
+
+export const READING_STORAGE_KEY = "siami-reading";
+
+export const READING_MODES = ["compact", "default", "roomy"] as const;
+
+export type ReadingMode = (typeof READING_MODES)[number];
 
 export type ExplicitTheme = (typeof EXPLICIT_THEMES)[number];
 
@@ -8,4 +14,76 @@ export type ThemeChoice = ExplicitTheme | "system";
 
 export function isExplicitTheme(value: string | null): value is ExplicitTheme {
   return EXPLICIT_THEMES.some((theme) => theme === value);
+}
+
+export interface ThemeRoot {
+  setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+}
+
+export interface ThemeStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export function readStoredTheme(storage: Pick<ThemeStorage, "getItem">): ThemeChoice {
+  try {
+    const stored = storage.getItem(THEME_STORAGE_KEY);
+    if (isExplicitTheme(stored) || stored === "system") return stored;
+  } catch {
+    /* private mode or blocked storage */
+  }
+  return "system";
+}
+
+export function applyThemeChoice(root: ThemeRoot, choice: ThemeChoice): void {
+  if (isExplicitTheme(choice)) {
+    root.setAttribute("data-theme", choice);
+    return;
+  }
+  root.removeAttribute("data-theme");
+}
+
+export function writeThemeChoice(
+  storage: ThemeStorage,
+  root: ThemeRoot,
+  choice: ThemeChoice,
+): void {
+  storage.setItem(THEME_STORAGE_KEY, choice);
+  applyThemeChoice(root, choice);
+}
+
+export function isReadingMode(value: string | null): value is ReadingMode {
+  return READING_MODES.some((mode) => mode === value);
+}
+
+export function readStoredReading(storage: Pick<ThemeStorage, "getItem">): ReadingMode {
+  try {
+    const stored = storage.getItem(READING_STORAGE_KEY);
+    if (stored === "compact" || stored === "roomy") return stored;
+  } catch {
+    /* private mode or blocked storage */
+  }
+  return "default";
+}
+
+export function applyReadingMode(root: ThemeRoot, mode: ReadingMode): void {
+  if (mode === "compact" || mode === "roomy") {
+    root.setAttribute("data-reading", mode);
+    return;
+  }
+  root.removeAttribute("data-reading");
+}
+
+export function writeReadingMode(
+  storage: ThemeStorage,
+  root: ThemeRoot,
+  mode: ReadingMode,
+): void {
+  storage.setItem(READING_STORAGE_KEY, mode);
+  applyReadingMode(root, mode);
+}
+
+export function themeBootScript(): string {
+  return `(function(){try{var t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});var allowed=${JSON.stringify(EXPLICIT_THEMES)};if(allowed.indexOf(t)!==-1){document.documentElement.setAttribute("data-theme",t);}else{document.documentElement.removeAttribute("data-theme");}var r=localStorage.getItem(${JSON.stringify(READING_STORAGE_KEY)});if(r==="compact"||r==="roomy"){document.documentElement.setAttribute("data-reading",r);}else{document.documentElement.removeAttribute("data-reading");}}catch(e){}})();`;
 }

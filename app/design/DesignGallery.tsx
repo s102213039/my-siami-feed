@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { InlineSvg } from '@/components/InlineSvg';
 import PostCard from '@/components/PostCard';
 import StockTicker from '@/components/StockTicker';
+import { ReadingControl } from '@/components/ReadingControl';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import type { StockQuote } from '@/lib/market/stockQuotes';
 
@@ -51,6 +52,14 @@ const HEROES = [
   { name: 'chat-empty.svg', title: '與 AI 對話空狀態' },
   { name: 'live-hero.svg', title: '即時 X 主視覺' },
   { name: 'live-empty.svg', title: '即時 X 空狀態' },
+  { name: 'empty.svg', title: '空狀態' },
+  { name: 'error.svg', title: '錯誤頁' },
+] as const;
+
+const FINANCE_CHARTS = [
+  { name: 'finance/trend.svg', title: '走勢圖' },
+  { name: 'finance/candles.svg', title: 'K 線圖' },
+  { name: 'finance/pie.svg', title: '圓餅圖' },
 ] as const;
 
 const ICONS = [
@@ -121,7 +130,7 @@ const SAMPLE_QUOTES: StockQuote[] = [
 
 function noop() {}
 
-function ThemePane({ theme, label }: { theme: 'light' | 'dark' | 'contrast' | 'paper'; label: string }) {
+function ThemePane({ theme, label }: { theme: 'light' | 'dark' | 'contrast' | 'paper' | 'night'; label: string }) {
   return (
     <section data-theme={theme} className="min-w-0 bg-bg p-4 text-ink sm:p-6">
       <h2 className="text-2xl font-semibold">{label}</h2>
@@ -276,6 +285,14 @@ function ThemePane({ theme, label }: { theme: 'light' | 'dark' | 'contrast' | 'p
             </figure>
           ))}
         </div>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {FINANCE_CHARTS.map((item) => (
+            <figure key={item.name} className="min-w-0">
+              <InlineSvg name={item.name} title={item.title} className="illustration-motion h-24 w-full text-ink" />
+              <figcaption className="mt-1 text-xs text-muted">{item.name}</figcaption>
+            </figure>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -291,13 +308,17 @@ export default function DesignGallery() {
             回到 Siami Feed
           </Link>
         </div>
-        <ThemeToggle />
+        <div className="flex max-w-full flex-wrap items-center justify-end gap-3">
+          <ReadingControl />
+          <ThemeToggle />
+        </div>
       </header>
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <ThemePane theme="light" label="淺色" />
         <ThemePane theme="dark" label="深色" />
         <ThemePane theme="contrast" label="高對比" />
         <ThemePane theme="paper" label="紙張" />
+        <ThemePane theme="night" label="深夜藍" />
       </div>
     </>
   );

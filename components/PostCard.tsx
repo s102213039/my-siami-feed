@@ -46,8 +46,8 @@ export default function PostCard({
     );
 
     return (
-        <div className="group relative mb-4 rounded-xl border border-line bg-surface p-6 shadow-md transition-all hover:border-accent hover:bg-elevated">
-            <div className="mb-3 flex items-center gap-2">
+        <div className="group relative mb-4 break-inside-avoid rounded-xl border border-line bg-surface p-4 shadow-md transition-all hover:border-accent hover:bg-elevated sm:p-6">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span
                     className="rounded-full border px-2 py-0.5 text-[10px] font-medium text-ink"
                     style={{
@@ -66,13 +66,13 @@ export default function PostCard({
                 </span>
             </div>
 
-            <h3 className="mb-2 text-xl font-semibold text-ink transition-colors group-hover:text-accent">
+            <h3 className="mb-2 break-words text-xl font-semibold text-ink transition-colors group-hover:text-accent">
                 {title}
             </h3>
 
             {showSummaryLine && (
                 <p
-                    className={`text-sm leading-relaxed text-muted ${
+                    className={`reading-body text-muted ${
                         showFullSummary ? 'mb-4' : 'mb-3 line-clamp-2'
                     }`}
                 >
@@ -83,7 +83,7 @@ export default function PostCard({
             {showArticleBody && detailContent && (
                 <div className="mb-4 rounded-xl border border-line bg-elevated p-4">
                     <p className="mb-2 text-xs font-semibold text-accent">文章內容</p>
-                    <p className="whitespace-pre-line text-sm leading-7 text-ink">
+                    <p className="reading-body whitespace-pre-line text-ink">
                         {detailContent}
                     </p>
                 </div>
@@ -92,7 +92,7 @@ export default function PostCard({
             {showArticleBody && showInsight && (
                 <div className="mb-4 rounded-xl border border-line bg-elevated p-4">
                     <p className="mb-2 text-xs font-semibold text-accent">AI 整理</p>
-                    <p className="whitespace-pre-line text-sm leading-7 text-ink">
+                    <p className="reading-body whitespace-pre-line text-ink">
                         {insightContent}
                     </p>
                 </div>

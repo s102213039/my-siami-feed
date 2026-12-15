@@ -1,26 +1,25 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { isExplicitTheme, THEME_STORAGE_KEY, type ThemeChoice } from "@/lib/theme";
+import {
+  readStoredTheme,
+  writeThemeChoice,
+  type ThemeChoice,
+} from "@/lib/theme";
 
 const OPTIONS: { value: ThemeChoice; label: string }[] = [
   { value: "light", label: "淺色" },
   { value: "dark", label: "深色" },
   { value: "contrast", label: "高對比" },
   { value: "paper", label: "紙張" },
+  { value: "night", label: "深夜藍" },
   { value: "system", label: "跟隨系統" },
 ];
 
 const THEME_EVENT = "siami-theme-change";
 
 function readTheme(): ThemeChoice {
-  try {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY);
-    if (isExplicitTheme(stored) || stored === "system") return stored;
-  } catch {
-    /* private mode or blocked storage */
-  }
-  return "system";
+  return readStoredTheme(localStorage);
 }
 
 function subscribe(onStoreChange: () => void) {
@@ -33,12 +32,7 @@ function subscribe(onStoreChange: () => void) {
 }
 
 function applyTheme(choice: ThemeChoice) {
-  localStorage.setItem(THEME_STORAGE_KEY, choice);
-  if (isExplicitTheme(choice)) {
-    document.documentElement.setAttribute("data-theme", choice);
-  } else {
-    document.documentElement.removeAttribute("data-theme");
-  }
+  writeThemeChoice(localStorage, document.documentElement, choice);
   window.dispatchEvent(new Event(THEME_EVENT));
 }
 
@@ -61,7 +55,7 @@ export function ThemeToggle() {
     <div
       role="group"
       aria-label="色彩主題"
-      className="inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-line bg-surface p-1"
+      className="no-print inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-line bg-surface p-1"
     >
       {OPTIONS.map((option) => {
         const pressed = choice === option.value;

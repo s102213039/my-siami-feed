@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="100%" height="100%" fill="none">
+  <title>圓餅圖</title>
+  <path d="M160 96 L160 32 A64 64 0 0 1 192 151.43 Z" fill="var(--cat-ai, #8B5CF6)"/>
+  <path d="M160 96 L192 151.43 A64 64 0 0 1 96.24 101.58 Z" fill="var(--cat-finance, #10B981)"/>
+  <path d="M160 96 L96.24 101.58 A64 64 0 0 1 160 32 Z" fill="var(--accent, #C2410C)"/>
+  <circle class="illo-float" cx="160" cy="96" r="22" fill="var(--surface, transparent)" stroke="var(--ink, currentColor)" stroke-width="1.75"/>
+</svg>

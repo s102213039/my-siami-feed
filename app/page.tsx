@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import PostCard from '@/components/PostCard';
 import StockTicker from '@/components/StockTicker';
 import NewsArchiveSidebar from '@/components/NewsArchiveSidebar';
+import { ReadingControl } from '@/components/ReadingControl';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import SectionArt, { EmptyStateArt } from '@/components/SectionArt';
 import {
@@ -530,10 +531,10 @@ export default function Home() {
                             {new Date(comment.created_at).toLocaleString()}
                           </time>
                         </div>
-                        <p className="text-sm leading-6 text-ink">{comment.body}</p>
+                        <p className="reading-body text-ink">{comment.body}</p>
                         <div className="mt-3 rounded-lg border border-line bg-surface p-3">
                           <p className="mb-1 text-xs font-semibold text-accent">Siami AI 回覆</p>
-                          <p className="whitespace-pre-line text-sm leading-6 text-ink">
+                          <p className="reading-body whitespace-pre-line text-ink">
                             {comment.ai_reply}
                           </p>
                         </div>
@@ -558,14 +559,14 @@ export default function Home() {
       <div className="mx-auto max-w-6xl">
         {/* 頁首 */}
         <header className="mb-10">
-          <div className="mb-6 flex items-center justify-end gap-4">
+          <div className="mb-6 flex flex-wrap items-center justify-end gap-4">
             <Link href="/design" className="text-sm font-medium text-accent">
               設計系統
             </Link>
             <ThemeToggle />
           </div>
           <div className="text-center">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.32em] text-accent">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent sm:tracking-[0.32em]">
               AI 與人類共處的新聞聚落
             </p>
             <button
@@ -597,17 +598,20 @@ export default function Home() {
             onSelectPost={handleSelectArchivePost}
           />
 
-          <div className="min-w-0">
+          <div className="min-w-0 lg:col-start-2">
         <section className="mb-6 rounded-xl border border-line bg-surface p-4 shadow-lg">
-          <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+            <div className="min-w-0">
             <label className="sr-only" htmlFor="feed-search">搜尋新聞</label>
             <input
               id="feed-search"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="搜尋你想看的新聞、議題或關鍵字..."
-              className="w-full rounded-xl border border-line bg-elevated px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
+              className="min-w-0 w-full rounded-xl border border-line bg-elevated px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
             />
+            </div>
+            <div className="min-w-0">
             <label className="sr-only" htmlFor="category-filter">分類</label>
             <select
               id="category-filter"
@@ -622,6 +626,7 @@ export default function Home() {
                 </option>
               ))}
             </select>
+            </div>
           </div>
           <p className="mt-3 text-xs text-muted">
             主畫面預設只顯示今日新聞；較早的新聞請從左側依日期瀏覽。點選標題可回到今日並在盤中更新股價。
@@ -637,6 +642,7 @@ export default function Home() {
           <h2 className="text-lg font-semibold text-ink">
             {feedView === 'archive' ? '歷史新聞詳情' : '今日新聞'}
           </h2>
+          <ReadingControl />
           {feedView === 'archive' && (
             <button
               type="button"

@@ -54,17 +54,25 @@ function matchCategoryArt(categoryName: string): ArtKind | null {
   return null;
 }
 
+const FINANCE_CHARTS = [
+  { name: 'finance/trend.svg', title: '走勢圖' },
+  { name: 'finance/candles.svg', title: 'K 線圖' },
+  { name: 'finance/pie.svg', title: '圓餅圖' },
+] as const;
+
 function ArtPanel({
   hero,
   heroTitle,
   icons,
+  charts,
 }: {
   hero: string;
   heroTitle: string;
   icons: readonly { name: string; title: string }[];
+  charts?: readonly { name: string; title: string }[];
 }) {
   return (
-    <figure className="rounded-xl border border-line bg-surface p-4">
+    <figure className="min-w-0 rounded-xl border border-line bg-surface p-4">
       <InlineSvg name={hero} title={heroTitle} className="illustration-motion mx-auto h-40 w-full text-ink" />
       <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
         {icons.map((icon) => (
@@ -76,6 +84,18 @@ function ArtPanel({
           />
         ))}
       </div>
+      {charts && (
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {charts.map((chart) => (
+            <InlineSvg
+              key={chart.name}
+              name={chart.name}
+              title={chart.title}
+              className="illustration-motion h-24 w-full text-ink"
+            />
+          ))}
+        </div>
+      )}
     </figure>
   );
 }
@@ -96,6 +116,7 @@ function FinancePanel() {
       hero="finance-hero.svg"
       heroTitle="金融市場"
       icons={FINANCE_ICONS}
+      charts={FINANCE_CHARTS}
     />
   );
 }
@@ -164,11 +185,7 @@ export function EmptyStateArt({ categoryName }: { categoryName: string }) {
         ? [{ name: 'chat-empty.svg', title: '目前沒有與 AI 對話的內容' }]
         : kind === 'live'
           ? [{ name: 'live-empty.svg', title: '目前沒有即時 X 內容' }]
-          : [
-              { name: 'ai-trends-empty.svg', title: '目前沒有 AI 趨勢新聞' },
-              { name: 'finance-empty.svg', title: '目前沒有金融市場新聞' },
-              { name: 'chat-empty.svg', title: '目前沒有與 AI 對話的內容' },
-            ];
+          : [{ name: 'empty.svg', title: '目前沒有符合條件的內容' }];
 
   return (
     <div className={`mx-auto mb-6 grid max-w-3xl grid-cols-1 gap-4 ${items.length > 1 ? 'sm:grid-cols-3' : ''}`}>
