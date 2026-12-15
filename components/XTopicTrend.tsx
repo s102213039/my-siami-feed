@@ -26,7 +26,7 @@ function polyline(counts: number[], width: number, height: number, max: number) 
 
 export default function XTopicTrend() {
   const [posts, setPosts] = useState<Array<{ topic?: string | null; created_at?: string | null; kind?: string | null; author_username?: string | null; author_name?: string | null; text?: string | null }>>([]);
-  const [mutes, setMutes] = useState(emptyMutes());
+  const [mutes, setMutes] = useState<{ authors: string[]; keywords: string[] }>(emptyMutes());
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
