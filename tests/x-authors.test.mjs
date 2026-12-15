@@ -30,8 +30,8 @@ test('merges username case and keeps the first spelling', () => {
 
   assert.equal(ranked.length, 1);
   assert.equal(ranked[0].username, 'Ada');
-  assert.equal(ranked[0].name, 'Later');
-  assert.equal(ranked[0].avatar, '');
+  assert.equal(ranked[0].name, 'Early');
+  assert.equal(ranked[0].avatar, 'https://cdn.example/a.png');
   assert.equal(ranked[0].postCount, 3);
   assert.equal(ranked[0].hotSum, 5);
   assert.equal(ranked[0].likeSum, 5);
