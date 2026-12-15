@@ -11,6 +11,7 @@ import {
   isReadingMode,
   readStoredReading,
   readStoredTheme,
+  scheduledTheme,
   themeBootScript,
   writeReadingMode,
   writeThemeChoice,
@@ -112,6 +113,13 @@ test("reading mode only persists compact and roomy on the element", () => {
   assert.equal(root.attrs["data-reading"], undefined);
 });
 
+test("taipei schedule turns dark at 18:00", () => {
+  assert.equal(scheduledTheme(new Date("2026-12-15T09:30:00Z")), "light");
+  assert.equal(scheduledTheme(new Date("2026-12-15T10:00:00Z")), "dark");
+  assert.equal(scheduledTheme(new Date("2026-12-15T15:30:00Z")), "dark");
+  assert.equal(readStoredTheme(memoryStorage({ [THEME_STORAGE_KEY]: "schedule" })), "schedule");
+});
+
 test("boot script applies theme and reading before paint", () => {
   function run(stored: Record<string, string>) {
     const attrs: Record<string, string> = {};
@@ -131,6 +139,8 @@ test("boot script applies theme and reading before paint", () => {
           return Object.prototype.hasOwnProperty.call(stored, key) ? stored[key] : null;
         },
       },
+      Intl,
+      Date,
     };
     vm.runInNewContext(themeBootScript(), context);
     return attrs;
@@ -143,5 +153,6 @@ test("boot script applies theme and reading before paint", () => {
   assert.deepEqual(run({ [THEME_STORAGE_KEY]: "system", [READING_STORAGE_KEY]: "default" }), {});
   assert.deepEqual(run({ [THEME_STORAGE_KEY]: "nope" }), {});
   assert.equal(themeBootScript().includes("siami-theme"), true);
-  assert.equal(themeBootScript().includes("night"), true);
+  assert.equal(run({ [THEME_STORAGE_KEY]: "schedule" })["data-theme"], scheduledTheme());
+  assert.equal(themeBootScript().includes("Asia/Taipei"), true);
 });

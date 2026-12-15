@@ -16,6 +16,7 @@ const OPTIONS: { value: ThemeChoice; label: string }[] = [
   { value: "night", label: "深夜藍" },
   { value: "christmas", label: "聖誕午夜" },
   { value: "lunar", label: "農曆新年" },
+  { value: "schedule", label: "依時間" },
   { value: "system", label: "跟隨系統" },
 ];
 
