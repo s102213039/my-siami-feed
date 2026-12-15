@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { midiInputSupported, midiNoteEvent } from '@/lib/audio/midi';
 import { defaultSynthPatch } from '@/lib/audio/patch';
 import { KEYBOARD_NOTES, keyboardNoteFor } from '@/lib/audio/stage';
 import { useAudioEngine } from './useAudioEngine';
@@ -24,6 +25,13 @@ function dropKey(current: ReadonlySet<string>, key: string) {
 export default function KeyboardSynth() {
   const { engine } = useAudioEngine();
   const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
+  const [connected, setConnected] = useState(false);
+  const [midiError, setMidiError] = useState('');
+  const midiSupported = useSyncExternalStore(
+    () => () => {},
+    () => midiInputSupported(navigator),
+    () => false,
+  );
 
   const press = (key: string, hz: number) => {
     engine.beginNote(hz, defaultSynthPatch());
@@ -67,12 +75,45 @@ export default function KeyboardSynth() {
     };
   }, [engine]);
 
+  const connectMidi = () => {
+    if (!midiInputSupported(navigator)) return;
+    void navigator.requestMIDIAccess().then((access) => {
+      const onMessage = (event: MIDIMessageEvent) => {
+        if (!event.data) return;
+        const parsed = midiNoteEvent(event.data);
+        if (!parsed) return;
+        const key = KEYBOARD_NOTES.find((note) => note.hz === parsed.frequency)?.key ?? `midi-${parsed.note}`;
+        if (parsed.type === 'on') press(key, parsed.frequency);
+        else release(key, parsed.frequency);
+      };
+      for (const input of access.inputs.values()) {
+        input.onmidimessage = onMessage;
+      }
+      setConnected(true);
+      setMidiError('');
+    }).catch(() => {
+      setMidiError('MIDI 沒有連上');
+    });
+  };
+
   return (
     <section className="mb-8">
       <h2 className="text-lg font-semibold text-zinc-50">鍵盤合成器</h2>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
         按住按鍵或鍵盤字母就發聲，放開就停。白鍵是 A S D F G H J K，黑鍵是 W E T Y U。在輸入框裡打字時不會出聲。
       </p>
+      {midiSupported && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={connectMidi}
+            className="rounded-full border border-[#3a302c] px-3 py-1 text-xs text-zinc-200 hover:border-[#ff7447]"
+          >
+            {connected ? 'MIDI 已連接' : '連接 MIDI'}
+          </button>
+          {midiError && <span className="text-xs text-zinc-500">{midiError}</span>}
+        </div>
+      )}
       <div className="mt-4 flex items-start gap-1 overflow-x-auto">
         {KEYBOARD_NOTES.map((note) => {
           const black = BLACK_KEYS.has(note.key);
