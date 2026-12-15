@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
+  <title>連結</title>
+
+    <path d="M18 30 L12 24 a6 6 0 0 1 8-8 L26 22" fill="none" stroke="var(--cat-chat, #3B82F6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M30 18 L36 24 a6 6 0 0 1-8 8 L22 26" fill="none" stroke="var(--accent, #C2410C)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  
+</svg>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
+  <title>天平</title>
+
+    <path d="M24 10 V38 M14 38 H34" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M10 16 H38" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M10 16 L6 26 H16 Z" fill="none" stroke="var(--accent, #C2410C)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M38 16 L32 26 H42 Z" fill="none" stroke="var(--cat-finance, #10B981)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  
+</svg>

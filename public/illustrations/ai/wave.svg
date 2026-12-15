@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
+  <title>波動</title>
+
+    <path d="M6 28 C12 16 16 16 22 28 S32 40 38 24" fill="none" stroke="var(--accent, #C2410C)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M6 20 C12 10 16 10 22 20 S32 30 42 16" fill="none" stroke="var(--cat-ai, #8B5CF6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  
+</svg>

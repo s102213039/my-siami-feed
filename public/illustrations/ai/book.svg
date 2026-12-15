@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
+  <title>書冊</title>
+
+    <path d="M8 12 H22 C24 16 24 16 24 38 C24 16 24 16 26 12 H40 V36 H26 C24 34 24 34 24 36 C24 34 24 34 22 36 H8 Z" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12 18 H20 M28 18 H36" fill="none" stroke="var(--cat-ai, #8B5CF6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  
+</svg>

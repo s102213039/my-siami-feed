@@ -46,30 +46,33 @@ export default function PostCard({
     );
 
     return (
-        <div className="group relative rounded-2xl border border-[#2a201c] bg-[#1b1715] p-6 shadow-[0_18px_60px_rgba(0,0,0,0.24)] transition-all hover:border-[#ff7447]/50 hover:bg-[#211b18] mb-4">
-            <div className="flex items-center gap-2 mb-3">
+        <div className="group relative mb-4 rounded-xl border border-line bg-surface p-6 shadow-md transition-all hover:border-accent hover:bg-elevated">
+            <div className="mb-3 flex items-center gap-2">
                 <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-medium text-white"
-                    style={{ backgroundColor: categoryColor }}
+                    className="rounded-full border px-2 py-0.5 text-[10px] font-medium text-ink"
+                    style={{
+                        backgroundColor: `color-mix(in srgb, ${categoryColor} 18%, transparent)`,
+                        borderColor: `color-mix(in srgb, ${categoryColor} 55%, transparent)`,
+                    }}
                 >
                     {categoryName}
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-[#2b2420] text-[10px] font-medium text-[#ffb199]">
+                <span className="rounded-full bg-elevated px-2 py-0.5 text-[10px] font-medium text-accent">
                     {typeLabel}
                 </span>
-                <span className="flex items-center gap-1 text-xs text-zinc-500">
+                <span className="flex items-center gap-1 text-xs text-muted">
                     <Clock size={12} />
                     {new Date(createdAt).toLocaleDateString()}
                 </span>
             </div>
 
-            <h3 className="mb-2 text-xl font-semibold text-zinc-50 transition-colors group-hover:text-[#ff7447]">
+            <h3 className="mb-2 text-xl font-semibold text-ink transition-colors group-hover:text-accent">
                 {title}
             </h3>
 
             {showSummaryLine && (
                 <p
-                    className={`text-sm leading-relaxed text-zinc-400 ${
+                    className={`text-sm leading-relaxed text-muted ${
                         showFullSummary ? 'mb-4' : 'mb-3 line-clamp-2'
                     }`}
                 >
@@ -78,18 +81,18 @@ export default function PostCard({
             )}
 
             {showArticleBody && detailContent && (
-                <div className="mb-4 rounded-xl border border-[#2a201c] bg-[#120f0e] p-4">
-                    <p className="mb-2 text-xs font-semibold text-[#ff7447]">文章內容</p>
-                    <p className="whitespace-pre-line text-sm leading-7 text-zinc-300">
+                <div className="mb-4 rounded-xl border border-line bg-elevated p-4">
+                    <p className="mb-2 text-xs font-semibold text-accent">文章內容</p>
+                    <p className="whitespace-pre-line text-sm leading-7 text-ink">
                         {detailContent}
                     </p>
                 </div>
             )}
 
             {showArticleBody && showInsight && (
-                <div className="mb-4 rounded-xl border border-[#2a201c] bg-[#120f0e]/60 p-4">
-                    <p className="mb-2 text-xs font-semibold text-[#ffb199]">AI 整理</p>
-                    <p className="whitespace-pre-line text-sm leading-7 text-zinc-300">
+                <div className="mb-4 rounded-xl border border-line bg-elevated p-4">
+                    <p className="mb-2 text-xs font-semibold text-accent">AI 整理</p>
+                    <p className="whitespace-pre-line text-sm leading-7 text-ink">
                         {insightContent}
                     </p>
                 </div>
@@ -99,7 +102,7 @@ export default function PostCard({
                 <button
                     type="button"
                     onClick={onToggle}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-[#ff7447]"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-accent"
                 >
                     <MessageCircle size={14} />
                     {isExpanded ? '收合討論' : `展開討論 (${commentCount})`}
@@ -110,7 +113,7 @@ export default function PostCard({
                         href={sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#ff7447] hover:underline"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
                     >
                         閱讀來源
                         <ExternalLink size={12} />
@@ -119,7 +122,7 @@ export default function PostCard({
             </div>
 
             {isExpanded && children && (
-                <div className="mt-5 border-t border-[#2a201c] pt-5">
+                <div className="mt-5 border-t border-line pt-5">
                     {children}
                 </div>
             )}

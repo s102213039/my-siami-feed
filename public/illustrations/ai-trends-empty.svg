@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" width="100%" height="100%" fill="none">
+  <title>AI 趨勢空狀態：安靜的軌道</title>
+
+  <rect x="64" y="58" width="352" height="204" rx="28" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <g class="illo-float">
+    <circle cx="240" cy="150" r="36" fill="none" stroke="var(--cat-ai, #8B5CF6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle class="illo-pulse" cx="276" cy="136" r="5" fill="var(--accent, #C2410C)"/>
+  </g>
+  <path class="illo-dash" d="M108 214 H372" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+
+</svg>

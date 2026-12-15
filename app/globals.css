@@ -1,25 +1,243 @@
 @import "tailwindcss";
 
 :root {
-  --background: #080604;
-  --foreground: #f8f4ef;
-  --accent: #ff7447;
+  --cat-ai: #8B5CF6;
+  --cat-finance: #10B981;
+  --cat-chat: #3B82F6;
+  --on-cat: #110E0C;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+  --radius-sm-value: 0.5rem;
+  --radius-md-value: 0.75rem;
+  --radius-lg-value: 1rem;
+  --radius-xl-value: 1.25rem;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F7F4EF;
+  --surface: #FFFCF8;
+  --elevated: #EFE8DF;
+  --ink: #1F1712;
+  --muted: #5C5148;
+  --line: #8A7B6E;
+  --accent: #C2410C;
+  --accent-fill: #FF7447;
+  --on-accent: #110E0C;
+  --up: #B91C1C;
+  --down: #065F46;
+  --shadow-sm-value: 0 1px 2px rgb(31 23 18 / 0.08);
+  --shadow-md-value: 0 4px 10px rgb(31 23 18 / 0.1);
+  --shadow-lg-value: 0 16px 32px rgb(31 23 18 / 0.14);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%235C5148' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #110E0C;
+  --surface: #1C1814;
+  --elevated: #27211C;
+  --ink: #F6F1EA;
+  --muted: #D0C3B6;
+  --line: #8A7B6E;
+  --accent: #FFB199;
+  --accent-fill: #FF7447;
+  --on-accent: #110E0C;
+  --up: #FCA5A5;
+  --down: #6EE7B7;
+  --shadow-sm-value: 0 1px 2px rgb(0 0 0 / 0.45);
+  --shadow-md-value: 0 6px 16px rgb(0 0 0 / 0.5);
+  --shadow-lg-value: 0 18px 40px rgb(0 0 0 / 0.62);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%23D0C3B6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+[data-theme="contrast"] {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --elevated: #F4F4F4;
+  --ink: #000000;
+  --muted: #1A1A1A;
+  --line: #000000;
+  --accent: #0033A0;
+  --accent-fill: #000000;
+  --on-accent: #FFFFFF;
+  --up: #9B0000;
+  --down: #004D40;
+  --shadow-sm-value: 0 0 0 1px #000000;
+  --shadow-md-value: 0 0 0 2px #000000;
+  --shadow-lg-value: 0 0 0 3px #000000;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%23000000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #F3E4C8;
+  --surface: #FFF6E8;
+  --elevated: #E7D3B0;
+  --ink: #2A1A10;
+  --muted: #5A4332;
+  --line: #7A5C42;
+  --accent: #8C2F12;
+  --accent-fill: #C4622D;
+  --on-accent: #1A0E08;
+  --up: #8E1B1B;
+  --down: #1B5E45;
+  --shadow-sm-value: 0 1px 0 rgb(90 67 50 / 0.18);
+  --shadow-md-value: 0 8px 0 rgb(90 67 50 / 0.08);
+  --shadow-lg-value: 0 16px 0 rgb(42 26 16 / 0.06);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%235A4332' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: radial-gradient(rgb(42 26 16 / 0.055) 0.65px, transparent 0.65px);
+  background-size: 8px 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]):not([data-theme="contrast"]):not([data-theme="paper"]) {
+    color-scheme: dark;
+    --bg: #110E0C;
+    --surface: #1C1814;
+    --elevated: #27211C;
+    --ink: #F6F1EA;
+    --muted: #D0C3B6;
+    --line: #8A7B6E;
+    --accent: #FFB199;
+    --accent-fill: #FF7447;
+    --on-accent: #110E0C;
+    --up: #FCA5A5;
+    --down: #6EE7B7;
+    --shadow-sm-value: 0 1px 2px rgb(0 0 0 / 0.45);
+    --shadow-md-value: 0 6px 16px rgb(0 0 0 / 0.5);
+    --shadow-lg-value: 0 18px 40px rgb(0 0 0 / 0.62);
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%23D0C3B6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-elevated: var(--elevated);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-fill: var(--accent-fill);
+  --color-on-accent: var(--on-accent);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-cat-ai: var(--cat-ai);
+  --color-cat-finance: var(--cat-finance);
+  --color-cat-chat: var(--cat-chat);
+  --color-on-cat: var(--on-cat);
+  --radius-sm: var(--radius-sm-value);
+  --radius-md: var(--radius-md-value);
+  --radius-lg: var(--radius-lg-value);
+  --radius-xl: var(--radius-xl-value);
+  --shadow-sm: var(--shadow-sm-value);
+  --shadow-md: var(--shadow-md-value);
+  --shadow-lg: var(--shadow-lg-value);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
+body {
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+html[data-theme="paper"] body {
+  background-image: radial-gradient(rgb(42 26 16 / 0.055) 0.65px, transparent 0.65px);
+  background-size: 8px 8px;
+}
+
+@keyframes illo-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes illo-dash {
+  to {
+    stroke-dashoffset: -64;
+  }
+}
+
+@keyframes illo-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.illo-float {
+  animation: illo-drift 7s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.illo-dash {
+  stroke-dasharray: 7 9;
+  animation: illo-dash 9s linear infinite;
+}
+
+.illo-pulse {
+  animation: illo-pulse 2.4s ease-in-out infinite;
+}
+
+.illustration-motion svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--accent) 70%, transparent);
-  color: #ffffff;
+  color: var(--on-accent);
+}
+
+select.select-field {
+  appearance: none;
+  padding-right: 36px;
+  background-color: transparent;
+  background-image: var(--select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 18px center;
+  background-size: 1rem 1rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

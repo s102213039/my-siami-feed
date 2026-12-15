@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
+  <title>晶片</title>
+
+    <rect x="14" y="14" width="20" height="20" rx="4" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="20" y="20" width="8" height="8" rx="1.5" fill="none" stroke="var(--cat-ai, #8B5CF6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M18 14 V8 M24 14 V8 M30 14 V8 M18 40 V34 M24 40 V34 M30 40 V34 M14 18 H8 M14 24 H8 M14 30 H8 M40 18 H34 M40 24 H34 M40 30 H34" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  
+</svg>

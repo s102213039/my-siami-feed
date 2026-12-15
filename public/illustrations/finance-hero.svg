@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" width="100%" height="100%" fill="none">
+  <title>金融市場：柱狀天際線與硬幣</title>
+
+  <rect x="72" y="196" width="40" height="92" rx="8" fill="none" stroke="var(--cat-finance, #10B981)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="128" y="146" width="40" height="142" rx="8" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="184" y="104" width="40" height="184" rx="8" fill="none" stroke="var(--cat-finance, #10B981)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="240" y="164" width="40" height="124" rx="8" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M360 78 V228" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="346" y="112" width="28" height="72" rx="4" fill="none" stroke="var(--accent, #C2410C)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M430 96 V246" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="416" y="154" width="28" height="54" rx="4" fill="none" stroke="var(--cat-finance, #10B981)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <g class="illo-float">
+    <circle cx="640" cy="168" r="72" fill="none" stroke="var(--accent, #C2410C)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="640" cy="168" r="42" fill="none" stroke="var(--cat-finance, #10B981)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path class="illo-dash" d="M64 268 H736" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+
+</svg>
