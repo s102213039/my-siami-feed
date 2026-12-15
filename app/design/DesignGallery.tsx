@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { ContrastTable, type GalleryTheme } from '@/components/ContrastTable';
+import { ContrastTable } from '@/components/ContrastTable';
+import type { GalleryTheme } from '@/lib/galleryThemes';
 import { InlineSvg } from '@/components/InlineSvg';
 import PostCard from '@/components/PostCard';
 import StockTicker from '@/components/StockTicker';
@@ -359,6 +360,9 @@ export default function DesignGallery() {
           <h1 className="text-2xl font-semibold">設計展示</h1>
           <Link href="/" className="mt-2 inline-block text-sm text-ink underline underline-offset-4">
             回到 Siami Feed
+          </Link>
+          <Link href="/themes" className="mt-1 inline-block text-sm text-accent">
+            主題預覽
           </Link>
         </div>
         <div className="flex max-w-full flex-wrap items-center justify-end gap-3">

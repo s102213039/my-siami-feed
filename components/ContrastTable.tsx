@@ -1,19 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-
-export const GALLERY_THEMES = [
-  "light",
-  "dark",
-  "contrast",
-  "aaa",
-  "paper",
-  "night",
-  "christmas",
-  "lunar",
-] as const;
-
-export type GalleryTheme = (typeof GALLERY_THEMES)[number];
+import { type GalleryTheme } from "@/lib/galleryThemes";
 
 const PAIRS = [
   { fg: "--ink", bg: "--bg", label: "ink 對 bg" },
