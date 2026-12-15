@@ -1,14 +1,13 @@
 import { supabase } from '@/lib/supabase';
-import { buildXRss } from '@/lib/x/rss.mjs';
+import { buildXRss, rssTopic } from '@/lib/x/rss.mjs';
 
 export async function GET(request: Request) {
-  const siteUrl = new URL(request.url).origin;
-  const { data, error } = await supabase
-    .from('x_posts')
-    .select('id, text, url, created_at, kind')
-    .eq('kind', 'post')
-    .order('created_at', { ascending: false })
-    .limit(50);
+  const url = new URL(request.url);
+  const topic = rssTopic(url.search);
+  let query = supabase.from('x_posts').select('id, text, url, created_at, kind').eq('kind', 'post');
+  if (topic) query = query.eq('topic', topic);
+  const { data, error } = await query.order('created_at', { ascending: false }).limit(50);
+  const siteUrl = url.origin;
 
   const xml = buildXRss(error ? [] : data ?? [], { siteUrl });
   return new Response(xml, {
