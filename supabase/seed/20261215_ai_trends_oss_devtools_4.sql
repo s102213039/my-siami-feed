@@ -90,4 +90,77 @@ Agents SDK 的第一個例子是建立一個名為助理的 Agent，給一段指
 - https://github.com/openai/openai-agents-python
 ', 'https://github.com/langchain-ai/langgraph', timestamptz '2026-12-15 14:05:00+00');
 
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '橫向比較：Ollama、llama.cpp、LM Studio 命令列與 LocalAI', '四個都能在自己的機器上跑模型，但介面不同。Ollama 與 llama 都有一鍵安裝與聊天命令。lms 是 LM Studio 附帶的命令列。LocalAI 強調一種 API 接多種後端。', '這篇比較四份 clone 的說明：Ollama、llama.cpp、lmstudio-ai/lms，以及 LocalAI。LM Studio 的桌面程式不在 lms 這個倉庫裡。lms 的說明寫它是 LM Studio 的命令列，隨 0.2.22 以後的桌面版附帶，也可用 npx 把命令加進路徑。所以這一格比的是命令列怎麼啟動本機服務，不是桌面介面的原始碼。
+
+## 說明書怎麼定義自己
+
+Ollama 的 README 寫用開放模型在本地或雲端開始建造，並提到完整隱私。macOS 與 Linux 的安裝是同一條下載腳本，Windows 是另一條。也有官方 Docker 映像。聊天例子是 ollama run gemma4。REST 例子打本機 11434 的 api/chat，模型名同樣是 gemma4，串流設為否。另外有一條 ollama launch openclaw，把 Ollama 接到個人助理。模型清單指向網站，不在這份說明裡列完。
+
+llama.cpp 的說明寫目標是用很少的設定，在很多硬體上做語言模型與多模態推論，本地與雲端都算。它建在 ggml 上，許可徽章是 MIT。快速開始可以下載腳本、PowerShell、預編二進位，或從原始碼建置。裝好之後有兩條命令：llama cli 從 Hugging Face 直接跑一個小模型，llama serve 用同一個模型啟動它寫的 OpenAI 相容 API 伺服器。說明還提到內建聊天介面對著 llama serve。HTTP 伺服器實作註明用了單頭檔的函式庫，名稱是 llama-server。
+
+lms 的說明第一句就是 LM Studio 的命令列，並寫它用 lmstudio.js 建造。常見命令包括看狀態、啟動與停止本地 API 伺服器、列出已下載與已載入的模型、載入與卸載。載入可以加參數跳過確認並用最大顯示卡加速。也有建立專案與串流日誌。代理用途另有一組 link 命令，用來開啟或關閉讓其他裝置使用這台機器，開啟前會顯示存取警告，除非加上跳過確認。
+
+LocalAI 的說明寫它在你自己的機器上跑開放模型，涵蓋聊天、影像、語音與視訊。API 說 OpenAI 與 Anthropic 格式。它可以在筆電、伺服器、容器或 Kubernetes 上跑，也有分散式把模型攤到多台機器。沒有顯示卡也能跑，有顯示卡會更快。後端各自是映像，模型需要時才拉。硬體寫了 NVIDIA、AMD、Intel、Apple Silicon、Vulkan、Jetson 或只有處理器。許可徽章是 MIT。
+
+## 最短的啟動差在哪
+
+Ollama 裝完直接 run 一個模型名，或用 curl 打已經在聽的連接埠。說明沒有在這段要求你先選顯示卡旗標。llama.cpp 的 serve 命令把模型位址放在同一行，用的是 Hugging Face 上的 GGUF。lms 要先有桌面版或先把命令列裝進路徑，然後 lms server start 才是開 API。它不在這份說明裡下載一個指定的權重檔名。LocalAI 的腳本安裝後要再執行 local-ai 才會啟動，說明寫腳本本身不啟動服務。瀏覽器開本機 8080 再裝模型，或用 local-ai run 帶一個小的 Gemma 名稱，並寫明那是給處理器的量化模型與下載大小。容器則是抓 compose 檔再 up。
+
+## 怎麼選
+
+想要一條命令聊天，並用固定連接埠的 REST，Ollama 的 run 與 curl 例子最完整，模型名直接寫在命令裡。想要同一個二進位既能聊天又能開相容 API，而且模型用 GGUF 位址，llama.cpp 的 cli 與 serve 是成對的。想要桌面程式管理模型，再用命令列看狀態、載入與開伺服器，lms 是 LM Studio 的遙控，不是獨立的推論引擎倉庫。想要一種 API 後面換很多後端，並包含語音與影像，LocalAI 的說明把後端映像與硬體列得很長，代價是安裝方式分腳本、容器與桌面，Windows 安裝檔標成實驗性。
+
+四個都強調在自己的機器上跑。Ollama 同時寫了雲端。llama.cpp 同時寫了雲端硬體。LocalAI 寫檔案與模型留在你的機器。lms 的 link 命令則是把這台機器開放給其他裝置上的代理，開啟前有警告。這篇沒有比較每秒 token，也沒有執行安裝。顯示卡不是四個的共同前提：LocalAI 寫沒有顯示卡也能跑，llama serve 的例子沒有寫顯示卡旗標，lms 的載入命令可以選擇最大顯示卡加速。
+
+## 讀說明時不要把四個安裝腳本看成同一種東西
+
+Ollama 的腳本與 Windows 的另一條命令是在裝一個會留下命令的程式，裝完的例子是直接跑模型或打已經在聽的連接埠。llama.cpp 的腳本、PowerShell、預編檔與自行編譯是四種拿到二進位的方法，真正和 Ollama 的 run 對得上的是裝好之後的 cli，和 REST 對得上的是 serve。兩條都把模型位址放在參數裡，而不是先假設你已經下載好一個名字。lms 的安裝前提是桌面版已經在，或你用 npx 把命令補進路徑。它的 server start 開的是桌面程式那邊的 API，不是這個倉庫自己實作的推論迴圈。LocalAI 把「腳本只安裝、不啟動」寫成一句，所以裝完還要再下 local-ai。容器路徑用 compose 把模型、後端、設定與資料放進具名磁碟區，升級是拉新映像再起來。桌面路徑則由應用程式幫你安裝、更新、啟動與停止，Windows 標成實驗性。
+
+隱私與資料位置也要分開讀。Ollama 的開頭同時寫本地與雲端，以及完整隱私這幾個字，但沒有在我讀的段落定義雲端請求會留下什麼。llama.cpp 的目標句同時包含本地與雲端硬體，指的是同一套程式能跑在不同機器，不是一個必選的帳號。LocalAI 寫伺服器、模型與檔案留在你的機器，後端映像是模型需要時才拉，所以第一次跑某個模型仍會下載。lms 的 link 命令是把這台機器提供給其他裝置上的代理，有確認步驟，也有跳過確認的旗標。若你的需求是資料不要離開這台電腦，link 的開啟與 Ollama 寫到的雲端都要先讀完再決定，不能只因為標題有本地就當作沒有對外路徑。
+
+硬體前提同樣不能抄來抄去。LocalAI 明確寫沒有顯示卡也能跑，有的話更快，並把廠牌列成一份清單。llama serve 的例子沒有顯示卡旗標。Ollama 的 run 例子也沒有。lms 載入模型時可以選擇最大顯示卡加速並跳過確認，那是可選旗標，不是四個工具的共同預設。第一次實驗請沿用各說明自己的命令，不要把 LocalAI 的 Gemma 檔名塞進 llama serve，也不要把 llama 的 Hugging Face 位址塞進 ollama run。模型名稱各自出現在各自的例子裡。Ollama 的例子是 gemma4，llama 的例子是一個小的 GGUF 位址，LocalAI 的 run 例子是另一個 Gemma 檔名並寫了下載大小，lms 的清單命令不綁一個檔名。把其中一個名字當成四個都能跑，會超出說明。連接埠也不相同：Ollama 的 curl 用 11434，LocalAI 的網頁用 8080，llama serve 與 lms server start 的連接埠不在我讀的那幾行裡，所以不補。第一次實驗只複製你選的那一份說明裡的命令。請再核對一次連接埠。四個許可也不完全相同：llama.cpp 徽章是 MIT，LocalAI 徽章是 MIT，Ollama 與 lms 的許可全文不在這次比較讀過的段落，不補成同一句。
+
+## 參考來源
+
+- https://github.com/ollama/ollama
+- https://github.com/ggml-org/llama.cpp
+- https://github.com/lmstudio-ai/lms
+- https://github.com/mudler/LocalAI
+', 'https://github.com/ollama/ollama', timestamptz '2026-12-15 14:10:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '橫向比較：vLLM、SGLang 與已進入維護模式的 TGI', '三個都是把模型做成服務。vLLM 與 SGLang 的說明仍在推新安裝。TGI 的說明第一句寫已進入維護模式，並建議改用 vLLM 或 SGLang。', '這篇比較三份伺服器說明：vLLM、SGLang，以及 Hugging Face 的 text-generation-inference。三者都能把權重變成可呼叫的服務，但說明書對「你還該不該用它當新專案」的態度不同。
+
+## 說明書的第一句
+
+vLLM 的標題是容易、快、便宜的語言模型服務。About 寫它是快速、好用的推論與服務函式庫，起源在柏克萊的實驗室，現在由很多機構維護。它列了高吞吐、與 Hugging Face 模型整合、多種平行、串流、結構化輸出、工具呼叫、OpenAI 相容伺服器，以及 Anthropic Messages 與 gRPC。硬體寫了 NVIDIA、AMD、Intel 與多種處理器，並用外掛涵蓋 TPU 等。安裝建議用 uv，命令是 uv pip install vllm，接著可下載預編核心以加快啟動。快速開始的其餘步驟指向文件，這次沒有打開那一頁，所以不補 serve 的完整旗標。
+
+SGLang 的標題是給大型語言、視覺語言與擴散模型的快速推論。正文寫它是開源推論框架，針對代理工作負載、大規模服務與強化學習抽樣做了最佳化。擴散引擎包含在同一個 Python 套件。許可徽章是 Apache 2.0。安裝可以拉 Docker 映像 lmsysorg/sglang:latest，或在已啟動的環境裡用 uv 安裝，並允許預發布版本。同一段寫這會拿到 PyTorch 在 PyPI 上的 CUDA 13.2 建置，而 SGLang 自己測試的是 CUDA 13.4，測試過的安裝命令在文件裡。啟動模型的命令也指向快速開始與 Cookbook，不在 README 的程式區塊裡。硬體表從資料中心卡寫到消費級卡、Jetson，以及 Apple Silicon 的連結。
+
+TGI 的 README 最上面是警告：專案進入維護模式，之後只收小錯誤修補、文件與輕量維護。它寫自己推動了讓最佳化引擎依賴 transformers 的模型架構，這個做法現在被下游採用，並建議改用 vLLM 與 SGLang，以及可互通的本地引擎如 llama.cpp 或 MLX。正文仍介紹它是 Rust、Python 與 gRPC 的文字生成伺服器，曾用於 Hugging Face 的聊天與推論端點。Docker 例子使用顯示卡、一吉位元組共享記憶體、把主機 8080 對到容器 80，映像標籤是 3.3.5，模型例子是 zephyr-7b-beta。請求打到本機的 generate_stream。AMD 的例子改用裝置旗標與另一個映像標籤。
+
+## 新專案該讀哪一份
+
+若你現在要開一個新的服務，TGI 的警告已經把讀者指向 vLLM 與 SGLang。那不是這篇的推測。維護模式仍接受小修補，所以既有部署不必在這篇裡被說成立刻不能用，但新的功能不該假設還會加進 TGI。vLLM 的說明把相容 API、工具呼叫與多種平行寫在功能清單，安裝是 Python 套件。SGLang 的說明把代理工作負載、擴散與多模態寫進定位，安裝可以是容器或 pip，並提醒 CUDA 小版本與測試環境不一致時要看文件。兩邊的實際啟動旗標這次都不在我讀完的程式區塊裡，上線前要打開它們各自的快速開始，不要把 TGI 的 docker run 套用到另外兩個映像。
+
+## 硬體與介面不要混用
+
+vLLM 寫 OpenAI 相容，另加 Anthropic Messages 與 gRPC。TGI 的例子是自己的 generate_stream 路徑，連接埠映射是 8080 對 80。SGLang 的 README 沒有在我讀的前段給出請求路徑。三個的 Docker 或顯示卡假設也不相同：TGI 的範例明確寫顯示卡與共享記憶體，vLLM 的安裝段是 pip，SGLang 同時給映像與 pip。消費級卡是否被點名，SGLang 的表有 RTX 系列與 Jetson，vLLM 的清單用廠牌與外掛描述，TGI 的 AMD 段點了 MI210 與 MI250。不要把一張表的型號抄到另一個專案。
+
+許可方面，SGLang 徽章是 Apache 2.0。vLLM 與 TGI 的許可全文這次沒有在比較段重讀，不改寫成同一句。這篇沒有跑吞吐測試，所以「快」只保留說明書的形容，不換成數字。TGI 建議的本地替代 llama.cpp 與 MLX 是另一篇本機工具的範圍，這裡只保留 TGI 自己寫出的名字。
+
+## 既有服務與新專案要分成兩種決定
+
+TGI 的警告放在檔案最上面，比 Docker 例子更該先讀。它說之後只收小修、文件與輕量維護，並點名 vLLM 與 SGLang 是建議改用的下游，另外也提到 llama.cpp 與 MLX 這類本地引擎。因此已經在跑 TGI 的人，可以繼續用文件裡的容器命令做既有模型，映像標籤、共享記憶體與連接埠映射都寫在那一節。新開的服務則不該把維護模式的專案當成還會加功能的上游。警告沒有說既有部署必須當天關閉，這篇也不補這句。
+
+vLLM 與 SGLang 都還在說明裡教你安裝，但安裝形態不完全相同。vLLM 這段是 Python 套件，並多一步下載預編核心。它的功能清單包含相容的聊天 API、另一家的訊息 API、遠端程序呼叫、工具呼叫與多種平行。SGLang 可以先拉容器，或在環境裡安裝並允許預發布套件，同時提醒你拿到的 PyTorch CUDA 小版本和他們測試的小版本不同，測試過的命令在文件。擴散與多模態被寫進同一個套件，代理工作負載被寫進定位句。兩邊都沒有在我讀完的程式區塊裡給出和 TGI 同形的 curl。所以比較介面時，只能說 vLLM 的清單寫了哪些協定，TGI 的例子打的是 generate_stream，SGLang 的請求路徑要另開快速開始。
+
+硬體表也不能橫向填空。SGLang 的表把資料中心卡、消費級卡與 Jetson 放在同一張 NVIDIA 列，並說支援範圍包含 TPU、NPU、CPU 與 Apple Silicon。vLLM 用廠牌與外掛描述，並說模型架構涵蓋解碼器、混合專家、混合注意力、多模態與嵌入。TGI 的 AMD 段只點了兩種 Instinct，並給了另一組裝置旗標與映像標籤。把某一家的型號寫成三家都能跑，會超出這三份說明。許可上 SGLang 徽章是 Apache 2.0。另外兩份的許可全文不在這次比較讀過的段落，不補。吞吐數字也不補，因為沒有跑測試。若只能記三句：新專案先看 TGI 已經把讀者指向另外兩家；vLLM 這段用 pip 並強調相容 API 與平行；SGLang 可以用容器或 pip，但 CUDA 小版本要對文件。三家的請求路徑只有 TGI 在我讀的區塊裡寫了 generate_stream。其餘兩家的啟動旗標留在它們的快速開始，這篇不發明。既有 TGI 部署可以繼續對照它自己的 Docker 例子，不必把別家的安裝命令套進去。維護模式的意思是小修還收、新功能不要假設還會加，不是這篇宣布它立刻不能用。選的時候先問這是新服務還是既有部署。新服務在 vLLM 與 SGLang 之間，再看你要的是說明裡已經點名的相容 API，還是同一個套件裡的擴散與多模態。既有部署就留在 TGI 自己的容器例子，不要為了比較把三個映像裝在同一台機器上互打。這篇沒有做那種互打。也沒有把三家的每秒輸出排成表。任何吞吐形容都只留在說明書原文，不換成比較結論。
+
+## 參考來源
+
+- https://github.com/vllm-project/vllm
+- https://github.com/sgl-project/sglang
+- https://github.com/huggingface/text-generation-inference
+', 'https://github.com/vllm-project/vllm', timestamptz '2026-12-15 14:15:00+00');
+
 COMMIT;
