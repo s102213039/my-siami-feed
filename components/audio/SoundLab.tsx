@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { SOUND_PRESET_LIST, type ToneStep } from '@/lib/audio/presets';
 import { SAMPLE_PRICE_SERIES, parseSeries, sonifySeries } from '@/lib/audio/sonify';
 import { useAudioEngine } from './useAudioEngine';
+import DrumGrid from './DrumGrid';
 import GenerativeMusic from './GenerativeMusic';
 import KeyboardSynth from './KeyboardSynth';
 import PanStage from './PanStage';
@@ -257,6 +258,7 @@ export default function SoundLab() {
         <GenerativeMusic />
         <SynthEditor />
         <KeyboardSynth />
+        <DrumGrid />
         <PanStage />
         <WavRecorder />
       </div>
