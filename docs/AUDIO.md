@@ -6,7 +6,7 @@ Siami Feed 的聲音都在瀏覽器裡產生。提示音、環境音、走勢、
 
 | 路徑 | 職責 |
 | --- | --- |
-| `lib/audio/engine.ts` | 單例引擎。延遲建立 `AudioContext`，管理主音量、試聽匯流排、環境音、分析器與循環播放。 |
+| `lib/audio/engine.ts` | 單例引擎。延遲建立 `AudioContext`，管理主音量、試聽匯流排、環境音、分析器、循環、旁白壓低、擊打、鍵盤音符、聲像與 WAV 錄音。 |
 | `lib/audio/settings.ts` | 存在 `localStorage` 的偏好，以及「能不能播自動提示」的判斷。 |
 | `lib/audio/presets.ts` | 九種 feed 提示音的合成參數。 |
 | `lib/audio/cues.ts` | 新貼文與金融漲跌該播哪一種提示。純函式。 |
@@ -16,12 +16,21 @@ Siami Feed 的聲音都在瀏覽器裡產生。提示音、環境音、走勢、
 | `lib/audio/mood.ts` | 用詞彙統計當天新聞情緒。純函式，不呼叫模型。 |
 | `lib/audio/generative.ts` | 把情緒與文章數量編成和弦、速度與節奏。純函式。 |
 | `lib/audio/patch.ts` | 合成器設定的範圍檢查、JSON 匯出與還原。 |
+| `lib/audio/wav.ts` | 把單聲道取樣編成 16-bit WAV。純函式。 |
+| `lib/audio/capture.ts` | 從目前輸出擷取最多兩分鐘的單聲道取樣。 |
+| `lib/audio/playlist.ts` | 朗讀佇列，以及環境音在朗讀時要降到多少。純函式。 |
+| `lib/audio/stage.ts` | 鍵盤音高與左右定位座標。純函式。 |
+| `lib/audio/drums.ts` | 16 步鼓組、速度與節拍器重音。純函式。 |
+| `lib/audio/studioNodes.ts` | 鼓聲、按住的音符與 `PannerNode`。給引擎呼叫。 |
 | `components/audio/FeedSounds.tsx` | 掛在全站布局末端。解鎖音訊、訂閱匯流排、渲染浮動開關。 |
 | `components/audio/SoundToggle.tsx` | 右下角的音效開關與音量，不屬於導覽列。 |
 | `components/audio/ListenArticle.tsx` | 文章卡片上的「聽新聞」。 |
 | `components/audio/SoundLab.tsx` | `/sound-lab` 的試聽、波形與走勢。 |
 | `components/audio/GenerativeMusic.tsx` | 讀今天的新聞並播放生成循環。 |
 | `components/audio/SynthEditor.tsx` | ADSR、波形、濾波器與 JSON 匯出。 |
+| `components/audio/KeyboardSynth.tsx` | 一個八度的鍵盤。按住發聲，放開停止。 |
+| `components/audio/PanStage.tsx` | 用 `PannerNode` 把聲音放在左右，或從一側掃到另一側。 |
+| `components/audio/WavRecorder.tsx` | 開始錄音，停止後下載 `siami-lab.wav`。 |
 | `tests/audio/` | 上面純函式的單元測試。 |
 
 ## 什麼時候會出聲
@@ -69,6 +78,8 @@ Siami Feed 的聲音都在瀏覽器裡產生。提示音、環境音、走勢、
 ## 聽新聞
 
 `ListenArticle` 用 `speechSynthesis` 朗讀標題加摘要，最長 500 字。語速限制在 0.6 到 1.6，畫面上的選項是 0.8、1、1.2、1.4。聲音優先順序是台灣中文、香港中文、其他中文；可指定 `voiceURI`。這個功能和音效靜音分開，沒按就不會念。
+
+朗讀開始或繼續時呼叫 `setNarrationDuck(true)`。環境音若開著，增益從 0.02 降到 0.004，偏好本身不關。暫停、停止、念完或離開卡片時恢復。後結束的舊朗讀不會把新的壓低關掉。feed 一次只處理正在念的那一篇，不會自動往下播佇列。
 
 ## 走勢 sonification
 
@@ -126,6 +137,18 @@ Siami Feed 的聲音都在瀏覽器裡產生。提示音、環境音、走勢、
 
 「匯出 JSON」下載 `siami-synth-patch.json`，內容與目前滑桿一致。「套用 JSON」只接受物件；陣列、空字串與壞掉的 JSON 會被拒絕，並保留原本的聲音。
 
+## 鍵盤、定位與錄音
+
+這三項都在 `/sound-lab`，走試聽匯流排，所以 feed 靜音時仍然聽得到。主音量滑桿仍作用在這條匯流排上。
+
+鍵盤是 C4 到 C5。白鍵對應 A S D F G H J K，黑鍵對應 W E T Y U。按住才響，放開呼叫 `endNote`。焦點在輸入框、文字區或下拉選單時，字母不會出聲。
+
+定位用 `PannerNode`，`HRTF`。滑桿是左右，範圍 -1 到 1；高度是 0，深度是 0.4。超出範圍會被夾回。「掃到另一側」會在約 1.4 秒內移到相反的一側。
+
+錄音從分析器後面的輸出擷取，混成單聲道，編成 16-bit WAV。停止後下載 `siami-lab.wav`。記憶體裡最多留兩分鐘（以 48 kHz 計）。沒有取樣時不下載。`ScriptProcessorNode` 負責擷取；之後若要更長的錄音，可改成 `AudioWorklet` 送出同一種取樣。
+
+`scheduleHit` 可以排 `kick`、`snare`、`hat`、`downbeat`、`beat`。實驗室頁面還沒有鼓組格子，鼓組資料與節拍器重音只在純函式裡。
+
 ## 測試
 
 ```bash
@@ -134,6 +157,6 @@ npm run lint
 npm run build
 ```
 
-`npm test` 跑 `tests/audio/*.test.ts`，使用 Node 內建測試與型別剝除，不啟動瀏覽器。測試涵蓋偏好、行情門檻、貼文分類、走勢、語音選擇、情緒、和弦節奏與合成器 JSON。Web Audio 與 `speechSynthesis` 本身需要在瀏覽器裡按一次才能聽。
+`npm test` 跑 `tests/audio/*.test.ts`，使用 Node 內建測試與型別剝除，不啟動瀏覽器。測試涵蓋偏好、行情門檻、貼文分類、走勢、語音選擇、情緒、和弦節奏、合成器 JSON、WAV 標頭、聲像、鍵盤音高、朗讀壓低與鼓組。Web Audio 與 `speechSynthesis` 本身需要在瀏覽器裡按一次才能聽。
 
 本機 `npm run build` 需要既有的 `NEXT_PUBLIC_SUPABASE_URL` 與 `NEXT_PUBLIC_SUPABASE_ANON_KEY`。沒有這兩個值時，`lib/supabase.ts` 在收集頁面資料時會失敗。這和音訊模組無關。
