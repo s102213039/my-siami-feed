@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" width="100%" height="100%" fill="none">
+  <title>金融市場空狀態</title>
+  <rect x="90" y="54" width="300" height="160" rx="28" stroke="var(--muted, currentColor)" stroke-width="1.75"/>
+  <path class="illo-dash" d="M140 134 H340" stroke="var(--cat-finance, #10B981)" stroke-width="1.75" stroke-linecap="round"/>
+</svg>

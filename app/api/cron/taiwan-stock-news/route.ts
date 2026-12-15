@@ -1,44 +1,40 @@
-import { NextResponse } from 'next/server';
+import { cronQuerySchema } from '@/lib/api/schemas';
+import { apiError, privateJson } from '@/lib/http/jsonResponse';
+import { isCronRequestAuthorized } from '@/lib/cron/authorize';
 import { runTaiwanStockNewsDigest } from '@/lib/news/taiwanStockNews';
 
+// Writes posts. A cached response would skip the digest or replay it.
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 function isAuthorized(request: Request) {
-  // Vercel Cron 排程會帶此 header；手動觸發可改用 Authorization: Bearer <CRON_SECRET>
-  if (request.headers.get('x-vercel-cron') === '1') {
-    return true;
-  }
-
-  const secret = process.env.CRON_SECRET?.trim();
-
-  if (!secret) {
-    return process.env.NODE_ENV !== 'production';
-  }
-
-  const authorization = request.headers.get('authorization')?.trim();
-  return authorization === `Bearer ${secret}` || authorization === secret;
+  return isCronRequestAuthorized(request.headers);
 }
 
 export async function GET(request: Request) {
   if (!isAuthorized(request)) {
-    return NextResponse.json(
-      { error: 'Unauthorized cron request or missing CRON_SECRET.' },
-      { status: 401 }
+    return apiError(
+      'GET /api/cron/taiwan-stock-news',
+      'UNAUTHORIZED',
+      'Unauthorized cron request or missing CRON_SECRET.',
+      401,
     );
   }
 
-  const { searchParams } = new URL(request.url);
-  const dryRun = searchParams.get('dryRun') === '1';
+  const parsedQuery = cronQuerySchema.safeParse({
+    dryRun: new URL(request.url).searchParams.get('dryRun'),
+  });
+  if (!parsedQuery.success) {
+    return apiError('GET /api/cron/taiwan-stock-news', 'VALIDATION', 'Invalid cron query', 400);
+  }
+  const { dryRun } = parsedQuery.data;
 
   try {
     const result = await runTaiwanStockNewsDigest(dryRun);
-    return NextResponse.json(result);
+    return privateJson(result);
   } catch (error) {
-    console.error('Taiwan stock news cron failed:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Cron failed' },
-      { status: 500 }
-    );
+    return apiError('GET /api/cron/taiwan-stock-news', 'CRON_FAILED', 'Cron failed', 500, {
+      detail: error,
+    });
   }
 }

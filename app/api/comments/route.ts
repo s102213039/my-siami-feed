@@ -1,33 +1,18 @@
-import { NextResponse } from 'next/server';
+import { commentListQuerySchema, commentPostSchema } from '@/lib/api/schemas';
+import { clientAddress } from '@/lib/http/clientAddress';
+import { apiError, privateJson } from '@/lib/http/jsonResponse';
 import { fetchMarketQuote, generateCommentReply } from '@/lib/ai/commentReply';
-import { createServerSupabaseClient } from '@/lib/supabase';
-import type { Comment, Post, SupabasePostRow } from '@/lib/types';
+import { COMMENT_PAGE_SIZE, readCommentOffset } from '@/lib/comments/paging';
+import { COMMENT_POST_LIMIT } from '@/lib/comments/rateLimit';
+import { allowRateLimit } from '@/lib/comments/sharedRateLimit';
+import { isComment, formatPostRow } from '@/lib/posts/rows';
+import { createServerSupabaseClient } from '@/lib/supabase-server';
+import { cleanText } from '@/lib/text/cleanText';
+import { isUuid } from '@/lib/text/isUuid';
+import type { Post } from '@/lib/types';
 
+// New comments show up immediately. Do not cache either method.
 export const dynamic = 'force-dynamic';
-
-function cleanText(value: unknown, maxLength: number) {
-  if (typeof value !== 'string') return '';
-  return value.replace(/\s+/g, ' ').trim().slice(0, maxLength);
-}
-
-function formatPost(row: SupabasePostRow): Post {
-  const category = Array.isArray(row.categories) ? row.categories[0] : row.categories;
-
-  return {
-    id: row.id,
-    category_id: row.category_id || undefined,
-    title: row.title,
-    summary: row.summary,
-    content: row.content || undefined,
-    detail: row.detail || undefined,
-    type: row.type,
-    category_name: category?.name || '未分類',
-    category_color: category?.color_code || '#94a3b8',
-    created_at: row.created_at,
-    source_url: row.source_url || undefined,
-    image_url: row.image_url || undefined,
-  };
-}
 
 async function generateReply(post: Post, comment: string) {
   const marketQuote = await fetchMarketQuote(comment).catch((error) => {
@@ -40,42 +25,81 @@ async function generateReply(post: Post, comment: string) {
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const postId = cleanText(searchParams.get('postId'), 80);
-
-  if (!postId) {
-    return NextResponse.json({ error: 'postId is required' }, { status: 400 });
+  const parsedQuery = commentListQuerySchema.safeParse({
+    postId: searchParams.get('postId'),
+    offset: searchParams.get('offset'),
+  });
+  if (!parsedQuery.success) {
+    return apiError('GET /api/comments', 'VALIDATION', 'postId is required', 400);
   }
 
+  const postId = cleanText(parsedQuery.data.postId, 80);
+
+  if (!isUuid(postId)) {
+    return apiError('GET /api/comments', 'VALIDATION', 'postId is required', 400);
+  }
+
+  const offset = readCommentOffset(parsedQuery.data.offset);
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from('comments')
     .select('id,post_id,author_name,body,ai_reply,created_at')
     .eq('post_id', postId)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true })
+    .range(offset, offset + COMMENT_PAGE_SIZE);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiError('GET /api/comments', 'COMMENT_LIST_FAILED', 'Failed to load comments', 500, {
+      detail: error,
+    });
   }
 
-  return NextResponse.json({ comments: (data ?? []) as Comment[] });
+  const rows = (data ?? []).filter(isComment);
+  const hasMore = rows.length > COMMENT_PAGE_SIZE;
+
+  return privateJson({
+    comments: rows.slice(0, COMMENT_PAGE_SIZE),
+    hasMore,
+  });
 }
 
 export async function POST(request: Request) {
-  const payload = await request.json().catch(() => null) as {
-    postId?: unknown;
-    authorName?: unknown;
-    body?: unknown;
-  } | null;
+  const contentType = request.headers.get('content-type') ?? '';
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return apiError('POST /api/comments', 'UNSUPPORTED_MEDIA', 'Content-Type must be application/json', 415);
+  }
 
-  const postId = cleanText(payload?.postId, 80);
-  const authorName = cleanText(payload?.authorName, 40) || '匿名訪客';
-  const body = cleanText(payload?.body, 1000);
+  const rawBody = await request.text();
+  if (rawBody.length > 8_000) {
+    return apiError('POST /api/comments', 'PAYLOAD_TOO_LARGE', 'Request body is too large', 413);
+  }
 
-  if (!postId || body.length < 2) {
-    return NextResponse.json(
-      { error: 'postId and a comment body are required' },
-      { status: 400 }
-    );
+  const payload = (() => {
+    try {
+      return JSON.parse(rawBody) as unknown;
+    } catch {
+      return null;
+    }
+  })();
+  const parsedBody = commentPostSchema.safeParse(payload);
+  if (!parsedBody.success) {
+    return apiError('POST /api/comments', 'VALIDATION', 'postId and a comment body are required', 400);
+  }
+
+  const postId = cleanText(parsedBody.data.postId, 80);
+  const authorName = cleanText(parsedBody.data.authorName, 40) || '匿名訪客';
+  const body = cleanText(parsedBody.data.body, 1000);
+
+  if (!isUuid(postId) || body.length < 2) {
+    return apiError('POST /api/comments', 'VALIDATION', 'postId and a comment body are required', 400);
+  }
+
+  const caller = clientAddress(request.headers);
+
+  if (!await allowRateLimit({ bucket: 'comment', key: caller, limit: COMMENT_POST_LIMIT })) {
+    return apiError('POST /api/comments', 'RATE_LIMITED', 'Too many comments', 429, {
+      headers: { 'Retry-After': '60' },
+    });
   }
 
   const supabase = createServerSupabaseClient();
@@ -91,7 +115,6 @@ export async function POST(request: Request) {
       type,
       created_at,
       source_url,
-      image_url,
       categories (
         name,
         color_code
@@ -101,13 +124,21 @@ export async function POST(request: Request) {
     .single();
 
   if (postError || !postData) {
-    return NextResponse.json(
-      { error: postError?.message || 'Post not found' },
-      { status: 404 }
+    const missing = !postData && postError?.code === 'PGRST116';
+    return apiError(
+      'POST /api/comments',
+      missing ? 'NOT_FOUND' : 'POST_LOOKUP_FAILED',
+      missing ? 'Post not found' : 'Failed to load post',
+      missing ? 404 : 500,
+      { detail: postError },
     );
   }
 
-  const post = formatPost(postData as SupabasePostRow);
+  const post = formatPostRow(postData);
+  if (!post) {
+    return apiError('POST /api/comments', 'NOT_FOUND', 'Post not found', 404);
+  }
+
   const aiReply = await generateReply(post, body);
   const { data: comment, error: insertError } = await supabase
     .from('comments')
@@ -120,9 +151,11 @@ export async function POST(request: Request) {
     .select('id,post_id,author_name,body,ai_reply,created_at')
     .single();
 
-  if (insertError) {
-    return NextResponse.json({ error: insertError.message }, { status: 500 });
+  if (insertError || !isComment(comment)) {
+    return apiError('POST /api/comments', 'COMMENT_SAVE_FAILED', 'Failed to save comment', 500, {
+      detail: insertError,
+    });
   }
 
-  return NextResponse.json({ comment: comment as Comment }, { status: 201 });
+  return privateJson({ comment }, 201);
 }

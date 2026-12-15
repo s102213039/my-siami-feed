@@ -17,6 +17,7 @@ function parseBlocks(source: string): Block[] {
 
   while (index < lines.length) {
     const line = lines[index];
+    if (line === undefined) break;
 
     if (!line.trim()) {
       index += 1;
@@ -24,7 +25,7 @@ function parseBlocks(source: string): Block[] {
     }
 
     const heading = /^(#{2,3})\s+(.+)$/.exec(line);
-    if (heading) {
+    if (heading && heading[1] && heading[2]) {
       blocks.push({
         type: 'heading',
         level: heading[1].length === 2 ? 2 : 3,
@@ -36,8 +37,10 @@ function parseBlocks(source: string): Block[] {
 
     if (line.startsWith('> ')) {
       const quote: string[] = [];
-      while (index < lines.length && lines[index].startsWith('> ')) {
-        quote.push(lines[index].slice(2).trim());
+      while (index < lines.length) {
+        const current = lines[index];
+        if (!current || !current.startsWith('> ')) break;
+        quote.push(current.slice(2).trim());
         index += 1;
       }
       blocks.push({ type: 'quote', text: quote.join(' ') });
@@ -46,8 +49,10 @@ function parseBlocks(source: string): Block[] {
 
     if (/^[-*] /.test(line)) {
       const items: string[] = [];
-      while (index < lines.length && /^[-*] /.test(lines[index])) {
-        items.push(lines[index].slice(2).trim());
+      while (index < lines.length) {
+        const current = lines[index];
+        if (!current || !/^[-*] /.test(current)) break;
+        items.push(current.slice(2).trim());
         index += 1;
       }
       blocks.push({ type: 'list', ordered: false, items });
@@ -56,8 +61,10 @@ function parseBlocks(source: string): Block[] {
 
     if (/^\d+\. /.test(line)) {
       const items: string[] = [];
-      while (index < lines.length && /^\d+\. /.test(lines[index])) {
-        items.push(lines[index].replace(/^\d+\. /, '').trim());
+      while (index < lines.length) {
+        const current = lines[index];
+        if (!current || !/^\d+\. /.test(current)) break;
+        items.push(current.replace(/^\d+\. /, '').trim());
         index += 1;
       }
       blocks.push({ type: 'list', ordered: true, items });
@@ -65,12 +72,10 @@ function parseBlocks(source: string): Block[] {
     }
 
     const paragraph: string[] = [];
-    while (
-      index < lines.length
-      && lines[index].trim()
-      && !/^(#{2,3}\s|[-*] |\d+\. |> )/.test(lines[index])
-    ) {
-      paragraph.push(lines[index].trim());
+    while (index < lines.length) {
+      const current = lines[index];
+      if (!current || !current.trim() || /^(#{2,3}\s|[-*] |\d+\. |> )/.test(current)) break;
+      paragraph.push(current.trim());
       index += 1;
     }
     blocks.push({ type: 'paragraph', text: paragraph.join(' ') });

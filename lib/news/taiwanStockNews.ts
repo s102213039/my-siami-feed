@@ -1,33 +1,15 @@
 import { generateText } from 'ai';
 import { google } from '@ai-sdk/google';
-import { XMLParser } from 'fast-xml-parser';
-import { createServerSupabaseClient } from '@/lib/supabase';
-
-type FeedSource = {
-  name: string;
-  url: string;
-  baseUrl?: string;
-  limit?: number;
-  isHermesLegacy?: boolean;
-};
-
-type FeedItem = {
-  sourceName: string;
-  title: string;
-  sourceUrl: string;
-  rawContent: string;
-  publishedAt?: string;
-  score: number;
-  isHermesLegacy?: boolean;
-};
-
-type PreparedPost = {
-  title: string;
-  summary: string;
-  content: string;
-  detail: string;
-  source_url: string;
-};
+import { createServerSupabaseClient } from '@/lib/supabase-server';
+import {
+  buildFallbackPost,
+  parseFeed,
+  parseGeminiDigest,
+  prepareGeminiPosts,
+  type FeedItem,
+  type FeedSource,
+  type PreparedPost,
+} from '@/lib/news/rss';
 
 type DigestResult = {
   inserted: number;
@@ -42,11 +24,6 @@ type DigestResult = {
 const MAX_NEWS_ITEMS = 15;
 const MIN_TARGET_ITEMS = 5;
 const FINANCE_CATEGORY_SLUG = 'finance';
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  parseTagValue: false,
-  trimValues: true,
-});
 
 const SOURCES: FeedSource[] = [
   {
@@ -65,93 +42,6 @@ const SOURCES: FeedSource[] = [
     url: `https://news.google.com/rss/search?q=${encodeURIComponent('台股 OR 台積電 OR 半導體 OR 航運 OR ETF OR 匯率 OR 利率 when:1d')}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant`,
   },
 ];
-
-const KEYWORD_WEIGHTS: Array<[RegExp, number]> = [
-  [/股票|股市|股價|台股|臺股|加權指數|大盤|finance/i, 5],
-  [/台積電|臺積電|TSMC|半導體|晶片|先進製程/i, 5],
-  [/國際股市|美股|那斯達克|道瓊|標普|費半|日股|港股/i, 4],
-  [/總經|通膨|CPI|PCE|非農|央行|Fed|聯準會|利率|降息|升息/i, 4],
-  [/匯率|新台幣|美元|日圓|外資/i, 3],
-  [/供應鏈|AI|伺服器|輝達|NVIDIA|蘋果|Apple/i, 3],
-  [/航運|長榮|陽明|萬海|運價/i, 3],
-  [/ETF|0050|高股息|債券/i, 3],
-  [/上市|證交所|櫃買|重大訊息/i, 2],
-];
-
-function asArray<T>(value: T | T[] | undefined): T[] {
-  if (!value) return [];
-  return Array.isArray(value) ? value : [value];
-}
-
-function normalizeWhitespace(value: string) {
-  return value.replace(/\s+/g, ' ').trim();
-}
-
-function stripHtml(value: string) {
-  return normalizeWhitespace(
-    value
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&#xD;/g, ' ')
-  );
-}
-
-function getString(value: unknown) {
-  return typeof value === 'string' ? value : '';
-}
-
-function toAbsoluteUrl(link: string, baseUrl?: string) {
-  if (!link) return '';
-  try {
-    return new URL(link, baseUrl).toString();
-  } catch {
-    return link;
-  }
-}
-
-function scoreItem(title: string, content: string) {
-  const searchable = `${title} ${content}`;
-  return KEYWORD_WEIGHTS.reduce((score, [pattern, weight]) => {
-    return pattern.test(searchable) ? score + weight : score;
-  }, 0);
-}
-
-function parseFeed(xml: string, source: FeedSource): FeedItem[] {
-  const parsed = parser.parse(xml) as {
-    rss?: {
-      channel?: {
-        item?: unknown | unknown[];
-      };
-    };
-  };
-
-  return asArray(parsed.rss?.channel?.item)
-    .map((item) => item as Record<string, unknown>)
-    .map((item) => {
-      const title = stripHtml(getString(item.title));
-      const rawContent = stripHtml(
-        getString(item['content:encoded']) || getString(item.description)
-      );
-      const sourceUrl = toAbsoluteUrl(
-        getString(item.link) || getString(item.guid),
-        source.baseUrl
-      );
-      const publishedAt = getString(item.pubDate) || getString(item['dc:date']);
-
-      return {
-        sourceName: source.name,
-        title,
-        sourceUrl,
-        rawContent,
-        publishedAt,
-        score: scoreItem(title, rawContent),
-        isHermesLegacy: source.isHermesLegacy,
-      };
-    })
-    .filter((item) =>
-      item.title && item.sourceUrl && (item.isHermesLegacy || item.score > 0)
-    );
-}
 
 async function fetchFeed(source: FeedSource) {
   const response = await fetch(source.url, {
@@ -195,28 +85,6 @@ async function collectCandidates() {
   return [...hermesLegacyItems, ...marketItems].slice(0, MAX_NEWS_ITEMS);
 }
 
-function buildFallbackPost(item: FeedItem): PreparedPost {
-  const base = normalizeWhitespace(item.rawContent || item.title);
-  // summary：短一句，方便列表與搜尋
-  const summary = base.slice(0, 160) || item.title;
-  // detail：給使用者看的「簡短總結」，說明為什麼可能影響台股
-  const detailLines = [
-    base.slice(0, 360),
-    '（完整內容請點擊來源閱讀）',
-  ].filter(Boolean);
-  const detail = detailLines.join(' ');
-  // content：給 AI 或後續用途的同一份說明文字
-  const content = detail;
-
-  return {
-    title: item.title.slice(0, 120),
-    summary,
-    content,
-    detail,
-    source_url: item.sourceUrl,
-  };
-}
-
 async function buildGeminiPosts(items: FeedItem[]) {
   if (
     process.env.NEWS_DIGEST_USE_AI !== 'true'
@@ -245,35 +113,7 @@ async function buildGeminiPosts(items: FeedItem[]) {
     temperature: 0.2,
   });
 
-  const json = result.text.replace(/^```json|```$/g, '').trim();
-  const parsed = JSON.parse(json) as Array<{
-    title: string;
-    summary: string;
-    content: string;
-    source_url: string;
-  }>;
-
-  const prepared: PreparedPost[] = parsed
-    .filter((item) => item.title && item.summary && item.content && item.source_url)
-    .slice(0, MAX_NEWS_ITEMS)
-    .map((item) => {
-      const base = normalizeWhitespace(item.content);
-      const detailLines = [
-        base.slice(0, 360),
-        '（完整內容請點擊來源閱讀）',
-      ].filter(Boolean);
-      const detail = detailLines.join(' ');
-
-      return {
-        title: item.title.slice(0, 120),
-        summary: item.summary,
-        content: detail,
-        detail,
-        source_url: item.source_url,
-      };
-    });
-
-  return prepared;
+  return prepareGeminiPosts(parseGeminiDigest(result.text), MAX_NEWS_ITEMS);
 }
 
 async function getFinanceCategoryId() {
@@ -284,11 +124,12 @@ async function getFinanceCategoryId() {
     .eq('slug', FINANCE_CATEGORY_SLUG)
     .single();
 
-  if (error || !category) {
-    throw new Error(error?.message || 'Finance category not found');
+  if (error || typeof category?.id !== 'string') {
+    console.error('Finance category lookup failed:', error);
+    throw new Error('Finance category not found');
   }
 
-  return category.id as string;
+  return category.id;
 }
 
 async function filterExisting(posts: PreparedPost[]) {
