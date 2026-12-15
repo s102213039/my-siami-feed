@@ -376,4 +376,67 @@ def kernel_function(
 引數不合法時多半把錯誤寫回對話並回傳 None。clone 淺拷貝 services 與 callable，改共用 client 會影響原 Kernel。from_directory 只到一層。instructions 當 prompt 渲染，與 prompt_template_config 衝突時採用範本。autogen-agentchat 排除 Python 3.14 與部分 Windows。
 ', 'https://github.com/microsoft/semantic-kernel', timestamptz '2026-12-15 14:25:00+00');
 
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'CAMEL 角色社會的逐步對話與任務分工', 'CAMEL 以 ChatAgent.step 與 BaseMessage 驅動 RolePlaying，使用者代理先接話再交回助理，Workforce 再分派多個 worker。', '## 架構
+
+CAMEL 版本 0.2.91a7，授權 Apache-2.0。README 要求代理靠資料與環境演化、協調撐大規模、記憶跨步保留，程式可當提示。任務自動化對應 RolePlaying 與 Workforce；世界模擬的 Oasis 在另一個儲存庫。
+
+BaseAgent 只定 reset 與 step，ChatAgent 另有 astep。BaseMessage 把 role_name 與 RoleType 分開，後者含 assistant、user、system、critic、embodiment、default，並可帶圖片、影片與 reasoning_content。to_openai_message 才按後端角色轉字典。ChatAgent.step 一律以 USER 寫入記憶，字串會先變成 User 訊息，角色名仍留在物件上。
+
+RolePlaying 一對一，預設 AI_SOCIETY、會細化任務、不跑規劃、不開批評者。Workforce 內部有協調者、任務規劃者，以及失敗後才新增的 worker。societies 只匯出這兩個類別。
+
+## 核心模組
+
+入口匯出 ChatAgent、TaskSpecifyAgent、TaskPlannerAgent、TaskCreationAgent、TaskPrioritizationAgent、CriticAgent，以及 RoleAssignmentAgent、SearchAgent、KnowledgeGraphAgent、MCPAgent、RepoAgent。這條路徑讀到 ChatAgent、TaskSpecifyAgent、TaskPlannerAgent 與 CriticAgent。
+
+未傳 model 時走 ModelFactory.create，DEFAULT 缺省為 openai 與 gpt-4.1-mini-2025-04-14。多後端由 ModelManager 以 round_robin 輪替。記憶是 ChatHistoryMemory 配 ScoreBasedContextCreator。summarize_threshold 簽名預設 50，超過 token 上限五成就摘要；summary_window_ratio 預設 0.6，再超過上限則 max_tokens_exceeded。
+
+內部工具在同一步執行，外部工具交回呼叫端。未滿足 response_terminators 時寫入 Please continue. 再問。stop_event 的結束原因是 termination_triggered。from_sharegpt 只把單一 Hermes 工具呼叫改成 FunctionCallingMessage。程式圍欄沒合上時，extract_text_and_code_prompts 丟 ValueError。
+
+TaskSpecifyAgent 的系統訊息是 You can make a task more specific.，word_limit 預設 50。run 先 reset 再 step，並換掉 task_prompt。AI_SOCIETY 與 MISALIGNMENT 會把角色名放進 meta。系統訊息來自 SystemMessageGenerator.from_dicts。現成雙代理的 system_message 不能是 None。
+
+RolePlaying.step 先把助理訊息交給使用者代理，收成一則再交給助理代理，回傳順序是助理、使用者。使用者終止時，助理側是空列表且 terminated 為 False。init_chat 會 reset，預設開場是 Now start to give me instructions one by one. Only reply with Instruction and Input.。多候選只有批評者開啟才合法；角色名 human 用 Human，否則 CriticAgent 以 improving the task performance 挑選，兩次失敗後 random.choice。Workforce 共享記憶預設關閉，不含 RolePlayingWorker 與巢狀 Workforce。文件寫等待 600 秒，失敗三次後寬限 15 秒。
+
+## 關鍵程式
+
+camel/societies/role_playing.py
+
+```python
+        user_response = self.user_agent.step(assistant_msg)
+        if user_response.terminated or user_response.msgs is None:
+            return (
+                ChatAgentResponse(msgs=[], terminated=False, info={}),
+                ChatAgentResponse(
+                    msgs=[],
+                    terminated=user_response.terminated,
+                    info=user_response.info,
+                ),
+            )
+        user_msg = self._reduce_message_options(user_response.msgs)
+```
+
+camel/messages/base.py
+
+```python
+    role_name: str
+    role_type: RoleType
+    meta_dict: Optional[Dict[str, Any]]
+    content: str
+
+    video_bytes: Optional[bytes] = None
+    image_list: Optional[List[Union[Image.Image, str]]] = None
+    image_detail: Literal["auto", "low", "high"] = "auto"
+    video_detail: Literal["auto", "low", "high"] = "auto"
+    parsed: Optional[Union[BaseModel, dict]] = None
+    reasoning_content: Optional[str] = None
+```
+
+## 適用情境
+
+適合兩個具名角色互相下指令。AI_SOCIETY 會把角色名寫進任務細化與系統訊息。README 列出 Hugging Face 上的合成對話：AI Society、Code、Math、Physics、Chemistry、Biology。要拆程式塊時用 extract_text_and_code_prompts。內部工具在一步內執行，外部工具交回呼叫端。超過一對時用 Workforce 分派、拆解、重試或動態加 worker。快速開始是 ModelFactory、ChatAgent 與 SearchToolkit.search_duckduckgo，並設定 OPENAI_API_KEY。
+
+## 限制
+
+RolePlaying 只有一對代理。README 寫的一百萬代理沒有出現在 step 或 _step_impl。Workforce 的共享記憶不含角色扮演 worker 與巢狀社會。文件仍寫預設 GPT_4O_MINI，未傳 model 時走 ModelType.DEFAULT。summarize_threshold 文件寫 None、簽名是 50，一般建構會把原文收成摘要。批評者失敗後隨機選項。ShareGPT 轉換只處理單一工具呼叫。未閉合圍欄會丟錯。逾時時對執行中的 future 呼叫 cancel，沒有檢查是否生效。版本號帶 a7。
+', 'https://github.com/camel-ai/camel', timestamptz '2026-12-15 14:30:00+00');
+
 COMMIT;
