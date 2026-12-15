@@ -56,7 +56,7 @@ export default function XFeedToolbar({
               : '尚無更新時間。外部排程約每 30 分鐘寫入一次。'}
             {live ? ' 即時更新已連線。' : ' 即時更新未連線。'}
           </p>
-          <p className="mt-1 text-xs text-zinc-500">鍵盤：j、k 移動，Enter 展開，/ 搜尋</p>
+          <p className="mt-1 text-xs text-zinc-500">鍵盤：j、k 移動，o 開啟，s 收藏，? 說明</p>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="排序">
           {([
