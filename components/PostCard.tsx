@@ -1,6 +1,9 @@
-import React from 'react';
+"use client";
+
+import React, { useId } from 'react';
 import { Clock, ExternalLink, MessageCircle } from 'lucide-react';
 import MarkdownContent from '@/components/MarkdownContent';
+import { getContrastingTextColor } from '@/lib/a11y/contrast';
 
 interface PostCardProps {
     title: string;
@@ -41,6 +44,8 @@ export default function PostCard({
     onToggle,
     children,
 }: PostCardProps) {
+    const headingId = useId();
+    const discussionId = useId();
     const typeLabel = type === 'news' ? '新聞' : '留言';
     const detailContent = detail?.trim();
     const insightContent = content?.trim();
@@ -51,24 +56,36 @@ export default function PostCard({
     );
 
     return (
-        <div className="group relative rounded-2xl border border-[#2a201c] bg-[#1b1715] p-6 shadow-[0_18px_60px_rgba(0,0,0,0.24)] transition-all hover:border-[#ff7447]/50 hover:bg-[#211b18] mb-4">
+        <article
+            aria-labelledby={headingId}
+            className="group relative rounded-2xl border border-[#2a201c] bg-[#1b1715] p-6 shadow-[0_18px_60px_rgba(0,0,0,0.24)] transition-all hover:border-[#ff7447]/50 hover:bg-[#211b18] mb-4"
+        >
             <div className="flex items-center gap-2 mb-3">
                 <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-medium text-white"
-                    style={{ backgroundColor: categoryColor }}
+                    className="px-2 py-0.5 rounded-full text-[10px] font-medium"
+                    style={{
+                        backgroundColor: categoryColor,
+                        color: getContrastingTextColor(categoryColor),
+                    }}
                 >
                     {categoryName}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-[#2b2420] text-[10px] font-medium text-[#ffb199]">
                     {typeLabel}
                 </span>
-                <span className="flex items-center gap-1 text-xs text-zinc-500">
-                    <Clock size={12} />
+                <time
+                    dateTime={createdAt}
+                    className="flex items-center gap-1 text-xs text-zinc-400"
+                >
+                    <Clock size={12} aria-hidden="true" />
                     {new Date(createdAt).toLocaleDateString()}
-                </span>
+                </time>
             </div>
 
-            <h3 className="mb-2 text-xl font-semibold text-zinc-50 transition-colors group-hover:text-[#ff7447]">
+            <h3
+                id={headingId}
+                className="mb-2 text-xl font-semibold text-zinc-50 transition-colors group-hover:text-[#ff7447]"
+            >
                 {title}
             </h3>
 
@@ -113,9 +130,11 @@ export default function PostCard({
                 <button
                     type="button"
                     onClick={onToggle}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-[#ff7447]"
+                    aria-expanded={isExpanded}
+                    aria-controls={discussionId}
+                    className="inline-flex items-center gap-1 rounded text-xs font-medium text-zinc-400 hover:text-[#ff7447] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7447]"
                 >
-                    <MessageCircle size={14} />
+                    <MessageCircle size={14} aria-hidden="true" />
                     {isExpanded ? '收合討論' : `展開討論 (${commentCount})`}
                 </button>
 
@@ -124,19 +143,20 @@ export default function PostCard({
                         href={sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#ff7447] hover:underline"
+                        aria-label={`閱讀來源：${title}（另開新視窗）`}
+                        className="inline-flex items-center gap-1 rounded text-xs font-medium text-[#ff7447] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff7447]"
                     >
                         閱讀來源
-                        <ExternalLink size={12} />
+                        <ExternalLink size={12} aria-hidden="true" />
                     </a>
                 )}
             </div>
 
             {isExpanded && children && (
-                <div className="mt-5 border-t border-[#2a201c] pt-5">
+                <div id={discussionId} className="mt-5 border-t border-[#2a201c] pt-5">
                     {children}
                 </div>
             )}
-        </div>
+        </article>
     );
 }
