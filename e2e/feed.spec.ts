@@ -156,3 +156,27 @@ test.describe('行動版鍵盤', () => {
     await expect(page.getByLabel('留言內容')).toBeVisible();
   });
 });
+
+test('頁面與 realtime 沒有 CSP 錯誤', async ({ page }) => {
+  const violations: string[] = [];
+  await page.addInitScript(() => {
+    window.addEventListener('securitypolicyviolation', (event) => {
+      console.error(`CSP_VIOLATION ${event.violatedDirective} ${event.blockedURI}`);
+    });
+  });
+  page.on('console', (message) => {
+    const text = message.text();
+    if (text.includes('CSP_VIOLATION') || /content security policy/i.test(text)) {
+      violations.push(text);
+    }
+  });
+  const sockets: string[] = [];
+  page.on('websocket', (socket) => {
+    sockets.push(socket.url());
+  });
+
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: '台積電法說重點' })).toBeVisible();
+  await expect.poll(() => sockets.some((url) => url.includes('/realtime/'))).toBe(true);
+  expect(violations).toEqual([]);
+});
