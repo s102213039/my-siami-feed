@@ -54,6 +54,14 @@ Realtime 訂閱 `public.x_posts`。新的或更新的貼文若符合目前篩選
 - 圖片與連結預覽：`lib/x/preview.mjs` 從內文和 `url` 取出 http(s) 網址。結尾是 png、jpg、gif、webp 的當成圖片，其餘當成連結。不抓遠端網頁，也不讀 Open Graph。
 - 匯出 Markdown：`lib/x/exportFeed.mjs` 把目前已載入、且符合篩選的貼文組成一份 Markdown 並下載。若還有下一頁，檔案只含已載入的部分。
 
+## 分類、精選與作者榜
+
+分類在瀏覽器完成，不寫回資料庫。`lib/x/classify.mjs` 依關鍵字把貼文分成模型發佈、開發工具、研究、產業新聞、中文圈，對不上的是其他。即時 X 的分類按鈕只過濾已經載入的貼文。
+
+今日精選另查過去 24 小時、`hot_score` 最高的貼文，再用 `selectDailyHighlights` 留下最多 10 則 `kind = post`。這次查詢只用 anon select。
+
+作者排行在 `/authors`。`rankAuthors` 把相同帳號的貼文數、熱度與喜歡加總。頁面最多讀 500 則貼文，只讀。
+
 ## 鍵盤與載入狀態
 
 貼文區可以取得焦點。`j` 或向下鍵選下一則，`k` 或向上鍵選上一則，Enter 展開或收合，`/` 把焦點放進搜尋框。焦點在輸入框、選單或按鈕上時，這些鍵保持原有行為。

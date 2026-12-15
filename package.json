@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/x-posts.test.mjs tests/x-topics.test.mjs tests/ingest-mock.test.mjs"
+    "test": "node --test tests/x-posts.test.mjs tests/x-topics.test.mjs tests/ingest-mock.test.mjs tests/x-classify.test.mjs tests/x-digest.test.mjs tests/x-authors.test.mjs tests/x-round4.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.75",

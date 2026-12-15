@@ -3,9 +3,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { XPost } from '@/lib/types';
+import XDailyDigest from '@/components/XDailyDigest';
 import XPostCard from '@/components/XPostCard';
 import XFeedToolbar from '@/components/XFeedToolbar';
 import XTopicSidebar, { XFeedSkeleton } from '@/components/XTopicSidebar';
+import { POST_CATEGORIES, classifyPost } from '@/lib/x/classify.mjs';
+import { selectDailyHighlights } from '@/lib/x/dailyDigest.mjs';
 import { postsToMarkdown } from '@/lib/x/exportFeed.mjs';
 import {
   addedPostCount,
@@ -17,6 +20,7 @@ import {
   takePage,
 } from '@/lib/x/feedQuery.mjs';
 import { FOLLOW_STORAGE_KEY, parseFollowed, toggleFollowed, isFollowed } from '@/lib/x/followed.mjs';
+import { dedupePosts, mapDbPost } from '@/lib/x/mapDbPost';
 
 type XSort = 'latest' | 'hot';
 type XRange = '24h' | '7d' | 'all';
@@ -28,53 +32,7 @@ interface FeedFilters {
   sort: XSort;
 }
 
-const POST_COLUMNS = `
-  id, kind, parent_id, author_username, author_name, author_avatar_url,
-  text, url, created_at, like_count, repost_count, reply_count,
-  quote_count, view_count, topic, hot_score, fetched_at
-`;
-
-function asCount(value: unknown) {
-  const number = Number(value ?? 0);
-  return Number.isFinite(number) ? number : 0;
-}
-
-function asOptionalNumber(value: unknown) {
-  if (value == null || value === '') return null;
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
-}
-
-function mapRow(row: Record<string, unknown>): XPost {
-  return {
-    id: String(row.id ?? ''),
-    kind: row.kind === 'reply' ? 'reply' : 'post',
-    parent_id: row.parent_id ? String(row.parent_id) : null,
-    author_username: row.author_username ? String(row.author_username) : null,
-    author_name: row.author_name ? String(row.author_name) : null,
-    author_avatar_url: row.author_avatar_url ? String(row.author_avatar_url) : null,
-    text: String(row.text ?? ''),
-    url: row.url ? String(row.url) : null,
-    created_at: row.created_at ? String(row.created_at) : null,
-    like_count: asCount(row.like_count),
-    repost_count: asCount(row.repost_count),
-    reply_count: asCount(row.reply_count),
-    quote_count: asCount(row.quote_count),
-    view_count: asOptionalNumber(row.view_count),
-    topic: row.topic ? String(row.topic) : null,
-    hot_score: asOptionalNumber(row.hot_score),
-    fetched_at: row.fetched_at ? String(row.fetched_at) : null,
-  };
-}
-
-function dedupePosts(posts: XPost[]) {
-  const seen = new Set<string>();
-  return posts.filter((post) => {
-    if (seen.has(post.id)) return false;
-    seen.add(post.id);
-    return true;
-  });
-}
+const POST_COLUMNS = 'id, kind, parent_id, author_username, author_name, author_avatar_url, text, url, created_at, like_count, repost_count, reply_count, quote_count, view_count, topic, hot_score, fetched_at';
 
 function formatTaipeiTime(value: string | null) {
   if (!value) return '時間未知';
@@ -110,6 +68,8 @@ export default function LiveXFeed() {
   const [followedOnly, setFollowedOnly] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const [category, setCategory] = useState('all');
+  const [highlights, setHighlights] = useState<XPost[]>([]);
   const filtersRef = useRef<FeedFilters>({ topic: 'all', range: 'all', query: '', sort: 'latest' });
   const followRef = useRef({ enabled: false, names: [] as string[] });
   const postsRef = useRef<XPost[]>([]);
@@ -137,6 +97,24 @@ export default function LiveXFeed() {
     const timer = window.setTimeout(() => setDebouncedQuery(query), 300);
     return () => window.clearTimeout(timer);
   }, [query]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      void supabase
+        .from('x_posts')
+        .select(POST_COLUMNS)
+        .eq('kind', 'post')
+        .gte('created_at', since)
+        .order('hot_score', { ascending: false, nullsFirst: false })
+        .limit(30)
+        .then(({ data, error: queryError }) => {
+          if (queryError || !data) return;
+          setHighlights(selectDailyHighlights((data as Record<string, unknown>[]).map(mapDbPost)));
+        });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const loadPage = useCallback(async (replace: boolean) => {
     if (!replace && (busyRef.current || !hasMoreRef.current)) return;
@@ -177,7 +155,7 @@ export default function LiveXFeed() {
       if (queryError) throw queryError;
       if (requestId !== requestRef.current) return;
 
-      const page = takePage(((data ?? []) as Record<string, unknown>[]).map(mapRow));
+      const page = takePage(((data ?? []) as Record<string, unknown>[]).map(mapDbPost));
       setPosts((existing) => (
         replace ? page.rows : dedupePosts([...existing, ...page.rows])
       ));
@@ -239,7 +217,7 @@ export default function LiveXFeed() {
 
           const raw = (payload.new ?? {}) as Record<string, unknown>;
           if (raw.id == null || raw.text == null) return;
-          const row = mapRow(raw);
+          const row = mapDbPost(raw);
           const filters = filtersRef.current;
           if (row.kind === 'reply') {
             setRepliesByParent((current) => {
@@ -311,7 +289,7 @@ export default function LiveXFeed() {
       if (queryError) throw queryError;
       setRepliesByParent((current) => ({
         ...current,
-        [postId]: ((data ?? []) as Record<string, unknown>[]).map(mapRow),
+        [postId]: ((data ?? []) as Record<string, unknown>[]).map(mapDbPost),
       }));
     } catch (caught) {
       console.error('Error fetching x post replies:', caught);
@@ -327,6 +305,10 @@ export default function LiveXFeed() {
   );
   const filteredEmpty = topic !== 'all' || range !== 'all' || debouncedQuery.trim().length > 0 || followedOnly;
   const noFollows = followedOnly && followed.length === 0;
+  const visiblePosts = useMemo(
+    () => (category === 'all' ? posts : posts.filter((post) => classifyPost(post).id === category)),
+    [category, posts],
+  );
 
   const togglePost = (postId: string) => {
     const nextId = expandedId === postId ? null : postId;
@@ -343,7 +325,7 @@ export default function LiveXFeed() {
   };
 
   const exportMarkdown = () => {
-    const markdown = postsToMarkdown(posts, {
+    const markdown = postsToMarkdown(visiblePosts, {
       topic,
       range,
       query: debouncedQuery,
@@ -359,10 +341,10 @@ export default function LiveXFeed() {
   };
 
   const moveCursor = (delta: number) => {
-    if (posts.length === 0) return;
-    const index = posts.findIndex((post) => post.id === activeId);
-    const nextIndex = Math.min(posts.length - 1, Math.max(0, (index === -1 ? -1 : index) + delta));
-    const id = posts[nextIndex]?.id;
+    if (visiblePosts.length === 0) return;
+    const index = visiblePosts.findIndex((post) => post.id === activeId);
+    const nextIndex = Math.min(visiblePosts.length - 1, Math.max(0, (index === -1 ? -1 : index) + delta));
+    const id = visiblePosts[nextIndex]?.id;
     if (!id) return;
     setActiveId(id);
     document.getElementById(`x-post-${id}`)?.focus();
@@ -415,9 +397,35 @@ export default function LiveXFeed() {
         onRange={setRange}
       />
 
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <a href="/authors" className="rounded-full border border-[#332721] px-3 py-1 text-xs text-[#ffb199] hover:border-[#ff7447]/50">
+          作者排行
+        </a>
+        <button
+          type="button"
+          aria-pressed={category === 'all'}
+          onClick={() => setCategory('all')}
+          className={`rounded-full px-3 py-1 text-xs ${category === 'all' ? 'bg-[#ff7447] text-white' : 'bg-[#1b1715] text-zinc-300'}`}
+        >
+          全部分類
+        </button>
+        {POST_CATEGORIES.filter((item) => item.id !== 'other').map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={category === item.id}
+            onClick={() => setCategory(item.id)}
+            className={`rounded-full px-3 py-1 text-xs ${category === item.id ? 'bg-[#ff7447] text-white' : 'bg-[#1b1715] text-zinc-300'}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <XDailyDigest posts={highlights} />
+
       <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-6">
         <XTopicSidebar
-          posts={posts}
+          posts={visiblePosts}
           activeQuery={query}
           onPick={(label) => {
             setQuery(label);
@@ -452,7 +460,11 @@ export default function LiveXFeed() {
       ) : (
         <div className="space-y-4">
           {error && <p className="text-xs text-red-400">{error}</p>}
-          {posts.map((post) => (
+          {visiblePosts.length === 0 ? (
+            <p className="rounded-2xl border border-[#2a201c] bg-[#1b1715] px-6 py-10 text-center text-sm text-zinc-400">
+              已載入的貼文裡還沒有這個分類。可以載入更多，或改選全部分類。
+            </p>
+          ) : visiblePosts.map((post) => (
             <XPostCard
               key={post.id}
               post={post}
