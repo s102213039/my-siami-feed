@@ -14,6 +14,7 @@ export interface DrumPattern {
 }
 
 export type MetronomeClick = 'downbeat' | 'beat';
+export type DrumHit = 'kick' | 'snare' | 'hat' | MetronomeClick;
 
 export function clampBpm(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 96;
@@ -79,4 +80,19 @@ export function metronomeClick(step: number): MetronomeClick | null {
   if (index === 0) return 'downbeat';
   if (index % 4 === 0) return 'beat';
   return null;
+}
+
+export function hitsForStep(pattern: DrumPattern, step: number): DrumHit[] {
+  const index = ((step % DRUM_STEPS) + DRUM_STEPS) % DRUM_STEPS;
+  const cell = pattern.steps[index];
+  if (!cell) return [];
+  const hits: DrumHit[] = [];
+  if (cell.kick) hits.push('kick');
+  if (cell.snare) hits.push('snare');
+  if (cell.hat) hits.push('hat');
+  if (pattern.metronome) {
+    const click = metronomeClick(index);
+    if (click) hits.push(click);
+  }
+  return hits;
 }

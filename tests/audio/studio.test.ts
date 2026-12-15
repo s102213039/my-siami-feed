@@ -4,6 +4,7 @@ import {
   clampBpm,
   clampDrumPattern,
   defaultDrumPattern,
+  hitsForStep,
   metronomeClick,
   parseDrumPattern,
   stepSeconds,
@@ -75,4 +76,8 @@ test('drum pattern clamps and the metronome accents the bar', () => {
   assert.equal(metronomeClick(16), 'downbeat');
   assert.equal(metronomeClick(1), null);
   assert.equal(stepSeconds(120), 0.125);
+  assert.deepEqual(hitsForStep(pattern, 0), ['kick', 'hat', 'downbeat']);
+  assert.deepEqual(hitsForStep(pattern, 4), ['kick', 'snare', 'hat', 'beat']);
+  assert.deepEqual(hitsForStep(pattern, 1), []);
+  assert.deepEqual(hitsForStep({ ...pattern, metronome: false }, 0), ['kick', 'hat']);
 });
