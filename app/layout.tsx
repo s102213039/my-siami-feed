@@ -21,13 +21,13 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Siami Feed",
     description: "即時資訊推送與 AI 對話牆",
-    images: [{ url: "/illustrations/og.svg", width: 1200, height: 630 }],
+    images: [{ url: "/og", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Siami Feed",
     description: "即時資訊推送與 AI 對話牆",
-    images: [{ url: "/illustrations/og.svg", width: 1200, height: 630 }],
+    images: [{ url: "/og", width: 1200, height: 630 }],
   },
 };
 
