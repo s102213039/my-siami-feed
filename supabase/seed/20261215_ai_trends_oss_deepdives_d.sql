@@ -691,21 +691,27 @@ packages/kilo-vscode/src/services/cli-backend/server-manager.ts
 
 INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'LibreChat 自架多供應商聊天後端', 'LibreChat 把聊天收成可恢復的 Agent 回合，再依 provider 對照表派到原生客戶端或 OpenAI 相容自訂端點。', '## 架構
 
-自架拓撲在 docker-compose.yml。api 映像是 librechat-dev:latest，依賴 mongodb 與 rag_api。Mongo 是 mongo:8.0.20，URI 為 mongodb://mongodb:27017/LibreChat，命令是 mongod --noauth。Meilisearch v1.35.1 接在 MEILI_HOST。向量檢索由 rag_api 搭配 pgvector 0.8.0。stop_grace_period 為 75 秒，註解寫關閉時要排空供應商串流。
+`docker-compose.yml` 的 `api` 用 `registry.librechat.ai/librechat-ai/librechat-dev:latest`，埠 `${PORT}:${PORT}`。未設 `PORT` 時管理面板連 `http://api:3080`。Mongo `8.0.20` 以 `mongod --noauth` 聽 `mongodb://mongodb:27017/LibreChat`。Meilisearch `v1.35.1` 在 `http://meilisearch:7700`。`rag_api`（`librechat-rag-api-dev-lite`）使用 `pgvector/pgvector:0.8.0-pg15-trixie`。關閉寬限 75 秒。
 
-api/server/index.js 把 agents 掛在 /api/agents。路由先跑 requireJwtAuth，再把 /chat 交給 chat.js，所以一輪是 POST /api/agents/chat。POST /resume 必須寫在 /:endpoint 前面。進 ResumableAgentController 前有訊息檢查、PII、審核與 buildEndpointOption。斷線時 GenerationJobManager 保存已產生的 content parts。LICENSE 為 MIT，著作權行是 2026 LibreChat。GitHub API 星數 48244，pushed_at 2026-12-15T12:44:48Z。
+`api/server/index.js` 把 `/api/agents` 交給先做 `requireJwtAuth` 的路由，`chat.js` 接 `POST /api/agents/chat`。`POST /resume` 寫在 `POST /:endpoint` 之前。斷線時 `GenerationJobManager` 留下 content parts，模型呼叫在 `initializeClient`。授權為 MIT。星數 48244。
 
 ## 核心模組
 
-EModelEndpoint 有 openAI、azureOpenAI、google、anthropic、bedrock、custom 與 agents。Providers 另含 vertexai、deepseek、moonshot、openrouter、xai。getProviderConfig 用 providerConfigMap：OpenAI 與 Azure 進 initializeOpenAI，Google 與 Vertex 進 initializeGoogle，xAI、DeepSeek、Moonshot、OpenRouter 進 initializeCustomWithReasoning。查表失敗先試小寫鍵，再找自訂端點。找到後仍走 initializeCustomWithReasoning，overrideProvider 先設 OPENAI。兩筆自訂端點大小寫同時命中就拋錯。
+`packages/data-provider/src/schemas.ts` 的 `EModelEndpoint` 含 `openAI`、`azureOpenAI`、`google`、`anthropic`、`bedrock`、`custom`、`agents`。`agents` 是公開聊天端點。`Providers` 另有 `vertexai`、`deepseek`、`moonshot`、`openrouter`、`xai`。名單外的名稱到請求時才解析廠商。
 
-initializeCustom 展開 librechat.yaml 的金鑰與 base URL。使用者自備 URL 要過 validateEndpointURL，且不轉送管理員標頭。名稱以 ollama 開頭才先打 Ollama API。Azure 用 mapModelToAzureConfig 依模型名選群組。createInitializeClient 套上排程與訂閱後 new AgentClient。GET /api/models 與 GET /api/endpoints 都要 JWT。
+`getProviderConfig`（`packages/api/src/endpoints/config/providers.ts`）依 `providerConfigMap` 派送：OpenAI 與 Azure 用 `initializeOpenAI`，Google 與 Vertex 用 `initializeGoogle`，Anthropic、Bedrock 各自一函式，xAI、DeepSeek、Moonshot、OpenRouter 用 `initializeCustom`。查無時先試小寫，再找自訂端點。命中後 `overrideProvider` 先是 `Providers.OPENAI`，只有 `provider: anthropic` 改走 `/v1/messages`。
+
+`initializeCustom` 用 `extractEnvVariable` 展開 librechat.yaml 的金鑰與 base URL。使用者自備值來自 `getUserKeyValues`，自備 URL 要過 `validateEndpointURL`，且不轉送管理員標頭。非 Anthropic 走 `getOpenAIConfig`，`useLegacyContent` 為 true。
+
+`fetchModels` 對自訂 Anthropic 先補 `/v1` 再打 `/models`，標頭用 `x-api-key`。名稱以 `ollama` 開頭才先打 Ollama API。Ollama、Lemonade、MLX、Bedrock 不能只靠主機辨識。對外端點要有 name、base URL、apiKey 與模型清單。
+
+`initializeOpenAI` 讀 `OPENAI_API_KEY` 或 `AZURE_API_KEY`，反向代理是 `OPENAI_REVERSE_PROXY` 與 `AZURE_OPENAI_BASEURL`。Azure 用 `mapModelToAzureConfig` 依模型名選群組。`createInitializeClient` 套上授權後，`validateAgentModel` 只載入該 agent 的模型，再建立 `AgentClient`。`GET /api/models` 與 `GET /api/endpoints` 都要 JWT。
 
 ## 關鍵程式
 
 packages/api/src/endpoints/config/providers.ts
 
-```ts
+```
 export const providerConfigMap: Record<string, InitializeFn> = {
   [Providers.XAI]: initializeCustomWithReasoning,
   [Providers.DEEPSEEK]: initializeCustomWithReasoning,
@@ -722,9 +728,28 @@ export const providerConfigMap: Record<string, InitializeFn> = {
 
 packages/api/src/endpoints/config/providers.ts
 
-```ts
+```
   if (!getOptions && providerConfigMap[provider.toLowerCase()] != null) {
     overrideProvider = provider.toLowerCase();
+    getOptions = providerConfigMap[overrideProvider];
+  } else if (!getOptions) {
+    customEndpointConfig = getCustomEndpointConfig({ endpoint: provider, appConfig });
+    if (!customEndpointConfig) {
+      throw new Error(`Provider ${provider} not supported`);
+    }
+    getOptions = initializeCustomWithReasoning;
+    overrideProvider = Providers.OPENAI;
+  }
+```
+
+## 適用情境
+
+適合多家模型共用一套帳號，且回合會用工具、MCP、技能或子 agent。自訂端點有名稱、金鑰、base URL 與模型清單就進入 `initializeCustom`。README 寫登入可走 OAuth2、LDAP 或電子郵件，可恢復串流在單機可用，水平擴展要配 Redis。
+
+## 限制
+
+範例 Compose 的 Mongo 無驗證，pgvector 帳密寫死 `myuser` / `mypassword`，且 `api` 依賴 `rag_api`。未知 provider 會拋不支援；xAI、DeepSeek、Moonshot、OpenRouter 若沒有自訂端點設定，同樣不支援。缺欄位的端點不會被 `isServedCustomEndpoint` 提供。自備 URL 過不了 `allowedAddresses` 會被拒。大小寫兩筆同時命中就拋錯。`POST /api/agents/chat` 會先做模型驗證、工具、技能與 MCP，才建立 `AgentClient`。`chat.js` 把 `POST /` 註成 Public，父層已掛 `requireJwtAuth`。預設 `titleTiming` 是 `immediate`。
+', 'https://github.com/LibreChat-AI/LibreChat', timestamptz '2026-12-15 14:55:00+00');
     getOptions = providerConfigMap[overrideProvider];
   } else if (!getOptions) {
     customEndpointConfig = getCustomEndpointConfig({ endpoint: provider, appConfig });
