@@ -1,7 +1,8 @@
-import { supabase } from '@/lib/supabase';
+import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { buildXRss, rssTopic } from '@/lib/x/rss.mjs';
 
 export async function GET(request: Request) {
+  const supabase = createServerSupabaseClient();
   const url = new URL(request.url);
   const topic = rssTopic(url.search);
   let query = supabase.from('x_posts').select('id, text, url, created_at, kind').eq('kind', 'post');

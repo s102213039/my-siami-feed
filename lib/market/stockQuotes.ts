@@ -1,4 +1,6 @@
-export type StockQuoteStatus = 'regular' | 'closed' | 'prepost' | 'unknown';
+import { getQuoteStatus, quoteMove, type StockQuoteStatus } from '@/lib/market/quoteMath';
+
+export type { StockQuoteStatus };
 
 export interface StockQuote {
   symbol: string;
@@ -24,17 +26,6 @@ const STOCKS = [
   { symbol: '0050.TW', displayName: '元大台灣50' },
 ] as const;
 
-function getQuoteStatus(marketState?: string): StockQuoteStatus {
-  if (!marketState) return 'closed';
-
-  if (marketState === 'REGULAR') return 'regular';
-  if (marketState === 'PRE' || marketState === 'POST' || marketState === 'PREPRE') {
-    return 'prepost';
-  }
-
-  return 'closed';
-}
-
 function formatUpdatedAt(value?: number) {
   if (!value) return undefined;
 
@@ -47,7 +38,7 @@ async function fetchStockQuote(
   stock: typeof STOCKS[number]
 ): Promise<StockQuote> {
   const response = await fetch(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${stock.symbol}?range=1d&interval=1m`,
+    `https://query1.finance.yahoo.com/v8/finance/chart/${stock.symbol}?range=1d&interval=1d`,
     {
       headers: {
         Accept: 'application/json',
@@ -82,12 +73,10 @@ async function fetchStockQuote(
     throw new Error('Yahoo Finance response did not include a price');
   }
 
-  const change = typeof meta.previousClose === 'number'
-    ? meta.regularMarketPrice - meta.previousClose
-    : undefined;
-  const changePercent = typeof change === 'number' && meta.previousClose
-    ? (change / meta.previousClose) * 100
-    : undefined;
+  const { change, changePercent } = quoteMove(
+    meta.regularMarketPrice,
+    meta.previousClose,
+  );
 
   return {
     symbol: meta.symbol || stock.symbol,
@@ -118,10 +107,36 @@ function buildErrorQuote(stock: typeof STOCKS[number], error: unknown): StockQuo
   };
 }
 
-export async function fetchStockQuotes() {
-  return Promise.all(
+const QUOTE_TTL_MS = 60_000;
+
+type QuoteCache = {
+  storedAt: number;
+  quotes: StockQuote[];
+};
+
+let quoteCache: QuoteCache | undefined;
+
+export function resetQuoteCache() {
+  quoteCache = undefined;
+}
+
+export function isQuoteCacheFresh(storedAt: number, now: number, ttlMs = QUOTE_TTL_MS) {
+  return now - storedAt < ttlMs;
+}
+
+export async function fetchStockQuotes(now = Date.now()) {
+  // One isolate only. Other instances each keep their own minute. The response
+  // Cache-Control is what a shared CDN can honor.
+  if (quoteCache && isQuoteCacheFresh(quoteCache.storedAt, now)) {
+    return quoteCache.quotes;
+  }
+
+  const quotes = await Promise.all(
     STOCKS.map(async (stock) =>
       fetchStockQuote(stock).catch((error) => buildErrorQuote(stock, error))
     )
   );
+
+  quoteCache = { storedAt: now, quotes };
+  return quotes;
 }
