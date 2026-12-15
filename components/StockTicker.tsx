@@ -55,7 +55,7 @@ export default function StockTicker({ quotes, loading, error }: StockTickerProps
         </p>
       )}
 
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
         {loading && quotes.length === 0 ? (
           Array.from({ length: 5 }).map((_, index) => (
             <div
@@ -75,9 +75,9 @@ export default function StockTicker({ quotes, loading, error }: StockTickerProps
                 href={quote.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-w-0 rounded-xl border border-[#2a201c] bg-[#0d0a09] p-2 transition hover:border-[#ff7447]/60 hover:bg-[#17110f]"
+                className="block min-h-[44px] min-w-0 rounded-xl border border-[#2a201c] bg-[#0d0a09] p-3 transition hover:border-[#ff7447]/60 hover:bg-[#17110f] sm:p-2.5"
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-zinc-50">
                       {getCardTitle(quote)}
@@ -97,10 +97,10 @@ export default function StockTicker({ quotes, loading, error }: StockTickerProps
                   </p>
                 ) : (
                   <>
-                    <p className="mt-3 text-xl font-semibold text-zinc-50">
+                    <p className="mt-3 text-lg font-semibold tabular-nums text-zinc-50 sm:text-xl">
                       {formatNumber(quote.price)}
                     </p>
-                    <p className={`mt-1 text-xs font-medium ${accentClass}`}>
+                    <p className={`mt-1 text-xs font-medium tabular-nums break-words ${accentClass}`}>
                       {changePrefix}{formatNumber(quote.change)} / {changePrefix}{formatNumber(quote.changePercent)}%
                     </p>
                   </>
