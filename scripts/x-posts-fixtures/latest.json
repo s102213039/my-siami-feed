@@ -1,0 +1,48 @@
+{
+  "data": [
+    {
+      "created_at": "2026-12-15T08:00:00.000Z",
+      "public_metrics": {
+        "like_count": 2,
+        "retweet_count": 1,
+        "reply_count": 0,
+        "quote_count": 0,
+        "impression_count": 20
+      },
+      "id": "100",
+      "author_id": "u1",
+      "conversation_id": "100",
+      "text": "開源模型 #Qwen4 可以在本機跑 @ada https://example.com/qwen.png"
+    },
+    {
+      "created_at": "2026-12-15T08:00:00.000Z",
+      "public_metrics": {
+        "like_count": 2,
+        "retweet_count": 1,
+        "reply_count": 0,
+        "quote_count": 0,
+        "impression_count": 20
+      },
+      "id": "101",
+      "author_id": "u2",
+      "conversation_id": "101",
+      "text": "另一則 #Qwen4 討論，提到語音辨識"
+    }
+  ],
+  "includes": {
+    "users": [
+      {
+        "id": "u1",
+        "username": "ada",
+        "name": "Ada",
+        "profile_image_url": "https://example.com/ada.png"
+      },
+      {
+        "id": "u2",
+        "username": "bob",
+        "name": "Bob",
+        "profile_image_url": "https://example.com/bob.png"
+      }
+    ]
+  }
+}

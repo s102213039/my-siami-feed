@@ -1,6 +1,7 @@
 import React from 'react';
 import { Clock, ExternalLink, MessageCircle } from 'lucide-react';
 import ListenArticle from '@/components/audio/ListenArticle';
+import MarkdownContent from '@/components/MarkdownContent';
 
 interface PostCardProps {
     title: string;
@@ -16,6 +17,8 @@ interface PostCardProps {
     isExpanded: boolean;
     showFullSummary?: boolean;
     showArticleBody?: boolean;
+    renderMarkdown?: boolean;
+    belowBody?: React.ReactNode;
     onToggle: () => void;
     children?: React.ReactNode;
 }
@@ -34,6 +37,8 @@ export default function PostCard({
     isExpanded,
     showFullSummary = false,
     showArticleBody = true,
+    renderMarkdown = false,
+    belowBody,
     onToggle,
     children,
 }: PostCardProps) {
@@ -78,7 +83,14 @@ export default function PostCard({
                 </p>
             )}
 
-            {showArticleBody && detailContent && (
+            {showArticleBody && renderMarkdown && insightContent && (
+                <div className="mb-4 rounded-xl border border-[#2a201c] bg-[#120f0e] p-4">
+                    <p className="mb-2 text-xs font-semibold text-[#ff7447]">文章內容</p>
+                    <MarkdownContent source={insightContent} />
+                </div>
+            )}
+
+            {showArticleBody && !renderMarkdown && detailContent && (
                 <div className="mb-4 rounded-xl border border-[#2a201c] bg-[#120f0e] p-4">
                     <p className="mb-2 text-xs font-semibold text-[#ff7447]">文章內容</p>
                     <p className="whitespace-pre-line text-sm leading-7 text-zinc-300">
@@ -87,7 +99,7 @@ export default function PostCard({
                 </div>
             )}
 
-            {showArticleBody && showInsight && (
+            {showArticleBody && !renderMarkdown && showInsight && (
                 <div className="mb-4 rounded-xl border border-[#2a201c] bg-[#120f0e]/60 p-4">
                     <p className="mb-2 text-xs font-semibold text-[#ffb199]">AI 整理</p>
                     <p className="whitespace-pre-line text-sm leading-7 text-zinc-300">
@@ -95,6 +107,8 @@ export default function PostCard({
                     </p>
                 </div>
             )}
+
+            {showArticleBody && belowBody}
 
             <div className="flex flex-wrap items-center gap-3">
                 <button
