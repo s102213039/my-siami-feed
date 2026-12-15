@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { getAudioEngine } from '@/lib/audio/engine';
 import {
   articleSpeechText,
   clampSpeechRate,
@@ -22,6 +23,13 @@ const RATE_LABELS: Record<string, string> = {
 const selectClass = 'appearance-none rounded-lg border border-[#332721] bg-[#0d0a09] bg-[length:12px_8px] bg-[position:right_18px_center] bg-no-repeat py-1 pr-10 pl-2 text-xs text-zinc-100 outline-none focus:border-[#ff7447]';
 
 const chevron = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23a1a1aa' d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E")`;
+
+let speechToken = 0;
+
+function claimSpeech() {
+  speechToken += 1;
+  return speechToken;
+}
 
 export default function ListenArticle({ title, summary }: { title: string; summary: string }) {
   const text = useMemo(() => articleSpeechText(title, summary), [title, summary]);
@@ -47,6 +55,10 @@ export default function ListenArticle({ title, summary }: { title: string; summa
     return () => synth.removeEventListener('voiceschanged', load);
   }, []);
 
+  useEffect(() => () => {
+    getAudioEngine().setNarrationDuck(false);
+  }, []);
+
   if (!text) return null;
 
   const speak = () => {
@@ -56,17 +68,21 @@ export default function ListenArticle({ title, summary }: { title: string; summa
     }
 
     const synth = window.speechSynthesis;
+    const engine = getAudioEngine();
     if (status === 'paused') {
       synth.resume();
+      engine.setNarrationDuck(true);
       setStatus('speaking');
       return;
     }
     if (status === 'speaking') {
       synth.pause();
+      engine.setNarrationDuck(false);
       setStatus('paused');
       return;
     }
 
+    const mine = claimSpeech();
     synth.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     const voice = pickChineseVoice(voices, voiceURI);
@@ -74,14 +90,22 @@ export default function ListenArticle({ title, summary }: { title: string; summa
     utterance.rate = clampSpeechRate(rate);
     const nativeVoice = synth.getVoices().find((item) => item.voiceURI === voice?.voiceURI);
     if (nativeVoice) utterance.voice = nativeVoice;
-    utterance.onend = () => setStatus('idle');
-    utterance.onerror = () => setStatus('idle');
+    const release = () => {
+      if (mine === speechToken) engine.setNarrationDuck(false);
+      setStatus('idle');
+    };
+    utterance.onend = release;
+    utterance.onerror = release;
+    engine.unlock();
+    engine.setNarrationDuck(true);
     setStatus('speaking');
     synth.speak(utterance);
   };
 
   const stop = () => {
+    claimSpeech();
     window.speechSynthesis?.cancel();
+    getAudioEngine().setNarrationDuck(false);
     setStatus('idle');
   };
 
