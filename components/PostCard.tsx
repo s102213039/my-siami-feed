@@ -1,6 +1,7 @@
 import React from 'react';
 import { Clock, ExternalLink, MessageCircle } from 'lucide-react';
 import { formatTaipeiDate } from '@/lib/dates/taipei';
+import { categoryBorderClass } from '@/lib/posts/categoryColor';
 import { safeHttpUrl } from '@/lib/url/safeHttpUrl';
 
 interface PostCardProps {
@@ -52,8 +53,7 @@ export default function PostCard({
         <div className="relative rounded-2xl border border-[#2a201c] bg-[#1b1715] p-6 shadow-[0_18px_60px_rgba(0,0,0,0.24)] transition-all hover:border-[#ff7447]/50 hover:bg-[#211b18] mb-4">
             <div className="flex items-center gap-2 mb-3">
                 <span
-                    className="rounded-full border px-2 py-0.5 text-[10px] font-medium text-zinc-100"
-                    style={{ borderColor: categoryColor }}
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium text-zinc-100 ${categoryBorderClass(categoryColor)}`}
                 >
                     {categoryName}
                 </span>

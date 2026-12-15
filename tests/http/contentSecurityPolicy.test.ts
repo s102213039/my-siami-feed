@@ -13,7 +13,8 @@ describe('content security policy', () => {
     expect(policy).not.toContain('unsafe-eval');
     expect(policy).not.toContain('127.0.0.1');
     expect(policy).toContain('wss://*.supabase.co');
-    expect(policy).toContain("style-src 'self' 'unsafe-inline'");
+    expect(policy).toContain("style-src 'self' 'nonce-abc123'");
+    expect(policy).not.toContain('unsafe-inline');
   });
 
   it('keeps eval and local sockets for the dev server', () => {
@@ -25,5 +26,7 @@ describe('content security policy', () => {
     expect(policy).toContain("'unsafe-eval'");
     expect(policy).toContain('ws://127.0.0.1:*');
     expect(policy.split(';').find((part) => part.trim().startsWith('script-src'))).not.toContain('unsafe-inline');
+    const styleSrc = policy.split(';').find((part) => part.trim().startsWith('style-src'));
+    expect(styleSrc?.trim()).toBe("style-src 'self' 'unsafe-inline'");
   });
 });
