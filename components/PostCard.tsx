@@ -46,8 +46,8 @@ export default function PostCard({
     );
 
     return (
-        <div className="group relative rounded-2xl border border-[#2a201c] bg-[#1b1715] p-6 shadow-[0_18px_60px_rgba(0,0,0,0.24)] transition-all hover:border-[#ff7447]/50 hover:bg-[#211b18] mb-4">
-            <div className="flex items-center gap-2 mb-3">
+        <div className="group relative rounded-2xl border border-[#2a201c] bg-[#1b1715] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.24)] transition-all hover:border-[#ff7447]/50 hover:bg-[#211b18] mb-4 sm:p-6">
+            <div className="flex flex-wrap items-center gap-2 mb-3">
                 <span
                     className="px-2 py-0.5 rounded-full text-[10px] font-medium text-white"
                     style={{ backgroundColor: categoryColor }}
@@ -63,13 +63,13 @@ export default function PostCard({
                 </span>
             </div>
 
-            <h3 className="mb-2 text-xl font-semibold text-zinc-50 transition-colors group-hover:text-[#ff7447]">
+            <h3 className="mb-2 break-words text-xl font-semibold text-zinc-50 transition-colors group-hover:text-[#ff7447]">
                 {title}
             </h3>
 
             {showSummaryLine && (
                 <p
-                    className={`text-sm leading-relaxed text-zinc-400 ${
+                    className={`break-words text-sm leading-relaxed text-zinc-400 ${
                         showFullSummary ? 'mb-4' : 'mb-3 line-clamp-2'
                     }`}
                 >
@@ -80,7 +80,7 @@ export default function PostCard({
             {showArticleBody && detailContent && (
                 <div className="mb-4 rounded-xl border border-[#2a201c] bg-[#120f0e] p-4">
                     <p className="mb-2 text-xs font-semibold text-[#ff7447]">文章內容</p>
-                    <p className="whitespace-pre-line text-sm leading-7 text-zinc-300">
+                    <p className="whitespace-pre-line break-words text-sm leading-7 text-zinc-300">
                         {detailContent}
                     </p>
                 </div>
@@ -89,17 +89,17 @@ export default function PostCard({
             {showArticleBody && showInsight && (
                 <div className="mb-4 rounded-xl border border-[#2a201c] bg-[#120f0e]/60 p-4">
                     <p className="mb-2 text-xs font-semibold text-[#ffb199]">AI 整理</p>
-                    <p className="whitespace-pre-line text-sm leading-7 text-zinc-300">
+                    <p className="whitespace-pre-line break-words text-sm leading-7 text-zinc-300">
                         {insightContent}
                     </p>
                 </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
                 <button
                     type="button"
                     onClick={onToggle}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-[#ff7447]"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-zinc-400 transition hover:bg-[#2a201c]/60 hover:text-[#ff7447]"
                 >
                     <MessageCircle size={14} />
                     {isExpanded ? '收合討論' : `展開討論 (${commentCount})`}
@@ -110,7 +110,7 @@ export default function PostCard({
                         href={sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#ff7447] hover:underline"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-[#ff7447] transition hover:bg-[#ff7447]/10 hover:underline"
                     >
                         閱讀來源
                         <ExternalLink size={12} />
