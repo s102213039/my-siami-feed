@@ -58,3 +58,31 @@ test('rss returns an xml feed', async ({ request }) => {
   expect(response.headers()['content-type']).toContain('rss+xml');
   expect(await response.text()).toContain('<rss version="2.0">');
 });
+
+test('permalink, topic rss, and load more', async ({ page, request }) => {
+  const missing = await page.goto('/x/does-not-exist');
+  expect(missing?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: '找不到貼文' })).toBeVisible();
+
+  const og = await request.get('/og/post?title=模型');
+  expect(og.ok()).toBe(true);
+  expect(og.headers()['content-type']).toContain('image/');
+
+  const topicRss = await request.get('/x/rss?topic=ai-trending');
+  expect([200, 503]).toContain(topicRss.status());
+  expect(topicRss.headers()['content-type']).toContain('rss+xml');
+  expect(await topicRss.text()).toContain('<rss version="2.0">');
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openLiveX(page);
+  const permalink = page.getByRole('link', { name: '永久連結' });
+  if (await permalink.count()) {
+    await permalink.first().click();
+    await expect(page).toHaveURL(/\/x\//);
+    await expect(page.getByRole('link', { name: '回到即時 X' })).toBeVisible();
+  }
+  await openLiveX(page);
+  const more = page.getByRole('button', { name: '載入更多' });
+  if (await more.count()) await more.click();
+  await expect(page.getByRole('heading', { name: '即時 X' })).toBeVisible();
+});
