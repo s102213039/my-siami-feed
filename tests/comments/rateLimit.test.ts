@@ -29,4 +29,18 @@ describe('allowCommentPost', () => {
     }
     expect(allowPublicRead('reader', 5_000)).toBe(false);
   });
+
+  it('does not evict an empty key that cannot be deleted', () => {
+    const now = 8_000;
+    expect(allowCommentPost('', now)).toBe(true);
+
+    for (let index = 0; index < 500; index += 1) {
+      allowCommentPost(`fresh-${index}`, now);
+    }
+
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      expect(allowCommentPost('', now)).toBe(true);
+    }
+    expect(allowCommentPost('', now)).toBe(false);
+  });
 });

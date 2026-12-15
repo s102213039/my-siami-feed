@@ -76,5 +76,13 @@ describe('row guards', () => {
       created_at: '2026-12-15T00:00:00Z',
     })).toBe(true);
     expect(isComment({ id: 'c', body: '缺欄位' })).toBe(false);
+    expect(isComment(null)).toBe(false);
+    expect(formatCategoryRow(null)).toBeUndefined();
+    expect(formatPostRow({
+      id: 'p4',
+      title: '壞型別',
+      type: 'other',
+      created_at: '2026-12-15T00:00:00Z',
+    })).toBeUndefined();
   });
 });

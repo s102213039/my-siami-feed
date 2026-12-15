@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetCommentPostLimit } from '@/lib/comments/rateLimit';
 
-const from = vi.fn();
+const { from, fetchMarketQuote } = vi.hoisted(() => ({
+  from: vi.fn(),
+  fetchMarketQuote: vi.fn(async () => undefined),
+}));
 
 vi.mock('@/lib/supabase-server', () => ({
   createServerSupabaseClient: () => ({ from }),
 }));
 
 vi.mock('@/lib/ai/commentReply', () => ({
-  fetchMarketQuote: vi.fn(async () => undefined),
+  fetchMarketQuote,
   generateCommentReply: vi.fn(async () => '測試回覆'),
 }));
 
@@ -209,5 +212,87 @@ describe('comments route', () => {
       body: JSON.stringify({ postId, body: '格式不對' }),
     }));
     expect(response.status).toBe(404);
+  });
+
+  it('covers empty lists, bad JSON, address headers, and a failed quote lookup', async () => {
+    from.mockImplementation(() => commentsQuery({ data: null, error: null }));
+    const empty = await GET(new Request(`http://localhost/api/comments?postId=${postId}`));
+    expect(empty.status).toBe(200);
+    expect(await empty.json()).toEqual({ comments: [], hasMore: false });
+
+    const broken = await POST(new Request('http://localhost/api/comments', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{',
+    }));
+    expect(broken.status).toBe(400);
+
+    const plain = await POST(new Request('http://localhost/api/comments', {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' },
+      body: JSON.stringify({ postId, body: '這則新聞呢' }),
+    }));
+    expect(plain.status).toBe(415);
+
+    from.mockImplementation((table: string) => {
+      if (table === 'posts') {
+        return {
+          select: () => ({
+            eq: () => ({
+              single: async () => ({ data: postRow(), error: null }),
+            }),
+          }),
+        };
+      }
+      return commentsQuery({ data: comment(), error: null });
+    });
+
+    const byRealIp = await POST(new Request('http://localhost/api/comments', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-real-ip': '203.0.113.20' },
+      body: JSON.stringify({ postId, body: '這則新聞呢' }),
+    }));
+    expect(byRealIp.status).toBe(201);
+
+    const unknownCaller = await POST(new Request('http://localhost/api/comments', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ postId, body: '這則新聞呢' }),
+    }));
+    expect(unknownCaller.status).toBe(201);
+
+    from.mockImplementation(() => ({
+      select: () => ({
+        eq: () => ({
+          single: async () => ({ data: null, error: { code: 'XX', message: 'db' } }),
+        }),
+      }),
+    }));
+    const lookupFailed = await POST(new Request('http://localhost/api/comments', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.77' },
+      body: JSON.stringify({ postId, body: '寫入前失敗' }),
+    }));
+    expect(lookupFailed.status).toBe(500);
+
+    fetchMarketQuote.mockRejectedValueOnce(new Error('yahoo down'));
+    from.mockImplementation((table: string) => {
+      if (table === 'posts') {
+        return {
+          select: () => ({
+            eq: () => ({
+              single: async () => ({ data: postRow(), error: null }),
+            }),
+          }),
+        };
+      }
+      return commentsQuery({ data: comment(), error: null });
+    });
+    const savedAnyway = await POST(new Request('http://localhost/api/comments', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.78' },
+      body: JSON.stringify({ postId, body: '台積電股價多少' }),
+    }));
+    expect(savedAnyway.status).toBe(201);
   });
 });

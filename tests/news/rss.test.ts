@@ -96,6 +96,24 @@ describe('rss helpers', () => {
 
   it('drops digest rows whose fields are not strings', () => {
     expect(parseGeminiDigest('[{"title":1,"summary":"a","content":"b","source_url":"https://example.com"}]')).toEqual([]);
+    expect(parseGeminiDigest('[null]')).toEqual([]);
+  });
+
+  it('ignores an empty channel and uses guid when link is missing', () => {
+    expect(parseFeed('<rss><channel></channel></rss>', {
+      name: 'TWSE',
+      url: 'https://www.twse.com.tw/rss',
+    })).toEqual([]);
+
+    const [item] = parseFeed(`<rss><channel><item>
+      <title>台積電股價</title>
+      <guid>https://example.com/g</guid>
+      <description>台積電股價</description>
+    </item></channel></rss>`, {
+      name: 'TWSE',
+      url: 'https://www.twse.com.tw/rss',
+    });
+    expect(item?.sourceUrl).toBe('https://example.com/g');
   });
 
   it('rejects text that has no JSON array', () => {

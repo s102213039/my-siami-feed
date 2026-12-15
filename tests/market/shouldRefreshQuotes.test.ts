@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StockQuote } from '@/lib/market/stockQuotes';
 import {
   isTaiwanEquitySessionOpen,
@@ -18,6 +18,9 @@ function quote(status: StockQuote['status']): StockQuote {
 }
 
 describe('Taiwan session and quote refresh', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   const mondayOpen = new Date('2026-12-14T01:00:00Z');
   const mondayBeforeClose = new Date('2026-12-14T05:29:00Z');
   const mondayClose = new Date('2026-12-14T05:30:00Z');
@@ -37,6 +40,17 @@ describe('Taiwan session and quote refresh', () => {
 
   it('does not refresh when every quote is closed', () => {
     expect(shouldRefreshStockQuotes([quote('closed'), quote('closed')], mondayOpen)).toBe(false);
+  });
+
+  it('closes the session when the clock parts are incomplete', () => {
+    const original = Intl.DateTimeFormat.prototype.formatToParts;
+    Intl.DateTimeFormat.prototype.formatToParts = () => [{ type: 'weekday', value: 'Mon' }];
+
+    try {
+      expect(isTaiwanEquitySessionOpen(new Date('2026-12-14T01:00:00Z'))).toBe(false);
+    } finally {
+      Intl.DateTimeFormat.prototype.formatToParts = original;
+    }
   });
 
   it('falls back to the Taipei session when status is unknown', () => {

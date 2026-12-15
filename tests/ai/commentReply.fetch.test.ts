@@ -52,11 +52,17 @@ describe('comment reply network edges', () => {
       json: async () => ({
         chart: {
           result: [{
-            meta: { regularMarketPrice: 900 },
+            meta: { regularMarketPrice: 900, regularMarketTime: 1_765_000_000 },
           }],
         },
       }),
     })));
+    await expect(fetchMarketQuote('TSM price')).resolves.toMatchObject({
+      symbol: 'TSM',
+      name: 'TSMC ADR',
+      currency: 'USD',
+      price: 900,
+    });
     await expect(fetchMarketQuote('2330 股價')).resolves.toMatchObject({
       symbol: '2330.TW',
       name: '台積電',
