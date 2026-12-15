@@ -1,5 +1,24 @@
 import { expect, test } from '@playwright/test';
 
+test('audio settings keep volume, site mute, and cue switch', async ({ page }) => {
+  await page.goto('/sound-lab');
+  await page.getByRole('button', { name: '設定' }).click();
+  const cues = page.getByRole('checkbox', { name: '音效開關' });
+  const siteMute = page.getByRole('checkbox', { name: '全站靜音' });
+  const volume = page.getByRole('slider', { name: '主音量' });
+  await expect(cues).not.toBeChecked();
+  await cues.check();
+  await expect(page.getByRole('button', { name: '音效 開' })).toBeVisible();
+  await siteMute.check();
+  await volume.fill('0.2');
+  await page.reload();
+  await page.getByRole('button', { name: '設定' }).click();
+  await expect(cues).toBeChecked();
+  await expect(siteMute).toBeChecked();
+  await expect(volume).toHaveValue('0.2');
+});
+
+
 test('keyboard, pan, recording, and drums respond to clicks', async ({ page }) => {
   await page.goto('/sound-lab');
   await expect(page.getByRole('heading', { name: '聲音實驗室' })).toBeVisible();
