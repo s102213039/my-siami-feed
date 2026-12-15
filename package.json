@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test tests/x-posts.test.mjs tests/x-topics.test.mjs tests/ingest-mock.test.mjs tests/x-classify.test.mjs tests/x-digest.test.mjs tests/x-authors.test.mjs tests/x-round4.test.mjs tests/x-feed-url.test.mjs tests/x-rss.test.mjs tests/x-topic-trend.test.mjs tests/x-bookmarks.test.mjs tests/x-related.test.mjs tests/x-shortcuts.test.mjs tests/x-mute.test.mjs tests/x-digest-date.test.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.75",
@@ -21,6 +23,7 @@
     "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

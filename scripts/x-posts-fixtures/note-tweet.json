@@ -1,0 +1,31 @@
+{
+  "data": [
+    {
+      "created_at": "2026-12-15T08:00:00.000Z",
+      "public_metrics": {
+        "like_count": 2,
+        "retweet_count": 1,
+        "reply_count": 0,
+        "quote_count": 0,
+        "impression_count": 20
+      },
+      "id": "300",
+      "author_id": "u1",
+      "conversation_id": "300",
+      "text": "短文",
+      "note_tweet": {
+        "text": "這是較長的 note 內文，應該覆蓋短文。"
+      }
+    }
+  ],
+  "includes": {
+    "users": [
+      {
+        "id": "u1",
+        "username": "ada",
+        "name": "Ada",
+        "profile_image_url": "https://example.com/ada.png"
+      }
+    ]
+  }
+}
