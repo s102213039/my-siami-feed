@@ -1,5 +1,4 @@
 'use client';
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { XPost } from '@/lib/types';
@@ -20,20 +19,17 @@ import {
   takePage,
 } from '@/lib/x/feedQuery.mjs';
 import { FOLLOW_STORAGE_KEY, parseFollowed, toggleFollowed, isFollowed } from '@/lib/x/followed.mjs';
+import { readShareQuery, writeShareQuery } from '@/lib/x/feedUrl.mjs';
 import { dedupePosts, mapDbPost } from '@/lib/x/mapDbPost';
-
 type XSort = 'latest' | 'hot';
 type XRange = '24h' | '7d' | 'all';
-
 interface FeedFilters {
   topic: string;
   range: XRange;
   query: string;
   sort: XSort;
 }
-
 const POST_COLUMNS = 'id, kind, parent_id, author_username, author_name, author_avatar_url, text, url, created_at, like_count, repost_count, reply_count, quote_count, view_count, topic, hot_score, fetched_at';
-
 function formatTaipeiTime(value: string | null) {
   if (!value) return '時間未知';
   const date = new Date(value);
@@ -47,7 +43,6 @@ function formatTaipeiTime(value: string | null) {
     minute: '2-digit',
   });
 }
-
 export default function LiveXFeed() {
   const [sort, setSort] = useState<XSort>('latest');
   const [topic, setTopic] = useState('all');
@@ -78,26 +73,41 @@ export default function LiveXFeed() {
   const busyRef = useRef(false);
   const hasMoreRef = useRef(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-
+  const shareReady = useRef(false);
   useEffect(() => {
     filtersRef.current = { topic, range, query: debouncedQuery, sort };
     followRef.current = { enabled: followedOnly, names: followed };
     hasMoreRef.current = hasMore;
     postsRef.current = posts;
+    if (!shareReady.current) return;
+    const next = writeShareQuery(window.location.search, { topic, query: debouncedQuery });
+    const path = `${window.location.pathname}${next}${window.location.hash}`;
+    if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== path) {
+      window.history.replaceState(null, '', path);
+    }
   }, [debouncedQuery, followed, followedOnly, hasMore, posts, range, sort, topic]);
-
   useEffect(() => {
+    const applyShare = () => {
+      const next = readShareQuery(window.location.search);
+      setTopic(next.topic);
+      setQuery(next.query);
+      setDebouncedQuery(next.query);
+    };
     const timer = window.setTimeout(() => {
+      applyShare();
       setFollowed(parseFollowed(window.localStorage.getItem(FOLLOW_STORAGE_KEY)));
+      shareReady.current = true;
     }, 0);
-    return () => window.clearTimeout(timer);
+    window.addEventListener('popstate', applyShare);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('popstate', applyShare);
+    };
   }, []);
-
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(query), 300);
     return () => window.clearTimeout(timer);
   }, [query]);
-
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -115,7 +125,6 @@ export default function LiveXFeed() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
-
   const loadPage = useCallback(async (replace: boolean) => {
     if (!replace && (busyRef.current || !hasMoreRef.current)) return;
     const requestId = replace ? ++requestRef.current : requestRef.current;
@@ -136,7 +145,6 @@ export default function LiveXFeed() {
     if (replace) setLoading(true);
     else setLoadingMore(true);
     if (replace) setError(null);
-
     try {
       let request = supabase.from('x_posts').select(POST_COLUMNS).eq('kind', 'post');
       if (currentFollow.enabled) request = request.in('author_username', currentFollow.names);
@@ -154,14 +162,12 @@ export default function LiveXFeed() {
         .range(windowRange.from, windowRange.to);
       if (queryError) throw queryError;
       if (requestId !== requestRef.current) return;
-
       const page = takePage(((data ?? []) as Record<string, unknown>[]).map(mapDbPost));
       setPosts((existing) => (
         replace ? page.rows : dedupePosts([...existing, ...page.rows])
       ));
       offsetRef.current = offset + page.rows.length;
       setHasMore(page.hasMore);
-
       if (replace) {
         const fetched = await supabase
           .from('x_posts')
@@ -190,7 +196,6 @@ export default function LiveXFeed() {
       }
     }
   }, []);
-
   useEffect(() => {
     offsetRef.current = 0;
     const timer = window.setTimeout(() => {
@@ -198,7 +203,6 @@ export default function LiveXFeed() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [debouncedQuery, followed, followedOnly, loadPage, range, sort, topic]);
-
   useEffect(() => {
     const channel = supabase
       .channel('x-posts-live')
@@ -214,7 +218,6 @@ export default function LiveXFeed() {
             setPosts(nextPosts);
             return;
           }
-
           const raw = (payload.new ?? {}) as Record<string, unknown>;
           if (raw.id == null || raw.text == null) return;
           const row = mapDbPost(raw);
@@ -235,7 +238,6 @@ export default function LiveXFeed() {
             setPosts(nextPosts);
             return;
           }
-
           const nextPosts = mergeLivePost(
             postsRef.current,
             row,
@@ -260,7 +262,6 @@ export default function LiveXFeed() {
       .subscribe((status) => {
         setLive(status === 'SUBSCRIBED');
       });
-
     return () => {
       void supabase.removeChannel(channel);
     };
