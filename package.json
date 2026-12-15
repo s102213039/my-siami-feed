@@ -6,28 +6,43 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit --pretty false",
+    "test": "npm run test:unit && npm run test:x && npm run test:audio",
+    "test:unit": "vitest run --coverage",
+    "test:theme": "vitest run tests/theme.test.ts tests/contrast-aaa.test.ts tests/accent.test.ts tests/holiday.test.ts",
+    "test:x": "node --test tests/x-posts.test.mjs tests/x-topics.test.mjs tests/ingest-mock.test.mjs tests/x-classify.test.mjs tests/x-digest.test.mjs tests/x-authors.test.mjs tests/x-round4.test.mjs tests/x-feed-url.test.mjs tests/x-rss.test.mjs tests/x-topic-trend.test.mjs tests/x-bookmarks.test.mjs tests/x-related.test.mjs tests/x-shortcuts.test.mjs tests/x-mute.test.mjs tests/x-digest-date.test.mjs tests/x-ai-digest.test.mjs tests/x-ai-digest-query.test.mjs",
+    "test:ai-digest": "node --test tests/x-ai-digest*.test.mjs",
+    "test:audio": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/audio/*.test.ts",
+    "perf": "node scripts/perf-a11y.mjs",
+    "bundle": "node scripts/bundle-report.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@ai-sdk/google": "^3.0.75",
+    "@ai-sdk/google": "^3.0.155",
     "@supabase/supabase-js": "^2.105.4",
-    "ai": "^6.0.185",
+    "ai": "^6.0.347",
     "clsx": "^2.1.1",
-    "fast-xml-parser": "^5.8.0",
+    "fast-xml-parser": "^5.12.1",
     "lucide-react": "^1.16.0",
-    "next": "16.2.6",
+    "next": "16.5.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "tailwind-merge": "^3.6.0"
+    "tailwind-merge": "^3.6.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9",
-    "eslint-config-next": "16.2.6",
+    "eslint-config-next": "16.5.1",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }

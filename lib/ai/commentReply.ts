@@ -23,9 +23,20 @@ export function normalizeWhitespace(value: string) {
   return value.replace(/\s+/g, ' ').trim();
 }
 
-function wantsTsmcQuote(comment: string) {
+export function boundReply(value: string, maxLength = 2000) {
+  return value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .trim()
+    .slice(0, maxLength);
+}
+
+export function wantsTsmcQuote(comment: string) {
   return /(台積電|台积电|TSMC|2330|TSM).*(股價|股价|價格|价格|多少|報價|报价|quote|price)|((股價|股价|價格|价格|報價|报价|quote|price).*(台積電|台积电|TSMC|2330|TSM))/i
     .test(comment);
+}
+
+export function yahooSymbolForComment(comment: string) {
+  return /TSM(?!C)|ADR/i.test(comment) ? 'TSM' : '2330.TW';
 }
 
 function formatPrice(value?: number) {
@@ -57,7 +68,7 @@ function buildPrompt({ post, comment, marketQuote }: ReplyInput) {
   ].join('\n');
 }
 
-function buildNoAiConfiguredReply({ comment, marketQuote }: ReplyInput) {
+export function buildNoAiConfiguredReply({ comment, marketQuote }: ReplyInput) {
   if (marketQuote) {
     const change = typeof marketQuote.previousClose === 'number'
       ? marketQuote.price - marketQuote.previousClose
@@ -86,8 +97,8 @@ function buildNoAiConfiguredReply({ comment, marketQuote }: ReplyInput) {
 export async function fetchMarketQuote(comment: string): Promise<MarketQuote | undefined> {
   if (!wantsTsmcQuote(comment)) return undefined;
 
-  const symbol = /TSM(?!C)|ADR/i.test(comment) ? 'TSM' : '2330.TW';
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?range=1d&interval=1m`;
+  const symbol = yahooSymbolForComment(comment);
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?range=1d&interval=1d`;
   const response = await fetch(url, {
     headers: {
       Accept: 'application/json',
@@ -158,7 +169,7 @@ export async function generateCommentReply(input: ReplyInput) {
     return undefined;
   });
 
-  if (geminiReply) return geminiReply;
+  if (geminiReply) return boundReply(geminiReply);
 
-  return buildNoAiConfiguredReply(input);
+  return boundReply(buildNoAiConfiguredReply(input));
 }
