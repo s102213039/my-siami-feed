@@ -70,4 +70,62 @@ INSERT INTO public.posts (category_id, type, title, summary, content, source_url
 - 本機 clone 的 `src/git/README.md` 與 `src/mcp_server_git/server.py`
 ', 'https://github.com/modelcontextprotocol/servers/tree/main/src/git', timestamptz '2026-12-15 16:05:00+00');
 
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '原始碼導讀：Fetch MCP 預設拒絕私網位址', 'fetch 伺服器把網頁收成 Markdown，預設拒絕私網與雲端中繼資料位址，每個重新導向再查一次。正文最多讀 5 MiB。', 'README 寫這個伺服器讓模型抓網頁，並把 HTML 收成比較好讀的 Markdown。它要求 MCP Python SDK 2.x，範圍是 `mcp>=2.3,<3`。Python 要 3.11.5 以上。`uvx` 會自己找解譯器。注意區塊寫它能碰到本機與內部位址，因此有風險。預設拒絕私人、迴路、鏈路本地與其他非公開位址，包括 `169.254.169.254`，每個重新導向都再查。`--allow-private-ips` 才關掉檢查。
+
+## 參數、分段與錯誤
+
+工具名是 `fetch`。`url` 必填。`max_length` 預設 5000 字元，`start_index` 預設 0。`raw` 預設否。`timeout_ms` 從 100 到 600000，沒另外設定時沿用伺服器的 30000。註記是唯讀、非破壞、冪等，且 `openWorldHint` 為真。同名 prompt 也要 `url`。
+
+失敗的抓取，包括 robots、連不上、HTTP 錯誤、私網被拒、代理不能用、正文過大，以及參數不符，都是 `isError: true` 的工具結果，文字以 `Error executing tool fetch:` 開頭。不存在的工具是 JSON-RPC `-32602`。prompt 抓取失敗時，prompt 仍返回，訊息裡放原因。HTML 的 Markdown 開頭放標題，順序是 `og:title`，然後在標題包含它時用 `h1`，再否則用 `title` 或 `h1`。已經以它開頭、raw、或簡化失敗，就不加。請求先要 Markdown：`Accept: text/markdown, text/html;q=0.9, */*;q=0.8`。站台若直接回 `text/markdown`，原樣返回。`raw` 改要 `*/*`。
+
+## 程式裡的上限
+
+`fetch_url` 接收網址、使用者代理、是否強制 raw、逾時、代理、是否允許私網、允許主機、是否查 robots、是否用 readability。文件字串寫，打開 robots 時每個重新導向 hop 都查自己來源的 robots.txt，最初網址由呼叫端先查。伺服器只連檢查過的位址，避免換位址再取。走代理時由代理解析，伺服器查不到最終位址。自己解析不了的名字完全不查。正文最多 5 MiB，即 5242880 位元組，解碼後計算，解碼也在上限停。壓縮前另加 64 KiB 的餘裕。只收 gzip 與 deflate。`Content-Length` 超過就在讀正文前拒絕。`max_length` 只在已讀內容裡翻頁，不提高上限。兩代協定都說：新客戶端用 `server/discover`，舊的用 `initialize`，由第一個請求決定。`ping` 只在舊連線回答。
+
+## 怎麼用
+
+適合分段讀公開網頁。不適合假設預設能讀內網。代理與重新綁定的例外要讀完再關檢查。5 MiB 與 5000 字是說明數字，這篇沒有抓頁。工具與 prompt 的結構來自型別與欄位說明。大小限制擋的是記憶體，不是整個傳輸時間。說明寫逾時作用在每次讀取，不是整次傳輸，很慢的正文要靠客戶端取消。分塊標頭也不計入上限。這些句子決定你不能只靠 `max_length` 當安全邊界。
+
+私網開關是全域風險，不是單一網址的允許清單。允許主機是函式的另一個參數，README 的自訂節這次沒有讀完，不補它的命令列寫法。預設拒絕已經點名中繼資料位址，打開開關前要知道雲端主機上的後果。robots 超過上限時不拒絕整份，規則只讀前 5 MiB。重新導向本身的正文不讀。這些細節都在說明的大小一節，和工具參數的 5000 字不是同一個限制。
+
+程式與說明要對在一起讀。`fetch_url` 回傳的是給模型的內容，加上一段狀態前綴，不是原始套接字。重新導向的 hook 在第一個請求跳過 robots，因為呼叫端已經查過，其後每個 hop 才查。這表示你不能假設只有最終網址被檢查。私網檢查包在建立客戶端的地方，旗標為假時才套上。代理網址存在時，說明已承認最終位址不在伺服器手上。所以開代理等於把位址政策交給代理。沒有代理時，換位址的攻擊被「只連檢查過的位址」這句擋下。兩種部署的風險不同，不要用同一句話描述。
+
+內容協商讓支援 Markdown 的站少一次轉換，忽略標頭的站仍走 HTML 簡化。raw 放棄這個偏好，是為了看到站台預設的內容。標題前置是為了抽取時被丟掉的重複標題還能留在開頭。這些都是可讀性，不是安全控制。安全控制是位址、大小、編碼與 robots。模型若只看前 5000 字，應用 `start_index` 往後翻，直到上限為止的內容都被讀進記憶體，只是沒一次交出去。這也是說明要把兩道限制分開的原因。
+
+協定年代由第一個請求決定，工具行為兩邊相同。舊方法只在舊連線存在。新客戶端不要送 `ping` 並期待有回應。伺服器仍是 `MCPServer` 上的裝飾函式。未知名字走協定錯誤，已知工具的失敗走工具結果。代理要能分辨這兩種，才不會把私網拒絕當成伺服器壞掉。這篇沒有把安裝命令後段抄完，Python 版本與 SDK 範圍是已讀到的硬條件。安裝後先用公開網址試一次，確認私網位址會被拒，再決定要不要開開關。分段讀時把 start_index 往後加，不要以為把 max_length 加大就能超過正文上限。編碼不是 gzip 或 deflate 會被拒，這包含一次套用多種編碼。標題前置只為了可讀，不能當成頁面真的有那個標題標籤。兩代協定的工具行為相同，但舊方法不會出現在新連線。代理應把協定錯誤與工具錯誤分成兩條處理。這篇沒有測量延遲，也沒有列出全部命令列旗標。使用前把自訂逾時與代理那一節讀完，再放到會碰到內網的機器上。公開網站先確認被拒的是私網而不是 robots。分段索引從零開始。raw 與簡化是兩種正文，不要混著解析標題。代理例外要單獨做威脅模型，不能和直連的位址釘選說成同一道牆。先在公開網站驗證工具錯誤與協定錯誤長得不一樣，再決定代理怎麼分支處理。私網拒絕不應重試成放行。
+
+## 參考來源
+
+- https://github.com/modelcontextprotocol/servers/tree/main/src/fetch
+- 本機 clone 的 `src/fetch/README.md` 與 `server.py` 的 `fetch_url`
+', 'https://github.com/modelcontextprotocol/servers/tree/main/src/fetch', timestamptz '2026-12-15 16:10:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '原始碼導讀：GitHub MCP 的遠端位址與 stdio 設定', '官方伺服器用 Go 寫成。遠端位址在 api.githubcopilot.com。本機 stdio 會組 token、工具集、唯讀與鎖定模式，高風險 OAuth 範圍要另外打開。', 'README 寫這個伺服器讓 AI 工具連到 GitHub，讀倉庫與檔案、管理 issue 與 PR、看程式與工作流。案例包含 Actions、安全發現、Dependabot、討論與通知。Go 模組路徑是 `github.com/github/github-mcp-server/v2`。匯入必須帶此前綴。從倉庫編譯不需要一層 `v2` 目錄。既有 `v2.0.0` 標籤早於路徑修正，不能當模組，要等新標籤或用含修正的偽版本。
+
+## 遠端最短，本機看得到旗標
+
+遠端由 GitHub 代管。JSON 的類型是 `http`，位址是 `https://api.githubcopilot.com/mcp/`。VS Code 要 1.101 以上才寫了遠端與 OAuth。同一張表有 PAT 欄，這次沒有抄完每個鍵。主機不支援遠端時，說明叫你用本機版。本機安裝的後段這篇沒讀完，不補 Docker 命令。
+
+`main.go` 用 cobra。根命令 Use 是 `github-mcp-server`。`stdio` 子命令短說明是 Start stdio server。我讀到的路徑組 `StdioServerConfig`：版本、host、token、工具集、工具、功能、唯讀、匯出翻譯、命令日誌、日誌路徑、內容視窗、鎖定模式、insiders、排除工具、倉庫存取快取 TTL。沒有靜態 token 時改走 OAuth。範圍預設是標準集合，`delete_repo` 這類高風險範圍要用 `--oauth-scopes` 明確加入。測試顯示 stdio 有 `app-id`，http 沒有。http 有 `authorization-server`，stdio 沒有。環境變數 `GITHUB_AUTHORIZATION_SERVER` 會進 viper。
+
+## 兩種部署不要混
+
+唯讀與鎖定在設定結構裡，不等於 OAuth 範圍自動變小。內容視窗的預設數字這次沒讀到，不補。TTL 是 duration，以指標傳入。版本、提交與日期由 ldflags 寫入，根命令把它們印出來。遠端路徑最短，但要主機支援，政策文件這次沒讀。本機路徑看得到 token 與 OAuth 分岔。高風險範圍不會因為登入就全開。`v2` 是匯入路徑，不是資料夾。PAT 與 OAuth 的 JSON 不要混貼。stdio 與 http 的旗標集合不同，測試已經斷言一部分旗標只在一邊。
+
+適合把代理接到你有權限的 GitHub 資料。不適合假設遠端位址會接受任意自簽 token 格式，那不在我讀的段落。本機若沒有 token 又沒走完 OAuth，stdio 配置裡的 Token 欄位就是空的，後續行為要看 `ghmcp` 套件，這次沒打開。排除工具與啟用工具集是兩份清單，程式分別解析，不要合成一個旗標。鎖定模式與 insiders 也是布林設定，名稱在結構裡，語意要再讀使用文件，這篇只確認它們會被放進 stdio 設定。
+
+快取 TTL 讓倉庫存取結果不必每次重查，時間由旗標決定。內容視窗限制一次交回多少內容，數字未讀就不寫預設。命令日誌與日誌檔路徑是除錯用，打開前記得日誌可能含倉庫內容。匯出翻譯是另一個布林，和唯讀無關。這些欄位一起出現，代表本機伺服器的行為主要由啟動旗標決定，而不是由遠端主機的政策決定。選遠端就走代管位址與主機支援的登入。選本機就把旗標寫清楚，尤其是唯讀與範圍。
+
+本機設定結構把很多開關放在同一次啟動。工具集、個別工具與排除清單同時存在，代表可以先開一組再拿掉其中幾個。功能清單是第三份，和工具不是同一個鍵。程式對三份都做了解析錯誤處理，鍵名錯了會回傳錯誤而不是靜默忽略。這是我在 stdio 路徑讀到的行為。http 路徑的旗標集合不同，不能假設同一份設定檔兩邊都能用。測試已經用查找旗標的方式證明 `app-id` 只在 stdio，授權伺服器只在 http。寫部署文件時應分成兩節。
+
+OAuth 的註解把高風險範圍隔開。登入成功不代表能刪倉庫。要刪除類操作必須在範圍旗標裡點名。這和唯讀模式是兩層：唯讀是伺服器少註冊寫入工具，範圍是權杖本身沒有那些權限。兩層可以同時開，也可以只開一層。遠端代管伺服器的範圍由主機的登入流程決定，不由這段 Go 的 stdio 註解自動套用。不要把本機註解抄成遠端的保證。
+
+模組路徑修正是給用 Go 引用這個套件的人。只跑預編二進位的人不會寫 import。但若你在自己的程式裡引用，舊標籤會失敗，這是 README 寫明的。偽版本只是過渡。版本號印出的是建置變數，沒有 ldflags 時就是原始碼裡的占位字。除錯時先看印出的版本，再對倉庫。這篇沒有編譯，所以不報告一個實際的版本字串。日誌若打開，可能含命令與倉庫內容，路徑要放在你信任的位置。鎖定與 insiders 只確認被傳入設定，不在這裡解釋產品行為。遠端位址是說明書裡的完整 URL，路徑末尾的斜線也保留。VS Code 版本下限只針對遠端與 OAuth 那句，不表示本機 stdio 有同樣的編輯器版本要求。政策文件沒讀，就不能說哪些組織開關會擋伺服器。Go 模組的舊標籤問題只影響用原始碼當依賴的人。預編二進位的使用者看印出的版本即可。stdio 與 http 請分開寫啟動命令。高風險範圍、唯讀與排除工具是三個獨立開關。第一次用唯讀加上最小工具集，確認代理只做得到你允許的事，再逐項打開。這篇沒有登入，也沒有建立 issue。遠端與本機的設定檔請分開保存。工具排除與工具啟用同時存在時，先寫你要留下的最小集合。高風險範圍保持預設關閉，直到有人明確要求。版本印出若仍是占位字，代表這次執行沒用建置參數。遠端位址與本機命令不要寫進同一份設定，也不要共用同一組範圍假設。唯讀請在本機旗標裡明確打開。
+
+## 參考來源
+
+- https://github.com/github/github-mcp-server
+- 本機 clone 的 `README.md` 與 `cmd/github-mcp-server/main.go`
+', 'https://github.com/github/github-mcp-server', timestamptz '2026-12-15 16:15:00+00');
+
 COMMIT;
