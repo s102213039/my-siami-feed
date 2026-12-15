@@ -198,4 +198,88 @@ stdio 沒有標頭，本文是唯一信號。`classifyOpeningMessage` 先看方�
 - 本機 clone 的 `packages/server/src/server/serveStdio.ts` 與 `packages/core-internal/src/shared/protocolEras.ts`
 ', 'https://github.com/modelcontextprotocol/typescript-sdk', timestamptz '2026-12-15 16:50:00+00');
 
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '原始碼導讀：Python SDK 把 FastMCP 改名成 MCPServer', 'mcp 2 的 fastmcp 模組只會丟 ModuleNotFoundError。工具改註冊在 MCPServer.tool，回傳值依型別變成內容區塊。', '這次 clone 的套件名是 `mcp`，授權文字是 MIT，`requires-python` 是 `>=3.11`，分類器列到 3.11 至 3.15。`pyproject.toml` 把 `version` 設成動態欄位，所以這篇不寫一個版本號。命令列腳本 `mcp` 指向 `mcp.cli:app`，而且標了 optional extra `cli`。真正要看的伺服器類別不在舊的 FastMCP 路徑上。
+
+## 舊模組現在只負責報錯
+
+`src/mcp/server/fastmcp.py` 的模組字串寫：mcp 2 已移除，`FastMCP` 現在是 `mcp.server.mcpserver.MCPServer`。這個模組沒有 API。匯入它，或匯入它下面的任何東西，都會丟 `ModuleNotFoundError`。檔案存在，只因為裸的「找不到 mcp.server.fastmcp」不會告訴 v1 程式：裝到的是另一個主要版本。錯誤訊息原文是：
+
+```
+No module named ''mcp.server.fastmcp''. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer) and other APIs changed; see the migration guide at https://py.sdk.modelcontextprotocol.io/v2/migration/#fastmcp-renamed-to-mcpserver or pin ''mcp<2'' to keep running v1 code.
+```
+
+訊息給兩條路：改匯入，或把依賴釘在 `mcp<2`。這篇沒有打開遷移指南網頁，只引用錯誤字串裡的網址。下面的行為全部來自 `mcpserver/server.py`，不是來自已刪除的類別。
+
+## 建構子留下什麼
+
+`MCPServer` 是泛型類別。`name` 可以省略，低階伺服器會用 `mcp-server`。`version` 預設空字串。`log_level` 的參數預設是 `INFO`；若傳入 `None`，設定仍寫成 `INFO`。工具、資源、提示的重複警告預設都是打開的。`dependencies` 還收，但會發 `MCPDeprecationWarning`：這個參數在 3.0 移除，請把伺服器做成套件，或在 `mcp dev`、`mcp install` 用 `--with` 傳依賴。
+
+訂閱是 2026-07-28 的 `subscriptions/listen`。註解寫預設匯流排在行程內。傳入自己的 `SubscriptionBus` 才能把事件扇出到多個複本。`None` 與 `False` 都會新建 `InMemorySubscriptionBus`。差別在低階伺服器的回呼：`subscriptions is False` 時 `on_subscriptions_listen` 設成 `None`，否則是 `ListenHandler(self._subscriptions)`。註解寫 `False` 不提供 listen，匯流排仍留著，`ctx.notify_*` 還能叫，只是沒有人在聽。工具與資源的 `Context` 仍會拿到這個匯流排物件。
+
+## 請求狀態與認證怎麼配
+
+沒傳 `request_state_security` 時用 `RequestStateSecurity.ephemeral()`。有傳、而且沒有 `name`、對方也沒有 `audience` 時丟 `ValueError`。註解寫有人給了政策通常代表共享金鑰，audience 用來分開服務，沒名字的伺服器會蓋上占位。使用者的 middleware 接在 SDK 內建的後面，註解寫順序是 OpenTelemetry 再請求狀態邊界，使用者給的清單由外到內。`auth` 有值時，不能同時給 `auth_server_provider` 與 `token_verifier`，也不能兩個都不給。沒開 `auth` 卻給了其中一個，也會丟 `ValueError`，訊息分別是不能兩者都指定、必須指定其中一個、以及沒有 auth 設定就不能指定這兩個。只給 provider 時，會再用 `ProviderTokenVerifier` 包一層，註解標成向後相容。`log_level` 不是 `None` 才會呼叫 `configure_logging`。參數預設是字串 `INFO`，所以預設路徑會設定日誌。若明確傳 `None`，設定物件仍把等級寫成 `INFO`，但 `_configures_logging` 是假，就不會呼叫設定函式。這兩個預設不要看成同一件事。
+
+完成建議有上限。`_MAX_COMPLETION_VALUES` 是 100。超過就截斷，設 `has_more`，並盡量保留 `total`。註解寫規格限制單次回應的筆數。
+
+## tool 怎麼註冊、回傳變成什麼
+
+`tool()` 是裝飾器。若有人寫 `@tool` 而不是 `@tool()`，函式會收到可呼叫物件當 `name`，然後丟 `TypeError`，提示要用 `@tool()`。名稱預設是函式名。`structured_output` 為 `None` 時依回傳註解自動判斷；`True` 在註解允許時做成結構化工具；`False` 一律非結構化。函式可以加一個標成 `Context` 的參數，用來寫日誌、回報進度、碰資源。裝飾器文件裡的例子有同步 `my_tool`、非同步 `tool_with_context` 呼叫 `ctx.info`，以及 `report_progress(50, 100)`。
+
+回傳值怎麼變成結果的 `content`，文件逐條寫了：`str` 變文字區塊；`Image` 或 `Audio` 變對應區塊；內容區塊原樣使用；`list` 或 `tuple` 會攤平後逐項轉換；`None` 不加內容；其他東西（數字、布林、`dict`、`BaseModel`、dataclass 等）變成 JSON 文字，沒有 JSON 形式的型別用 `str()`。結構化工具另外把值放進 `structured_content`。要自己組整份結果就回 `CallToolResult`；要向客戶端再要輸入就回 `InputRequiredResult`。`add_tool` 走同一套參數。`remove_tool` 在工具不存在時丟 `ToolError`。
+
+## run 的三種傳輸
+
+`run` 是同步函式。`transport` 只能是 `stdio`、`sse`、`streamable-http`，預設 `stdio`。不認得的值丟 `ValueError`，訊息是 `Unknown transport:` 加上那個值。stdio 走 `anyio.run(self.run_stdio_async)`。`run_stdio_async` 用 `stdio_server()` 取出讀寫串流，再呼叫低階伺服器的 `run`，初始化選項來自 `create_initialization_options()`。sse 預設 host `127.0.0.1`、port `8000`、`sse_path` 是 `/sse`、`message_path` 是 `/messages/`，然後用 uvicorn 跑 Starlette。streamable-http 的多載列了 `json_response`、`stateless_http`、`event_store`、`session_idle_timeout`、`max_sessions` 等關鍵字，實作轉給 `run_streamable_http_async`。這篇沒有讀那些預設數字，所以不寫。`custom_route` 能掛額外的 HTTP 路由，文件例子是 `/health` 回 `{"status": "ok"}`。
+
+低階伺服器與 `MCPServer` 的分工，在 stories 的 README 裡有幾句邊界，這裡只引用讀到的：分頁故事寫 `MCPServer` 忽略 `cursor`、從不設定下一頁，也就是單頁。獨立 GET 的故事寫 `add_resource` 不會自動發出變更，也不會在能力裡自動廣告 `resources.listChanged`。這些是範例說明，不是這次跑出來的測試結果。
+
+低階 `Server` 同時接到清單與讀取回呼：工具、資源、資源模板、提示，以及取得提示。名稱、標題、說明、指示、網站、圖示、版本與 `cache_hints` 都原樣傳下去。`extensions` 依序呼叫 `_apply_extension`，然後安裝工具呼叫處理器。這篇沒有打開那兩個函式的函式本體，所以不描述擴充怎麼改能力。建構子裡有一則 TODO，寫 `MCPServer` 與 `Server` 的 lifespan 型別對不上，需要像 Starlette 那樣做成對伺服器型別的泛型。那是原始碼註解，不是這次執行到的例外。
+
+`resource_security` 存成實例欄位，預設常數的內容這次沒有展開。完成建議超過 100 筆時，若原本沒有 `total` 且 `has_more` 為假，截斷前會把 `total` 設成原長度，再只留前 100 筆並把 `has_more` 設成真。已經標了 `has_more` 的清單不會用長度冒充總數。呼叫端若要全部建議，必須再要下一頁，而不是把這 100 筆當成完整集合。
+
+適合還在 `from mcp.server.fastmcp import FastMCP` 的程式先看錯誤字串，再決定改類別名稱或釘舊版。從 v1 抄過來的裝飾器若寫成 `@tool` 而不是 `@tool()`，會在註冊前就失敗，錯誤文字直接問你是不是忘了呼叫。回傳 `dict` 會變成 JSON 文字區塊，不是自動變成結構化內容；要結構化得看回傳註解或把 `structured_output` 設成真。兩邊要一起看，不能只改類別名稱。stdio 仍是 `run()` 的預設，HTTP 要明確寫傳輸名稱。sse 的預設埠是 8000、綁在 127.0.0.1，不適合沒改 host 就當成對外服務。這篇沒有量過啟動時間，也沒有比較兩種 HTTP 傳輸的差異，只確認多載簽名與分派都在同一個 `run`。不適合把這篇當成 v1 到 v2 的完整遷移清單，因為遷移指南網頁沒有打開，其他 API 變更只知道錯誤訊息說「還有別的」。這次沒有安裝套件，也沒有啟動伺服器。
+
+## 參考來源
+
+- https://github.com/modelcontextprotocol/python-sdk
+- 本機 clone 的 `src/mcp/server/fastmcp.py`、`src/mcp/server/mcpserver/server.py` 與 `pyproject.toml`
+', 'https://github.com/modelcontextprotocol/python-sdk', timestamptz '2026-12-15 17:00:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', '原始碼導讀：MCP Inspector 把密鑰放進鑰匙圈或檔案', 'Inspector 2.19.0 用同一支啟動器切 web、CLI、TUI。密鑰預設進鑰匙圈；探不到時寫進未加密的 secrets.json。', '套件名是 `@modelcontextprotocol/inspector`，`package.json` 版本 `2.19.0`。授權欄寫 `SEE LICENSE IN LICENSE`，這篇不另猜授權種類。`engines.node` 是 `^22.23.4 || ^24.22.1 || >=26.12.1`。README 把同一句要求再說一次，並註明是各支援線上的修補版。三個 bin：`inspector` 與 `mcp-inspector` 都指向 launcher 的 `clients/launcher/build/index.js`，`mcpdo` 指向 `clients/mcpdo/build/mcp-bin.js`。
+
+## 四種介面與啟動器
+
+README 說這個套件提供四種檢查方式。Web 是 Vite、React、Mantine 的單頁應用，加上 Node 後端。CLI 給自動化、CI 與代理的快速回饋。TUI 用 Ink。`mcpdo` 標成實驗性，是連線用的命令列：連一次，再對具名連線下很多命令，中間有隱含的本機 daemon。前三種走同一支 `mcp-inspector`，`mcpdo` 是套件裡的第二支二進位。文件給的命令是 `npx @modelcontextprotocol/inspector`（預設 web）、加上 `--cli` 或 `--tui`，以及 `npx -p @modelcontextprotocol/inspector mcpdo --help`。
+
+launcher 的 `index.ts` 註解寫：依模式旗標選 web、CLI 或 TUI，在行程內動態匯入該客戶端已建好的 bundle，其餘 argv 原樣轉交。參數解析在 `parse-launcher-argv.ts`。`--web` 的說明是預設。`--version` 列在啟動器自己的說明裡，註解寫旗標會轉給選中的客戶端，由對方的 commander 印版本。若只有 `-h` 或 `--help`，而且前面沒有模式旗標，啟動器印自己的說明，並多印一行：模式旗標必須出現在應用選項之前，後面的參數原樣轉交。解析失敗印 `Error:` 與訊息，離開碼 1。堆疊只在 `MCP_DEBUG` 或 `DEBUG` 有意義時附加。`"0"`、`"false"` 與空白不算打開。CLI 失敗要走 CLI 自己的錯誤出口，註解寫這樣 `--cli` 仍會遵守離開碼對照，並送出 README 記載的 JSON `{"error":…}`，而不是落到啟動器最外層的一般失敗。
+
+## 密鑰不放進 mcp.json
+
+README 的警告寫：Inspector 管理 OAuth 權杖、OAuth 客戶端密鑰，以及 stdio 的 `env:` 值，預設放進作業系統鑰匙圈（若可用）。沒有鑰匙圈的機器，包括沒有 libsecret 或 Secret Service 的 Linux、無頭與 SSH、Termux、掛了磁碟區的容器，改存 `~/.mcp-inspector/secrets.json`，除非你提供金鑰，否則不加密。細節在 `docs/secret-storage.md`。
+
+該文件列了算密鑰的值：伺服器的 OAuth client secret、EMA Resource AS 的客戶端私鑰、企業 IdP 的 client secret、每個 stdio 伺服器的 `env:` 值、取得的 access、refresh、ID 權杖、IdP 工作階段權杖、動態註冊產生的 client secret。它們被拿出 `mcp.json`，避免分享或提交時外洩。存進耐久儲存時，`env` 鍵留在 `mcp.json` 但值是空的，client secret 與私鑰則省略。`headers` 不搬走，照原樣寫在 `mcp.json`，所以標頭裡的憑證仍在檔案中。`oauth.json` 只留非密鑰狀態：流程紀錄、發現到的中繼資料、公開的 client id。權杖與以前放在那裡的 client secret 改放密鑰儲存。
+
+每個狀態檔第一次寫入時蓋一個 `secretsNamespace` UUID。同一台機器上兩份狀態檔授權同一個伺服器，在共享的鑰匙圈裡仍是不同項目。舊版沒有命名空間的檔，第一次儲存會把舊項目移到新命名空間。這次搬移會刪來源，所以只在跨行程檔案鎖之下進行。鎖拿不到就失敗並可重試，而不是和另一個搬移者搶。文件寫，命名空間對版本是單向的：小於等於 2.9.x 的 Inspector 只解沒有命名空間的項目，採用之後降級會登出，下一次儲存還會剝掉戳記。交替使用舊新版本會每次重新採用。帳冊檔是狀態檔旁邊的 `<state file>.namespaces.json`。這段很長，這裡只保留讀到的行為，沒有實際跑一輪登入。
+
+## 儲存怎麼選、檔案長什麼樣
+
+每個行程只選一次儲存：web 後端在啟動時，CLI 與 TUI 在第一次碰到密鑰時。順序是：環境變數 `MCP_INSPECTOR_SECRET_STORE` 若為 `keyring`、`file` 或 `memory`（不分大小寫）就用它，空字串當未設定，其他值警告後繼續。其次是作業系統鑰匙圈：macOS Keychain、Windows Credential Manager、Linux 的 Secret Service。服務名稱是 `mcp-inspector`。探針要同時能讀和能列舉。Linux 上只剩核心 keyring、沒有 Secret Service 時，列舉做不到，會像完全沒有鑰匙圈一樣退回。文件寫較早版本只探讀取，存在核心記憶體裡的項目不會活過重新開機，退回的儲存也讀不到；要在這次開機內繼續用，設 `MCP_INSPECTOR_SECRET_STORE=keyring`。
+
+探針失敗時的退回：在容器裡，而且密鑰目錄不在掛載的磁碟區上，用 `memory`，因為容器可寫層在 `--rm` 與映像更新時會消失。其他情況用 `file`。容器的判斷來自 `KUBERNETES_SERVICE_HOST`、Docker 的 `/.dockerenv`、Podman 的 `/run/.containerenv`，或行程的 cgroup。這個判斷只在 memory 與 file 之間選擇。選擇在行程記憶體裡做一次，執行中才裝上鑰匙圈要等下次啟動。
+
+檔案路徑依序是：`MCP_INSPECTOR_SECRET_FILE`、`MCP_STORAGE_DIR` 裡的 `secrets.json`、最後才是 `~/.mcp-inspector/secrets.json`。預設路徑在預設儲存目錄旁邊，不在 `storage` 裡面。沒給通行詞時檔案不加密，模式 `0600`。給了 `MCP_INSPECTOR_SECRET_KEY` 或 `MCP_INSPECTOR_SECRET_KEY_FILE` 就用 AES-256-GCM，通行詞以 scrypt 對每次寫入重新產生的鹽伸展。文件寫 scrypt 成本刻意偏低，因為每次讀寫都要派生，拿到檔案的人可以離線快試，所以要產生高熵通行詞，不要用記得住的密碼。`memory` 只活在這個行程，結束就沒了。因為它不耐久，啟動期間不會把已經寫在 `mcp.json`、`client.json`、`oauth.json` 裡的明文清掉。新取得或刷新的權杖則只在這次工作階段有效。
+
+## 倉庫怎麼分版、怎麼建
+
+README 寫這是 v2 線。開發在 `v2/main`，v2 的 PR 都指向它，里程碑再合併進 `main`。`main` 是預設分支，放最新釋出的 v2，發到 npm 的 `latest`。v1 在 `v1/main`，只做安全修正，發到 `v1-latest`，命令是 `npx @modelcontextprotocol/inspector@v1-latest`。v2 不是 npm workspace。每個 `clients/*` 有自己的 `package.json` 與 `node_modules`。共用程式在 `core/`，用建置期別名 `@inspector/core`，而 `core/` 沒有自己的 `package.json`。`core/` 匯入的每個執行期依賴只在倉庫根宣告一次。cli、mcpdo、launcher 自己沒有執行期依賴。開發時根目錄 `npm install` 會連到每個客戶端，`npm run build` 的順序是 web、cli、mcpdo、tui、launcher。日常改 web 可以直接 `cd clients/web && npm run dev`。`npm run web` 用的是已建好的 launcher。
+
+這篇沒有執行 Inspector，也沒有登入任何伺服器。密鑰行為以 README 警告與 `secret-storage.md` 前半為準。啟動器只讀了 `clients/launcher/src/index.ts` 的模式分派，沒有打開 web 的 React 元件。模式旗標要寫在應用選項前面，後面的參數才會原樣進到 web、CLI 或 TUI。`--version` 由選中的客戶端印，不是啟動器自己組版本字串。`mcpdo` 不經過這支分派，它是套件裡的另一個 bin。
+
+## 參考來源
+
+- https://github.com/modelcontextprotocol/inspector
+- 本機 clone 的 `package.json`、`README.md`、`clients/launcher/src/index.ts` 與 `docs/secret-storage.md`
+', 'https://github.com/modelcontextprotocol/inspector', timestamptz '2026-12-15 17:10:00+00');
+
 COMMIT;
