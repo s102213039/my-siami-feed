@@ -1,5 +1,7 @@
+import { startSampleCapture, type SampleCapture } from './capture';
 import type { ScoreNote } from './generative';
-import type { SynthPatch } from './patch';
+import { ambientBusGain } from './playlist';
+import { defaultSynthPatch, type SynthPatch } from './patch';
 import { SOUND_PRESETS, type SoundId, type ToneStep } from './presets';
 import {
   canPlayDecorative,
@@ -10,6 +12,17 @@ import {
   AUDIO_STORAGE_KEY,
 } from './settings';
 import type { SonificationNote } from './sonify';
+import {
+  playPanned,
+  releaseLiveVoice,
+  scheduleStudioHit,
+  startLiveVoice,
+  type LiveVoice,
+  type StudioHit,
+} from './studioNodes';
+import { encodeWav } from './wav';
+
+export type { StudioHit };
 
 export interface EngineSnapshot {
   muted: boolean;
@@ -17,6 +30,7 @@ export interface EngineSnapshot {
   ambient: boolean;
   reducedMotion: boolean;
   unlocked: boolean;
+  recording: boolean;
 }
 
 type Listener = () => void;
@@ -46,6 +60,14 @@ export interface AudioEngine {
   startLoop(notes: readonly ScoreNote[], loopMs: number): void;
   stopLoop(): void;
   getAnalyser(): AnalyserNode | null;
+  setNarrationDuck(ducked: boolean): void;
+  currentTime(): number;
+  scheduleHit(hit: StudioHit, when?: number): void;
+  beginNote(frequency: number, patch?: SynthPatch): void;
+  endNote(frequency: number): void;
+  playAtPan(frequency: number, pan: number, sweep?: boolean): void;
+  startRecording(): void;
+  stopRecording(): Uint8Array | null;
 }
 
 function createContext(): AudioContext | null {
@@ -141,6 +163,9 @@ function createEngine(): AudioEngine {
   let media: MediaQueryList | null = null;
   let loopTimer: ReturnType<typeof setInterval> | null = null;
   let loopOscs: OscillatorNode[] = [];
+  let narrationDuck = false;
+  let capture: SampleCapture | null = null;
+  const held = new Map<number, { voice: LiveVoice; releaseMs: number }>();
   const listeners = new Set<Listener>();
 
   const haltLoop = () => {
@@ -168,6 +193,7 @@ function createEngine(): AudioEngine {
     ambient: settings.ambient,
     reducedMotion,
     unlocked: graph !== null,
+    recording: capture !== null,
   });
 
   const persist = () => {
@@ -213,7 +239,7 @@ function createEngine(): AudioEngine {
     graph.master.gain.value = decorative ? settings.volume : 0;
     graph.preview.gain.value = settings.volume;
     const ambientOn = settings.ambient && decorative;
-    graph.ambient.gain.value = ambientOn ? 0.02 : 0;
+    graph.ambient.gain.value = ambientBusGain(ambientOn, narrationDuck);
     if (ambientOn) ensureAmbient();
     else stopAmbient();
   };
@@ -354,6 +380,56 @@ function createEngine(): AudioEngine {
     },
     getAnalyser() {
       return graph?.analyser ?? null;
+    },
+    setNarrationDuck(ducked) {
+      narrationDuck = ducked;
+      applyGains();
+      emit();
+    },
+    currentTime() {
+      return graph?.context.currentTime ?? 0;
+    },
+    scheduleHit(hit, when) {
+      engine.unlock();
+      if (!graph) return;
+      const at = typeof when === 'number' && Number.isFinite(when) ? when : graph.context.currentTime;
+      scheduleStudioHit(graph.context, graph.preview, at, hit);
+    },
+    beginNote(frequency, patch) {
+      engine.unlock();
+      if (!graph || !Number.isFinite(frequency) || frequency <= 0) return;
+      const voicePatch = patch ?? defaultSynthPatch();
+      const previous = held.get(frequency);
+      if (previous) releaseLiveVoice(graph.context, previous.voice, previous.releaseMs);
+      held.set(frequency, {
+        voice: startLiveVoice(graph.context, graph.preview, frequency, voicePatch),
+        releaseMs: voicePatch.releaseMs,
+      });
+    },
+    endNote(frequency) {
+      if (!graph) return;
+      const note = held.get(frequency);
+      if (!note) return;
+      held.delete(frequency);
+      releaseLiveVoice(graph.context, note.voice, note.releaseMs);
+    },
+    playAtPan(frequency, pan, sweep = false) {
+      engine.unlock();
+      if (!graph || !Number.isFinite(frequency)) return;
+      playPanned(graph.context, graph.preview, frequency, pan, sweep);
+    },
+    startRecording() {
+      engine.unlock();
+      if (!graph || capture) return;
+      capture = startSampleCapture(graph.context, graph.analyser);
+      emit();
+    },
+    stopRecording() {
+      if (!capture || !graph) return null;
+      const samples = capture.stop();
+      capture = null;
+      emit();
+      return encodeWav(samples, graph.context.sampleRate);
     },
   };
 
