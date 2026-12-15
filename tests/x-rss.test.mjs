@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildXRss } from '../lib/x/rss.mjs';
+import { buildXRss, rssTopic } from '../lib/x/rss.mjs';
 
 test('builds an RSS document of at most 50 posts and escapes text', () => {
   const posts = Array.from({ length: 51 }, (_, index) => ({
@@ -14,4 +14,7 @@ test('builds an RSS document of at most 50 posts and escapes text', () => {
   assert.match(xml, /A &amp; B &lt;模型&gt;/);
   assert.equal(xml.split('<item>').length - 1, 50);
   assert.match(xml, /<link>https:\/\/example.com<\/link>/);
+  assert.equal(rssTopic('?topic=ai-latest'), 'ai-latest');
+  assert.equal(rssTopic('topic=ai-trending'), 'ai-trending');
+  assert.equal(rssTopic('?topic=other'), null);
 });
