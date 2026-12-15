@@ -370,6 +370,7 @@ export default function DesignGallery() {
         <ThemePane theme="light" label="淺色" />
         <ThemePane theme="dark" label="深色" />
         <ThemePane theme="contrast" label="高對比" />
+        <ThemePane theme="aaa" label="超高對比" />
         <ThemePane theme="paper" label="紙張" />
         <ThemePane theme="night" label="深夜藍" />
         <ThemePane theme="christmas" label="聖誕午夜" />

@@ -6,6 +6,7 @@ export const GALLERY_THEMES = [
   "light",
   "dark",
   "contrast",
+  "aaa",
   "paper",
   "night",
   "christmas",

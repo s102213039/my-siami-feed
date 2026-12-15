@@ -11,6 +11,7 @@ const OPTIONS: { value: ThemeChoice; label: string }[] = [
   { value: "light", label: "淺色" },
   { value: "dark", label: "深色" },
   { value: "contrast", label: "高對比" },
+  { value: "aaa", label: "超高對比" },
   { value: "paper", label: "紙張" },
   { value: "night", label: "深夜藍" },
   { value: "christmas", label: "聖誕午夜" },
