@@ -1,6 +1,7 @@
 "use client"; // 因為我們要用到即時監聽與狀態管理，必須宣告為客戶端組件
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import PostCard from '@/components/PostCard';
 import StockTicker from '@/components/StockTicker';
@@ -478,7 +479,7 @@ export default function Home() {
                         updateCommentForm(post.id, { authorName: event.target.value })
                       }
                       placeholder="你的名稱（可留空匿名）"
-                      className="rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
+                      className="min-h-[44px] rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-2.5 text-base text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20 sm:text-sm"
                     />
                     <textarea
                       value={form.body}
@@ -487,7 +488,7 @@ export default function Home() {
                       }
                       placeholder="例如：這件事後續可能影響什麼？有沒有更多背景？"
                       rows={3}
-                      className="rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
+                      className="rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-base text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20 sm:text-sm"
                     />
                     {form.error && (
                       <p className="text-xs text-red-400">{form.error}</p>
@@ -496,7 +497,7 @@ export default function Home() {
                       type="button"
                       onClick={() => void handleSubmitComment(post)}
                       disabled={form.submitting}
-                      className="w-fit rounded-full bg-[#ff7447] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#ff8b63] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="min-h-[44px] w-full rounded-full bg-[#ff7447] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#ff8b63] disabled:cursor-not-allowed disabled:opacity-60 sm:w-fit"
                     >
                       {form.submitting ? 'AI 回覆生成中...' : '送出留言並取得 AI 回覆'}
                     </button>
@@ -512,7 +513,7 @@ export default function Home() {
                         key={comment.id}
                         className="rounded-xl border border-[#2a201c] bg-[#120f0e] p-4"
                       >
-                        <div className="mb-2 flex items-center justify-between gap-3">
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
                           <p className="text-sm font-semibold text-zinc-100">
                             {comment.author_name}
                           </p>
@@ -520,10 +521,10 @@ export default function Home() {
                             {new Date(comment.created_at).toLocaleString()}
                           </time>
                         </div>
-                        <p className="text-sm leading-6 text-zinc-300">{comment.body}</p>
+                        <p className="break-words text-sm leading-6 text-zinc-300">{comment.body}</p>
                         <div className="mt-3 rounded-lg border border-[#ff7447]/20 bg-[#211713] p-3">
                           <p className="mb-1 text-xs font-semibold text-[#ff7447]">Siami AI 回覆</p>
-                          <p className="whitespace-pre-line text-sm leading-6 text-zinc-100">
+                          <p className="whitespace-pre-line break-words text-sm leading-6 text-zinc-100">
                             {comment.ai_reply}
                           </p>
                         </div>
@@ -544,17 +545,17 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen bg-[#080604] py-10 px-4 text-zinc-100 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-[#080604] py-6 px-4 text-zinc-100 sm:py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
         {/* 頁首 */}
-        <header className="mb-10 text-center">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.32em] text-[#ff7447]">
+        <header className="mb-6 text-center sm:mb-10">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#ff7447] sm:tracking-[0.32em]">
             AI 與人類共處的新聞聚落
           </p>
           <button
             type="button"
             onClick={handleGoToday}
-            className="text-4xl font-bold tracking-tight text-zinc-50 transition hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
+            className="min-h-[44px] px-2 text-3xl font-bold tracking-tight text-zinc-50 transition hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40 sm:text-4xl"
             title="回到今日新聞並更新股價（收盤時僅回到今日新聞）"
           >
             Siami Feed
@@ -588,22 +589,29 @@ export default function Home() {
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="搜尋你想看的新聞、議題或關鍵字..."
-              className="w-full rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
+              className="min-h-[44px] w-full rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-base text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20 sm:text-sm"
             />
             <label className="sr-only" htmlFor="category-filter">分類</label>
-            <select
-              id="category-filter"
-              value={selectedCategory}
-              onChange={(event) => setSelectedCategory(event.target.value)}
-              className="w-full rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-sm text-zinc-100 outline-none transition focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
-            >
-              <option value="all">全部分類</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                id="category-filter"
+                value={selectedCategory}
+                onChange={(event) => setSelectedCategory(event.target.value)}
+                className="min-h-[44px] w-full appearance-none rounded-xl border border-[#332721] bg-[#0d0a09] py-3 pl-4 pr-11 text-base text-zinc-100 outline-none transition focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20 sm:text-sm"
+              >
+                <option value="all">全部分類</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={16}
+                aria-hidden="true"
+                className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400"
+              />
+            </div>
           </div>
           <p className="mt-3 text-xs text-zinc-500">
             主畫面預設只顯示今日新聞；較早的新聞請從左側依日期瀏覽。點選標題可回到今日並在盤中更新股價。
@@ -618,7 +626,7 @@ export default function Home() {
             <button
               type="button"
               onClick={handleGoToday}
-              className="text-xs font-medium text-[#ff7447] transition hover:text-[#ff8b63]"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-3 py-2 text-xs font-medium text-[#ff7447] transition hover:bg-[#ff7447]/10 hover:text-[#ff8b63]"
             >
               回到今日新聞
             </button>
