@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   compareXPosts,
   createdAfterIso,
+  cursorFilter,
   matchesXPost,
   mergeLivePost,
   mergeLiveReply,
@@ -167,6 +168,12 @@ test('feed filters, paging, and realtime merge', () => {
   assert.deepEqual(replies.map((item) => item.id), ['r2', 'r1']);
 
   assert.deepEqual(pageWindow(20), { from: 20, to: 40 });
+  assert.equal(cursorFilter('latest', null), null);
+  assert.equal(
+    cursorFilter('latest', { id: 'b', created_at: '2026-12-15T00:00:00.000Z' }),
+    'created_at.lt."2026-12-15T00:00:00.000Z",and(created_at.eq."2026-12-15T00:00:00.000Z",id.lt."b")',
+  );
+  assert.match(cursorFilter('hot', { id: 'b', created_at: '2026-12-15T00:00:00.000Z', hot_score: 3 }), /^hot_score\.lt\."3"/);
   assert.deepEqual(takePage([1, 2, 3], 2), { rows: [1, 2], hasMore: true });
   assert.match(orIlikeFilter('100%_a'), /\\%\\_/);
   assert.match(orIlikeFilter('a"b'), /""/);
