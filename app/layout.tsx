@@ -12,9 +12,46 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const description = "即時台股新聞、行情與 AI 對話牆。每日彙整金融 RSS，並可針對文章留言。";
+
+function metadataBaseFromEnv() {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL;
+  if (!raw) return undefined;
+
+  try {
+    const url = new URL(raw);
+    if (url.protocol === "https:" || url.protocol === "http:") return url;
+  } catch {
+    return undefined;
+  }
+
+  return undefined;
+}
+
 export const metadata: Metadata = {
-  title: "Siami Feed",
-  description: "即時資訊推送與 AI 對話牆",
+  metadataBase: metadataBaseFromEnv(),
+  title: {
+    default: "Siami Feed",
+    template: "%s | Siami Feed",
+  },
+  description,
+  applicationName: "Siami Feed",
+  keywords: ["台股", "新聞", "Siami Feed", "股市"],
+  openGraph: {
+    title: "Siami Feed",
+    description,
+    locale: "zh_TW",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "Siami Feed",
+    description,
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({

@@ -15,7 +15,7 @@ export async function GET() {
     console.error('Market quote API failed:', error);
 
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : '股價讀取失敗' },
+      { error: '股價讀取失敗' },
       { status: 500 }
     );
   }

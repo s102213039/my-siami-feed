@@ -23,9 +23,13 @@ export function normalizeWhitespace(value: string) {
   return value.replace(/\s+/g, ' ').trim();
 }
 
-function wantsTsmcQuote(comment: string) {
+export function wantsTsmcQuote(comment: string) {
   return /(台積電|台积电|TSMC|2330|TSM).*(股價|股价|價格|价格|多少|報價|报价|quote|price)|((股價|股价|價格|价格|報價|报价|quote|price).*(台積電|台积电|TSMC|2330|TSM))/i
     .test(comment);
+}
+
+export function yahooSymbolForComment(comment: string) {
+  return /TSM(?!C)|ADR/i.test(comment) ? 'TSM' : '2330.TW';
 }
 
 function formatPrice(value?: number) {
@@ -57,7 +61,7 @@ function buildPrompt({ post, comment, marketQuote }: ReplyInput) {
   ].join('\n');
 }
 
-function buildNoAiConfiguredReply({ comment, marketQuote }: ReplyInput) {
+export function buildNoAiConfiguredReply({ comment, marketQuote }: ReplyInput) {
   if (marketQuote) {
     const change = typeof marketQuote.previousClose === 'number'
       ? marketQuote.price - marketQuote.previousClose
@@ -86,7 +90,7 @@ function buildNoAiConfiguredReply({ comment, marketQuote }: ReplyInput) {
 export async function fetchMarketQuote(comment: string): Promise<MarketQuote | undefined> {
   if (!wantsTsmcQuote(comment)) return undefined;
 
-  const symbol = /TSM(?!C)|ADR/i.test(comment) ? 'TSM' : '2330.TW';
+  const symbol = yahooSymbolForComment(comment);
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?range=1d&interval=1m`;
   const response = await fetch(url, {
     headers: {

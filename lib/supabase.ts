@@ -11,6 +11,8 @@ export function createServerSupabaseClient() {
   return createClient(supabaseUrl, serverKey, {
     auth: {
       persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
     },
   });
 }

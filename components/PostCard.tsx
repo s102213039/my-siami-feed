@@ -1,5 +1,7 @@
 import React from 'react';
 import { Clock, ExternalLink, MessageCircle } from 'lucide-react';
+import { formatTaipeiDate } from '@/lib/dates/taipei';
+import { safeHttpUrl } from '@/lib/url/safeHttpUrl';
 
 interface PostCardProps {
     title: string;
@@ -37,6 +39,7 @@ export default function PostCard({
     children,
 }: PostCardProps) {
     const typeLabel = type === 'news' ? '新聞' : '留言';
+    const safeSourceUrl = safeHttpUrl(sourceUrl);
     const detailContent = detail?.trim();
     const insightContent = content?.trim();
     const showSummaryLine = Boolean(summary);
@@ -46,7 +49,7 @@ export default function PostCard({
     );
 
     return (
-        <div className="group relative rounded-2xl border border-[#2a201c] bg-[#1b1715] p-6 shadow-[0_18px_60px_rgba(0,0,0,0.24)] transition-all hover:border-[#ff7447]/50 hover:bg-[#211b18] mb-4">
+        <div className="relative rounded-2xl border border-[#2a201c] bg-[#1b1715] p-6 shadow-[0_18px_60px_rgba(0,0,0,0.24)] transition-all hover:border-[#ff7447]/50 hover:bg-[#211b18] mb-4">
             <div className="flex items-center gap-2 mb-3">
                 <span
                     className="px-2 py-0.5 rounded-full text-[10px] font-medium text-white"
@@ -57,14 +60,21 @@ export default function PostCard({
                 <span className="px-2 py-0.5 rounded-full bg-[#2b2420] text-[10px] font-medium text-[#ffb199]">
                     {typeLabel}
                 </span>
-                <span className="flex items-center gap-1 text-xs text-zinc-500">
-                    <Clock size={12} />
-                    {new Date(createdAt).toLocaleDateString()}
-                </span>
+                <time dateTime={createdAt} className="flex items-center gap-1 text-xs text-zinc-500">
+                    <Clock size={12} aria-hidden="true" />
+                    {formatTaipeiDate(createdAt)}
+                </time>
             </div>
 
-            <h3 className="mb-2 text-xl font-semibold text-zinc-50 transition-colors group-hover:text-[#ff7447]">
-                {title}
+            <h3 className="mb-2 text-xl font-semibold text-zinc-50">
+                <button
+                    type="button"
+                    onClick={onToggle}
+                    aria-expanded={isExpanded}
+                    className="text-left transition-colors hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
+                >
+                    {title}
+                </button>
             </h3>
 
             {showSummaryLine && (
@@ -99,21 +109,23 @@ export default function PostCard({
                 <button
                     type="button"
                     onClick={onToggle}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-[#ff7447]"
+                    aria-expanded={isExpanded}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
                 >
-                    <MessageCircle size={14} />
+                    <MessageCircle size={14} aria-hidden="true" />
                     {isExpanded ? '收合討論' : `展開討論 (${commentCount})`}
                 </button>
 
-                {sourceUrl && (
+                {safeSourceUrl && (
                     <a
-                        href={sourceUrl}
+                        href={safeSourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#ff7447] hover:underline"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#ff7447] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
                     >
                         閱讀來源
-                        <ExternalLink size={12} />
+                        <span className="sr-only">（另開視窗）</span>
+                        <ExternalLink size={12} aria-hidden="true" />
                     </a>
                 )}
             </div>

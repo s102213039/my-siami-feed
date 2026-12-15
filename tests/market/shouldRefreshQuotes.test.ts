@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import type { StockQuote } from '@/lib/market/stockQuotes';
+import {
+  isTaiwanEquitySessionOpen,
+  shouldRefreshStockQuotes,
+} from '@/lib/market/shouldRefreshQuotes';
+
+function quote(status: StockQuote['status']): StockQuote {
+  return {
+    symbol: '2330.TW',
+    name: '台積電',
+    displayName: '台積電',
+    currency: 'TWD',
+    marketState: status.toUpperCase(),
+    status,
+    sourceUrl: 'https://finance.yahoo.com/quote/2330.TW',
+  };
+}
+
+describe('Taiwan session and quote refresh', () => {
+  const mondayOpen = new Date('2026-12-14T01:00:00Z');
+  const mondayBeforeClose = new Date('2026-12-14T05:29:00Z');
+  const mondayClose = new Date('2026-12-14T05:30:00Z');
+  const saturday = new Date('2026-12-12T02:00:00Z');
+
+  it('treats weekdays 09:00-13:30 Taipei as the cash session', () => {
+    expect(isTaiwanEquitySessionOpen(mondayOpen)).toBe(true);
+    expect(isTaiwanEquitySessionOpen(mondayBeforeClose)).toBe(true);
+    expect(isTaiwanEquitySessionOpen(mondayClose)).toBe(false);
+    expect(isTaiwanEquitySessionOpen(saturday)).toBe(false);
+  });
+
+  it('refreshes while any quote is still trading', () => {
+    expect(shouldRefreshStockQuotes([quote('regular')], saturday)).toBe(true);
+    expect(shouldRefreshStockQuotes([quote('prepost')], saturday)).toBe(true);
+  });
+
+  it('does not refresh when every quote is closed', () => {
+    expect(shouldRefreshStockQuotes([quote('closed'), quote('closed')], mondayOpen)).toBe(false);
+  });
+
+  it('falls back to the Taipei session when status is unknown', () => {
+    expect(shouldRefreshStockQuotes([quote('unknown')], mondayOpen)).toBe(true);
+    expect(shouldRefreshStockQuotes([], saturday)).toBe(false);
+  });
+});

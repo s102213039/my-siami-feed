@@ -1,4 +1,6 @@
-export type StockQuoteStatus = 'regular' | 'closed' | 'prepost' | 'unknown';
+import { getQuoteStatus, quoteMove, type StockQuoteStatus } from '@/lib/market/quoteMath';
+
+export type { StockQuoteStatus };
 
 export interface StockQuote {
   symbol: string;
@@ -23,17 +25,6 @@ const STOCKS = [
   { symbol: '00403A.TW', displayName: '統一台灣高息動能' },
   { symbol: '0050.TW', displayName: '元大台灣50' },
 ] as const;
-
-function getQuoteStatus(marketState?: string): StockQuoteStatus {
-  if (!marketState) return 'closed';
-
-  if (marketState === 'REGULAR') return 'regular';
-  if (marketState === 'PRE' || marketState === 'POST' || marketState === 'PREPRE') {
-    return 'prepost';
-  }
-
-  return 'closed';
-}
 
 function formatUpdatedAt(value?: number) {
   if (!value) return undefined;
@@ -82,12 +73,10 @@ async function fetchStockQuote(
     throw new Error('Yahoo Finance response did not include a price');
   }
 
-  const change = typeof meta.previousClose === 'number'
-    ? meta.regularMarketPrice - meta.previousClose
-    : undefined;
-  const changePercent = typeof change === 'number' && meta.previousClose
-    ? (change / meta.previousClose) * 100
-    : undefined;
+  const { change, changePercent } = quoteMove(
+    meta.regularMarketPrice,
+    meta.previousClose,
+  );
 
   return {
     symbol: meta.symbol || stock.symbol,

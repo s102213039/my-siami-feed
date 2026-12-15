@@ -1,33 +1,11 @@
 import { NextResponse } from 'next/server';
 import { fetchMarketQuote, generateCommentReply } from '@/lib/ai/commentReply';
+import { isComment, formatPostRow } from '@/lib/posts/rows';
 import { createServerSupabaseClient } from '@/lib/supabase';
-import type { Comment, Post, SupabasePostRow } from '@/lib/types';
+import { cleanText } from '@/lib/text/cleanText';
+import type { Post } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
-
-function cleanText(value: unknown, maxLength: number) {
-  if (typeof value !== 'string') return '';
-  return value.replace(/\s+/g, ' ').trim().slice(0, maxLength);
-}
-
-function formatPost(row: SupabasePostRow): Post {
-  const category = Array.isArray(row.categories) ? row.categories[0] : row.categories;
-
-  return {
-    id: row.id,
-    category_id: row.category_id || undefined,
-    title: row.title,
-    summary: row.summary,
-    content: row.content || undefined,
-    detail: row.detail || undefined,
-    type: row.type,
-    category_name: category?.name || '未分類',
-    category_color: category?.color_code || '#94a3b8',
-    created_at: row.created_at,
-    source_url: row.source_url || undefined,
-    image_url: row.image_url || undefined,
-  };
-}
 
 async function generateReply(post: Post, comment: string) {
   const marketQuote = await fetchMarketQuote(comment).catch((error) => {
@@ -54,10 +32,11 @@ export async function GET(request: Request) {
     .order('created_at', { ascending: true });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('Comment list failed:', error);
+    return NextResponse.json({ error: 'Failed to load comments' }, { status: 500 });
   }
 
-  return NextResponse.json({ comments: (data ?? []) as Comment[] });
+  return NextResponse.json({ comments: (data ?? []).filter(isComment) });
 }
 
 export async function POST(request: Request) {
@@ -101,13 +80,19 @@ export async function POST(request: Request) {
     .single();
 
   if (postError || !postData) {
+    console.error('Comment post lookup failed:', postError);
+    const missing = !postData && postError?.code === 'PGRST116';
     return NextResponse.json(
-      { error: postError?.message || 'Post not found' },
-      { status: 404 }
+      { error: missing ? 'Post not found' : 'Failed to load post' },
+      { status: missing ? 404 : 500 }
     );
   }
 
-  const post = formatPost(postData as SupabasePostRow);
+  const post = formatPostRow(postData);
+  if (!post) {
+    return NextResponse.json({ error: 'Post not found' }, { status: 404 });
+  }
+
   const aiReply = await generateReply(post, body);
   const { data: comment, error: insertError } = await supabase
     .from('comments')
@@ -120,9 +105,10 @@ export async function POST(request: Request) {
     .select('id,post_id,author_name,body,ai_reply,created_at')
     .single();
 
-  if (insertError) {
-    return NextResponse.json({ error: insertError.message }, { status: 500 });
+  if (insertError || !isComment(comment)) {
+    console.error('Comment insert failed:', insertError);
+    return NextResponse.json({ error: 'Failed to save comment' }, { status: 500 });
   }
 
-  return NextResponse.json({ comment: comment as Comment }, { status: 201 });
+  return NextResponse.json({ comment }, { status: 201 });
 }

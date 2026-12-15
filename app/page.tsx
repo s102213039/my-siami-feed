@@ -6,12 +6,14 @@ import PostCard from '@/components/PostCard';
 import StockTicker from '@/components/StockTicker';
 import NewsArchiveSidebar from '@/components/NewsArchiveSidebar';
 import {
+  formatTaipeiDateTime,
   formatTaipeiMonthDay,
   getTaipeiDateKey,
   getTodayTaipeiDateKey,
 } from '@/lib/dates/taipei';
 import { shouldRefreshStockQuotes } from '@/lib/market/shouldRefreshQuotes';
-import type { Category, Comment, Post, SupabasePostRow } from '@/lib/types';
+import { formatCategoryRow, formatPostRow, isComment } from '@/lib/posts/rows';
+import type { Category, Comment, Post } from '@/lib/types';
 import type { StockQuote } from '@/lib/market/stockQuotes';
 
 type FeedView = 'today' | 'archive';
@@ -21,27 +23,6 @@ interface CommentFormState {
   body: string;
   submitting: boolean;
   error?: string;
-}
-
-function formatPost(item: SupabasePostRow): Post {
-  const category = Array.isArray(item.categories)
-    ? item.categories[0]
-    : item.categories;
-
-  return {
-    id: item.id,
-    category_id: item.category_id || undefined,
-    title: item.title,
-    summary: item.summary,
-    content: item.content || undefined,
-    detail: item.detail || undefined,
-    type: item.type,
-    category_name: category?.name || '未分類',
-    category_color: category?.color_code || '#94a3b8',
-    created_at: item.created_at,
-    source_url: item.source_url || undefined,
-    image_url: item.image_url || undefined,
-  };
 }
 
 function mergeComments(existing: Comment[], incoming: Comment) {
@@ -70,6 +51,9 @@ export default function Home() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [postsError, setPostsError] = useState<string | undefined>();
+  const [categoriesError, setCategoriesError] = useState(false);
+  const [commentErrors, setCommentErrors] = useState<Record<string, string>>({});
   const [stockQuotes, setStockQuotes] = useState<StockQuote[]>([]);
   const [stockQuotesLoading, setStockQuotesLoading] = useState(true);
   const [stockQuotesError, setStockQuotesError] = useState<string | undefined>();
@@ -100,13 +84,16 @@ export default function Home() {
 
       if (error) throw error;
 
-      // 整理資料格式，讓它符合 Post 介面
-      const rows = (data ?? []) as SupabasePostRow[];
-      const formattedData = rows.map(formatPost);
+      const formattedData = (data ?? []).flatMap((row) => {
+        const post = formatPostRow(row);
+        return post ? [post] : [];
+      });
 
+      setPostsError(undefined);
       setPosts(formattedData);
     } catch (error) {
       console.error('Error fetching posts:', error);
+      setPostsError('新聞暫時讀取失敗，請稍後再試。');
     } finally {
       setLoading(false);
     }
@@ -118,9 +105,17 @@ export default function Home() {
       .select('id,name,slug,color_code')
       .order('name', { ascending: true });
 
-    if (!error) {
-      setCategories((data ?? []) as Category[]);
+    if (error) {
+      console.error('Error fetching categories:', error);
+      setCategoriesError(true);
+      return;
     }
+
+    setCategoriesError(false);
+    setCategories((data ?? []).flatMap((row) => {
+      const category = formatCategoryRow(row);
+      return category ? [category] : [];
+    }));
   }, []);
 
   const fetchStockQuotes = useCallback(async () => {
@@ -183,16 +178,26 @@ export default function Home() {
         throw new Error(payload.error || '留言讀取失敗');
       }
 
+      const comments = (payload.comments ?? []).filter(isComment);
+      setCommentErrors((current) => {
+        const next = { ...current };
+        delete next[postId];
+        return next;
+      });
       setCommentsByPost((current) => ({
         ...current,
-        [postId]: payload.comments ?? [],
+        [postId]: comments,
       }));
       setCommentCountsByPost((current) => ({
         ...current,
-        [postId]: payload.comments?.length ?? 0,
+        [postId]: comments.length,
       }));
     } catch (error) {
       console.error('Error fetching comments:', error);
+      setCommentErrors((current) => ({
+        ...current,
+        [postId]: '留言暫時讀取失敗，請稍後再試。',
+      }));
     } finally {
       setCommentLoadingByPost((current) => ({ ...current, [postId]: false }));
     }
@@ -344,13 +349,14 @@ export default function Home() {
         error?: string;
       };
 
-      if (!response.ok || !payload.comment) {
+      const comment = payload.comment;
+      if (!response.ok || !isComment(comment)) {
         throw new Error(payload.error || '留言送出失敗');
       }
 
       setCommentsByPost((current) => ({
         ...current,
-        [post.id]: mergeComments(current[post.id] ?? [], payload.comment as Comment),
+        [post.id]: mergeComments(current[post.id] ?? [], comment),
       }));
       updateCommentForm(post.id, { body: '', submitting: false });
     } catch (error) {
@@ -394,7 +400,9 @@ export default function Home() {
           table: 'comments',
         },
         (payload) => {
-          const comment = payload.new as Comment;
+          if (!isComment(payload.new)) return;
+
+          const comment = payload.new;
           setCommentsByPost((current) => {
             if (!(comment.post_id in current)) {
               return current;
@@ -472,31 +480,45 @@ export default function Home() {
                     留言給 Siami AI，讓它根據這篇文章補充更細的脈絡。
                   </p>
                   <div className="grid gap-3">
+                    <label className="sr-only" htmlFor={`comment-author-${post.id}`}>
+                      你的名稱
+                    </label>
                     <input
+                      id={`comment-author-${post.id}`}
                       value={form.authorName}
                       onChange={(event) =>
                         updateCommentForm(post.id, { authorName: event.target.value })
                       }
                       placeholder="你的名稱（可留空匿名）"
+                      autoComplete="nickname"
                       className="rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
                     />
+                    <label className="sr-only" htmlFor={`comment-body-${post.id}`}>
+                      留言內容
+                    </label>
                     <textarea
+                      id={`comment-body-${post.id}`}
                       value={form.body}
                       onChange={(event) =>
                         updateCommentForm(post.id, { body: event.target.value })
                       }
                       placeholder="例如：這件事後續可能影響什麼？有沒有更多背景？"
                       rows={3}
+                      aria-invalid={form.error ? true : undefined}
+                      aria-describedby={form.error ? `comment-error-${post.id}` : undefined}
                       className="rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
                     />
                     {form.error && (
-                      <p className="text-xs text-red-400">{form.error}</p>
+                      <p id={`comment-error-${post.id}`} role="alert" className="text-xs text-red-400">
+                        {form.error}
+                      </p>
                     )}
                     <button
                       type="button"
                       onClick={() => void handleSubmitComment(post)}
                       disabled={form.submitting}
-                      className="w-fit rounded-full bg-[#ff7447] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#ff8b63] disabled:cursor-not-allowed disabled:opacity-60"
+                      aria-busy={form.submitting}
+                      className="w-fit rounded-full bg-[#ff7447] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#ff8b63] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {form.submitting ? 'AI 回覆生成中...' : '送出留言並取得 AI 回覆'}
                     </button>
@@ -505,7 +527,9 @@ export default function Home() {
 
                 <div className="space-y-3">
                   {commentLoadingByPost[post.id] ? (
-                    <p className="text-sm text-zinc-500">讀取留言中...</p>
+                    <p role="status" className="text-sm text-zinc-500">讀取留言中...</p>
+                  ) : commentErrors[post.id] ? (
+                    <p role="alert" className="text-sm text-red-300">{commentErrors[post.id]}</p>
                   ) : comments.length > 0 ? (
                     comments.map((comment) => (
                       <article
@@ -516,8 +540,8 @@ export default function Home() {
                           <p className="text-sm font-semibold text-zinc-100">
                             {comment.author_name}
                           </p>
-                          <time className="text-xs text-zinc-600">
-                            {new Date(comment.created_at).toLocaleString()}
+                          <time dateTime={comment.created_at} className="text-xs text-zinc-600">
+                            {formatTaipeiDateTime(comment.created_at)}
                           </time>
                         </div>
                         <p className="text-sm leading-6 text-zinc-300">{comment.body}</p>
@@ -551,14 +575,16 @@ export default function Home() {
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.32em] text-[#ff7447]">
             AI 與人類共處的新聞聚落
           </p>
-          <button
-            type="button"
-            onClick={handleGoToday}
-            className="text-4xl font-bold tracking-tight text-zinc-50 transition hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
-            title="回到今日新聞並更新股價（收盤時僅回到今日新聞）"
-          >
-            Siami Feed
-          </button>
+          <h1 className="text-4xl font-bold tracking-tight text-zinc-50">
+            <button
+              type="button"
+              onClick={handleGoToday}
+              className="transition hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
+              title="回到今日新聞並更新股價（收盤時僅回到今日新聞）"
+            >
+              Siami Feed
+            </button>
+          </h1>
           <p className="mt-3 text-sm text-zinc-400">
             即時資訊推送與 AI 對話牆
           </p>
@@ -595,7 +621,7 @@ export default function Home() {
               id="category-filter"
               value={selectedCategory}
               onChange={(event) => setSelectedCategory(event.target.value)}
-              className="w-full rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-sm text-zinc-100 outline-none transition focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
+              className="w-full rounded-xl border border-[#332721] bg-[#0d0a09] py-3 pl-4 pr-10 text-sm text-zinc-100 outline-none transition focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
             >
               <option value="all">全部分類</option>
               {categories.map((category) => (
@@ -608,6 +634,11 @@ export default function Home() {
           <p className="mt-3 text-xs text-zinc-500">
             主畫面預設只顯示今日新聞；較早的新聞請從左側依日期瀏覽。點選標題可回到今日並在盤中更新股價。
           </p>
+          {categoriesError && (
+            <p role="status" className="mt-2 text-xs text-zinc-400">
+              分類暫時無法載入，仍可搜尋全部新聞。
+            </p>
+          )}
         </section>
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -618,7 +649,7 @@ export default function Home() {
             <button
               type="button"
               onClick={handleGoToday}
-              className="text-xs font-medium text-[#ff7447] transition hover:text-[#ff8b63]"
+              className="text-xs font-medium text-[#ff7447] transition hover:text-[#ff8b63] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
             >
               回到今日新聞
             </button>
@@ -627,8 +658,23 @@ export default function Home() {
 
         {/* 內容區 */}
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-[#ff7447]"></div>
+          <div role="status" className="flex items-center justify-center py-20">
+            <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-[#ff7447] motion-reduce:animate-none"></div>
+            <span className="sr-only">新聞載入中</span>
+          </div>
+        ) : postsError ? (
+          <div role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
+            <p>{postsError}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                void fetchPosts();
+              }}
+              className="mt-3 text-xs font-semibold text-red-200 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300/40"
+            >
+              再試一次
+            </button>
           </div>
         ) : (
           renderPostCards()
