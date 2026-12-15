@@ -156,6 +156,11 @@ Cursor Agent 幾乎可以操作專案內程式碼與一般部署流程，但以�
 
 ### 待開發功能
 
+0. `[done]` 即時 X 分頁與 AI 趨勢文章（2026-12-15）
+   - 新增 `public.x_posts` migration 與手動範例 SQL。前端分頁讀取貼文、留言與最後更新時間。
+   - AI 趨勢文章寫在 `supabase/seed/20261215_ai_trends_articles.sql`，該分類以 Markdown 顯示內文。
+   - 兩個 SQL 都要由 PM 手動套用，本任務沒有資料庫寫入權限。
+
 1. `[done]` 台股重大新聞自動抓取
    - 執行時間：每天台灣時間 08:55。
    - 目標內容：台灣股票相關重大新聞，優先國際股市、國際總經、供應鏈、半導體、航運、ETF、匯率、利率等會影響台股的新聞。
@@ -217,6 +222,17 @@ Cursor Agent 幾乎可以操作專案內程式碼與一般部署流程，但以�
 8. 完成後更新本文件的開發日誌。
 
 ## 6. 開發日誌
+
+### 2026-12-15
+
+- 新增「即時 X」分頁，與今日新聞共用同一套深色導覽。貼文依 `created_at` 或 `hot_score`（沒有分數時用互動數）排序，可展開 `kind = reply` 的留言，並顯示 `fetched_at` 的最大值。
+- 新增可重複執行的 `supabase/migrations/20261215_x_posts.sql`。anon 與 authenticated 只能 select，寫入權限只給 service_role，並加入 `supabase_realtime`。
+- 新增 `scripts/x-posts-sample.sql`，僅供手動本機測試。
+- 新增 9 篇 AI 趨勢文章 SQL。選擇 AI 趨勢分類時，主畫面不限今天，並把 `content` 當 Markdown 渲染。
+- 不呼叫 xAI 或 X 官方 API，也不改 Vercel 設定。
+- 新增 `scripts/ingest-x-posts.mjs` 與 7 天清除函式。即時 X 可依主題、時間、關鍵字篩選，並以 20 則為一頁往下載入；Realtime 會把符合篩選的新貼文併入列表。
+- 熱門話題側欄、每小時長條圖、鍵盤操作、骨架畫面、本機追蹤作者、貼文內連結預覽與 Markdown 匯出。設計說明在 `docs/X-FEED.md`。
+- 關鍵字分類（模型發佈、開發工具、研究、產業新聞、中文圈）只在前端篩選。今日精選取過去 24 小時 hot_score 前 10。作者排行在 `/authors`，只讀。
 
 ### 2026-05-20
 

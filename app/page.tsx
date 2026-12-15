@@ -4,8 +4,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import PostCard from '@/components/PostCard';
+import RelatedXPosts from '@/components/RelatedXPosts';
 import StockTicker from '@/components/StockTicker';
 import NewsArchiveSidebar from '@/components/NewsArchiveSidebar';
+import LiveXFeed from '@/components/LiveXFeed';
 import { AccentControl } from '@/components/AccentControl';
 import { HolidayPrompt } from '@/components/HolidayPrompt';
 import { HomeMark } from '@/components/HomeMark';
@@ -23,6 +25,7 @@ import type { Category, Comment, Post, SupabasePostRow } from '@/lib/types';
 import type { StockQuote } from '@/lib/market/stockQuotes';
 
 type FeedView = 'today' | 'archive';
+type MainTab = 'news' | 'x';
 
 interface CommentFormState {
   authorName: string;
@@ -39,6 +42,7 @@ function formatPost(item: SupabasePostRow): Post {
   return {
     id: item.id,
     category_id: item.category_id || undefined,
+    category_slug: category?.slug,
     title: item.title,
     summary: item.summary,
     content: item.content || undefined,
@@ -75,6 +79,7 @@ export default function Home() {
   const [collapsedArchiveDates, setCollapsedArchiveDates] = useState<Set<string>>(
     () => new Set()
   );
+  const [mainTab, setMainTab] = useState<MainTab>('news');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -101,6 +106,7 @@ export default function Home() {
               image_url,
               categories (
                 name,
+                slug,
                 color_code
               )
             `)
@@ -247,20 +253,35 @@ export default function Home() {
       }));
   }, [newsPosts, todayDateKey]);
 
+  const selectedCategorySlug = categories.find(
+    (category) => category.id === selectedCategory
+  )?.slug;
+
   const mainPosts = useMemo(() => {
     if (feedView === 'archive' && archivePostId) {
       const post = posts.find((item) => item.id === archivePostId);
       return post ? [post] : [];
     }
 
-    return newsPosts
-      .filter((post) => getTaipeiDateKey(post.created_at) === todayDateKey)
+    const source = selectedCategorySlug === 'ai-trends'
+      ? newsPosts.filter((post) => post.category_slug === 'ai-trends')
+      : newsPosts.filter((post) => getTaipeiDateKey(post.created_at) === todayDateKey);
+
+    return source
       .filter(matchesFeedFilters)
       .sort(
         (left, right) =>
           new Date(right.created_at).getTime() - new Date(left.created_at).getTime()
       );
-  }, [archivePostId, feedView, matchesFeedFilters, newsPosts, posts, todayDateKey]);
+  }, [
+    archivePostId,
+    feedView,
+    matchesFeedFilters,
+    newsPosts,
+    posts,
+    selectedCategorySlug,
+    todayDateKey,
+  ]);
 
   const handleGoToday = useCallback(() => {
     setFeedView('today');
@@ -442,7 +463,9 @@ export default function Home() {
           <p>
             {feedView === 'archive'
               ? '找不到這則歷史新聞，請從左側重新選擇。'
-              : '今天還沒有符合條件的新聞，請換個關鍵字或分類，或稍後再回來看看。'}
+              : selectedCategorySlug === 'ai-trends'
+                ? 'AI 趨勢目前沒有符合條件的文章。'
+                : '今天還沒有符合條件的新聞，請換個關鍵字或分類，或稍後再回來看看。'}
           </p>
         </div>
       );
@@ -479,6 +502,8 @@ export default function Home() {
               isExpanded={isExpanded}
               showFullSummary={isArchiveView}
               showArticleBody
+              belowBody={<RelatedXPosts title={post.title} />}
+              renderMarkdown={post.category_slug === 'ai-trends'}
               onToggle={() => handleTogglePost(post.id)}
             >
               <div className="space-y-4">
@@ -590,6 +615,31 @@ export default function Home() {
           </div>
         </header>
 
+        <nav aria-label="主要分頁" className="site-nav mb-8 flex justify-center gap-2">
+          {([
+            ['news', '今日新聞'],
+            ['x', '即時 X'],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mainTab === value}
+              onClick={() => setMainTab(value)}
+              className={`rounded-full px-5 py-2 text-sm font-semibold transition ${
+                mainTab === value
+                  ? 'bg-accent-fill text-on-accent'
+                  : 'border border-line bg-surface text-ink hover:border-accent'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        {mainTab === 'x' ? (
+          <LiveXFeed />
+        ) : (
+        <>
         <StockTicker
           quotes={stockQuotes}
           loading={stockQuotesLoading}
@@ -636,7 +686,9 @@ export default function Home() {
             </div>
           </div>
           <p className="mt-3 text-xs text-muted">
-            主畫面預設只顯示今日新聞；較早的新聞請從左側依日期瀏覽。點選標題可回到今日並在盤中更新股價。
+            {selectedCategorySlug === 'ai-trends'
+              ? 'AI 趨勢會列出這個分類的文章，不限今天。點選標題可回到今日新聞並在盤中更新股價。'
+              : '主畫面預設只顯示今日新聞；較早的新聞請從左側依日期瀏覽。點選標題可回到今日並在盤中更新股價。'}
           </p>
         </section>
 
@@ -647,7 +699,11 @@ export default function Home() {
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-ink">
-            {feedView === 'archive' ? '歷史新聞詳情' : '今日新聞'}
+            {feedView === 'archive'
+              ? '歷史新聞詳情'
+              : selectedCategorySlug === 'ai-trends'
+                ? 'AI 趨勢'
+                : '今日新聞'}
           </h2>
           <ReadingControl />
           {feedView === 'archive' && (
@@ -671,6 +727,8 @@ export default function Home() {
         )}
           </div>
         </div>
+        </>
+        )}
       </div>
     </main>
   );

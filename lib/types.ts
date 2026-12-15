@@ -8,6 +8,7 @@ export interface Post {
   detail?: string;
   type: PostType;
   category_id?: string;
+  category_slug?: string;
   category_name: string;
   category_color: string;
   created_at: string;
@@ -45,11 +46,33 @@ export interface SupabasePostRow {
   categories:
     | {
         name: string;
+        slug?: string;
         color_code: string;
       }
     | {
         name: string;
+        slug?: string;
         color_code: string;
       }[]
     | null;
+}
+
+export interface XPost {
+  id: string;
+  kind: 'post' | 'reply';
+  parent_id: string | null;
+  author_username: string | null;
+  author_name: string | null;
+  author_avatar_url: string | null;
+  text: string;
+  url: string | null;
+  created_at: string | null;
+  like_count: number;
+  repost_count: number;
+  reply_count: number;
+  quote_count: number;
+  view_count: number | null;
+  topic: string | null;
+  hot_score: number | null;
+  fetched_at: string | null;
 }

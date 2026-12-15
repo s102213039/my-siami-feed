@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Clock, ExternalLink, MessageCircle } from 'lucide-react';
+import MarkdownContent from '@/components/MarkdownContent';
 
 function HeartIcon({ filled }: { filled: boolean }) {
     return (
@@ -90,6 +91,8 @@ interface PostCardProps {
     isExpanded: boolean;
     showFullSummary?: boolean;
     showArticleBody?: boolean;
+    renderMarkdown?: boolean;
+    belowBody?: React.ReactNode;
     onToggle: () => void;
     children?: React.ReactNode;
 }
@@ -108,6 +111,8 @@ export default function PostCard({
     isExpanded,
     showFullSummary = false,
     showArticleBody = true,
+    renderMarkdown = false,
+    belowBody,
     onToggle,
     children,
 }: PostCardProps) {
@@ -155,7 +160,14 @@ export default function PostCard({
                 </p>
             )}
 
-            {showArticleBody && detailContent && (
+            {showArticleBody && renderMarkdown && insightContent && (
+                <div className="mb-4 rounded-xl border border-[#2a201c] bg-[#120f0e] p-4">
+                    <p className="mb-2 text-xs font-semibold text-[#ff7447]">文章內容</p>
+                    <MarkdownContent source={insightContent} />
+                </div>
+            )}
+
+            {showArticleBody && !renderMarkdown && detailContent && (
                 <div className="mb-4 rounded-xl border border-line bg-elevated p-4">
                     <p className="mb-2 text-xs font-semibold text-accent">文章內容</p>
                     <p className="reading-body whitespace-pre-line text-ink">
@@ -164,7 +176,7 @@ export default function PostCard({
                 </div>
             )}
 
-            {showArticleBody && showInsight && (
+            {showArticleBody && !renderMarkdown && showInsight && (
                 <div className="mb-4 rounded-xl border border-line bg-elevated p-4">
                     <p className="mb-2 text-xs font-semibold text-accent">AI 整理</p>
                     <p className="reading-body whitespace-pre-line text-ink">
@@ -172,6 +184,8 @@ export default function PostCard({
                     </p>
                 </div>
             )}
+
+            {showArticleBody && belowBody}
 
             <div className="flex flex-wrap items-center gap-3">
                 <button
