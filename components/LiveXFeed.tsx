@@ -73,7 +73,7 @@ export default function LiveXFeed() {
   const [announcement, setAnnouncement] = useState('');
   const [category, setCategory] = useState('all');
   const [highlights, setHighlights] = useState<XPost[]>([]);
-  const [mutes, setMutes] = useState(emptyMutes());
+  const [mutes, setMutes] = useState<{ authors: string[]; keywords: string[] }>(emptyMutes());
   const filtersRef = useRef<FeedFilters>({ topic: 'all', range: 'all', query: '', sort: 'latest' });
   const followRef = useRef({ enabled: false, names: [] as string[] });
   const bookmarkRef = useRef({ enabled: false, ids: [] as string[] });
