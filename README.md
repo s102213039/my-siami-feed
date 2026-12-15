@@ -48,6 +48,36 @@ npm run dev
 
 打開 [http://localhost:3000](http://localhost:3000) 查看網站。
 
+## 即時 X 資料來源
+
+「即時 X」分頁只讀 Supabase 的 `public.x_posts`。這個 repo 不呼叫 X API、xAI API，也不付費抓資料。貼文由外部排程每 30 分鐘左右寫入；網站負責顯示、篩選與即時更新。
+
+先在 Supabase SQL Editor 套用：
+
+1. `supabase/migrations/20261215_x_posts.sql`
+2. `supabase/migrations/20261215_x_posts_purge.sql`
+3. 文章若要一起上：`supabase/seed/20261215_ai_trends_articles.sql`
+
+匯入腳本從檔案或 stdin 讀 JSON。可以是貼文陣列，也可以是 X API v2 那種含 `data` 與 `includes.users` 的物件。長文使用 `note_tweet.text`。回覆會寫成 `kind = reply`，`parent_id` 用 `conversation_id`。`hot_score` 是互動加權再依 12 小時半衰期衰減。
+
+```bash
+export SUPABASE_URL="https://<project>.supabase.co"
+export SUPABASE_SERVICE_ROLE_KEY="<service-role-key>"
+
+node scripts/ingest-x-posts.mjs --topic ai-latest --file ./posts.json
+# 或：node scripts/ingest-x-posts.mjs --topic ai-trending < ./posts.json
+
+node scripts/purge-x-posts.mjs
+```
+
+`SUPABASE_URL` 與網站用的 `NEXT_PUBLIC_SUPABASE_URL` 是同一個專案網址，但匯入與清除只讀這兩個沒有 `NEXT_PUBLIC_` 前綴的變數，並且必須用 service role。不要把這兩把金鑰提交進 repo。
+
+`scripts/x-posts-sample.sql` 是假資料，只供本機手動測試。清除腳本會呼叫 `purge_old_x_posts`，刪掉 `created_at`（沒有則看 `fetched_at`）早於 7 天的列。
+
+頁面上的「AI 最新 / AI 熱門」是排序。主題篩選對應匯入時的 `--topic`，例如 `ai-latest` 與 `ai-trending`。另外可以選 24 小時或 7 天，以及搜尋內文與作者。列表每次 20 則，捲到底或按「載入更多」會接下一頁。資料表有新寫入時，符合目前篩選的貼文會直接併入列表。
+
+設計與資料流見 [docs/X-FEED.md](docs/X-FEED.md)。
+
 ## 驗證
 
 ```bash
