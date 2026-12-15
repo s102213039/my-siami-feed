@@ -29,7 +29,7 @@ function readView(): AudioView {
   } catch {
     settings = defaultAudioSettings();
   }
-  const key = `${settings.muted}:${settings.volume}:${settings.ambient}:${reducedMotion}`;
+  const key = `${settings.muted}:${settings.siteMuted}:${settings.volume}:${settings.ambient}:${reducedMotion}`;
   if (cacheKey === key) return cache;
   cacheKey = key;
   cache = { ...settings, reducedMotion };
@@ -57,6 +57,7 @@ function publish(settings: AudioSettings) {
   window.dispatchEvent(new Event('siami-audio-settings'));
   void loadAudioEngine().then((engine) => {
     engine.setMuted(settings.muted);
+    engine.setSiteMuted(settings.siteMuted);
     engine.setVolume(settings.volume);
     engine.setAmbient(settings.ambient);
   });
@@ -70,11 +71,29 @@ export default function SoundToggle() {
   return (
     <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2">
       {open && (
-        <div className="w-64 rounded-2xl border border-[#2a201c] bg-[#14100f] p-3 text-zinc-100 shadow-[0_18px_60px_rgba(0,0,0,0.35)]">
-          <p className="text-sm font-semibold text-zinc-50">音效</p>
+        <div id="audio-settings" className="w-64 rounded-2xl border border-[#2a201c] bg-[#14100f] p-3 text-zinc-100 shadow-[0_18px_60px_rgba(0,0,0,0.35)]">
+          <p className="text-sm font-semibold text-zinc-50">音訊設定</p>
           <p className="mt-1 text-xs leading-5 text-zinc-500">
-            預設關閉，選擇只存在這台瀏覽器。這個開關浮在畫面角落，不改動導覽列。
+            選擇存在這台瀏覽器。全站靜音會把提示和實驗室試聽一起關掉。
           </p>
+          <label className="mt-3 flex items-center gap-2 text-xs text-zinc-300">
+            <input
+              type="checkbox"
+              aria-label="音效開關"
+              checked={!view.muted}
+              onChange={(event) => publish({ ...view, muted: !event.target.checked })}
+            />
+            音效開關
+          </label>
+          <label className="mt-3 flex items-center gap-2 text-xs text-zinc-300">
+            <input
+              type="checkbox"
+              aria-label="全站靜音"
+              checked={view.siteMuted}
+              onChange={(event) => publish({ ...view, siteMuted: event.target.checked })}
+            />
+            全站靜音
+          </label>
           <label className="mt-3 block text-xs text-zinc-400" htmlFor="feed-volume">
             主音量 {Math.round(view.volume * 100)}%
             <input
@@ -126,9 +145,10 @@ export default function SoundToggle() {
           type="button"
           onClick={() => setOpen((current) => !current)}
           aria-expanded={open}
+          aria-controls="audio-settings"
           className="rounded-full border border-[#332721] bg-[#14100f] px-3 py-2 text-xs font-medium text-zinc-400 shadow-[0_10px_30px_rgba(0,0,0,0.28)] transition hover:text-zinc-100"
         >
-          音量
+          設定
         </button>
       </div>
     </div>
