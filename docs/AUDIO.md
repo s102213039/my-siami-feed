@@ -39,6 +39,17 @@ Siami Feed 的聲音都在瀏覽器裡產生。提示音、環境音、走勢、
 
 `AudioContext` 在第一次指標按下，或使用者明確按試聽、開啟音效、播放循環時才建立。在那之前，自動提示會被丟掉。
 
+首頁不靜態引用引擎。`loadAudioEngine()` 用 dynamic import，點擊、提示事件或開始朗讀時才下載。`next build` 產生的首頁初始 client JS（`index.html` 裡的 `/_next/static/chunks/*.js`，未壓縮加總）：
+
+| | 檔案數 | 原始大小 | gzip |
+| --- | --- | --- | --- |
+| 改成 dynamic import 之前 | 10 | 903756 bytes | 262553 bytes |
+| 改成 dynamic import 之後 | 10 | 890782 bytes | 258265 bytes |
+
+之前那 10 個檔案裡有一段 29049 bytes 的引擎（含 `createScriptProcessor`）。之後的初始腳本裡沒有這段。
+
+右下角「設定」面板有主音量、全站靜音、音效開關，存在 `localStorage` 的 `siami-feed-audio`。全站靜音會把自動提示和實驗室試聽的音量都歸零。音效開關只關自動提示。
+
 偏好存在 `localStorage`，鍵名是 `siami-feed-audio`：
 
 ```json
@@ -164,6 +175,6 @@ npm run lint
 npm run build
 ```
 
-`npm test` 跑 `tests/audio/*.test.ts`，使用 Node 內建測試與型別剝除，不啟動瀏覽器。測試涵蓋偏好、行情門檻、貼文分類、走勢、語音選擇、情緒、和弦節奏、合成器 JSON、WAV 標頭、聲像、鍵盤音高、朗讀壓低、鼓組分享碼、MIDI 與頻譜高度。`npm run test:e2e` 用 Playwright 打開 `/sound-lab`，點鍵盤、左右定位、錄音下載、鼓組分享、MIDI 與靜態頻譜。Web Audio 與 `speechSynthesis` 本身需要在瀏覽器裡按一次才能聽。
+`npm test` 跑 `tests/audio/*.test.ts`，使用 Node 內建測試與型別剝除，不啟動瀏覽器。測試涵蓋偏好、行情門檻、貼文分類、走勢、語音選擇、情緒、和弦節奏、合成器 JSON、WAV 標頭、聲像、鍵盤音高、朗讀壓低、鼓組分享碼、MIDI、頻譜高度，以及用假的 `AudioContext` 走引擎。`lib/audio/engine.ts` 的行覆蓋率是 97.35%（分支 81.65%）。`npm run test:e2e` 用 Playwright 打開 `/sound-lab`，點鍵盤、左右定位、錄音下載、鼓組分享、MIDI、靜態頻譜，以及音訊設定面板。Web Audio 與 `speechSynthesis` 本身需要在瀏覽器裡按一次才能聽。
 
 本機 `npm run build` 需要既有的 `NEXT_PUBLIC_SUPABASE_URL` 與 `NEXT_PUBLIC_SUPABASE_ANON_KEY`。沒有這兩個值時，`lib/supabase.ts` 在收集頁面資料時會失敗。這和音訊模組無關。
