@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" width="100%" height="100%" fill="none">
+  <title>AI 趨勢</title>
+  <g class="illo-float">
+    <circle cx="176" cy="118" r="20" fill="none" stroke="var(--cat-ai, #8B5CF6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="268" cy="64" r="11" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="312" cy="148" r="15" fill="none" stroke="var(--accent, #B33B0B)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="214" cy="186" r="8" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M194 108 L258 72 M192 132 L298 142 M208 178 L184 136" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path class="illo-dash" d="M500 176 C580 176 610 108 680 96 C750 84 790 52 840 44" fill="none" stroke="var(--accent, #B33B0B)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="840" cy="44" r="4.5" fill="var(--accent, #B33B0B)"/>
+</svg>

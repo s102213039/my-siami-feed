@@ -1,6 +1,6 @@
 export const THEME_STORAGE_KEY = "siami-theme";
 
-export const EXPLICIT_THEMES = ["light", "dark", "contrast", "paper", "night"] as const;
+export const EXPLICIT_THEMES = ["light", "dark", "contrast", "paper", "night", "christmas", "lunar"] as const;
 
 export const READING_STORAGE_KEY = "siami-reading";
 

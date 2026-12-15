@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" width="100%" height="100%" fill="none">
+  <title>AI 聊天</title>
+  <g class="illo-float">
+    <rect x="88" y="44" width="260" height="108" rx="28" fill="none" stroke="var(--cat-chat, #3B82F6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M132 152 L112 188 L184 152" fill="none" stroke="var(--cat-chat, #3B82F6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M120 84 H300 M120 108 H260" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <rect x="600" y="96" width="240" height="92" rx="28" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M760 188 L808 216 L708 188" fill="none" stroke="var(--ink, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M632 128 H792 M632 152 H744" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="illo-dash" d="M368 100 C460 36 520 52 580 112" fill="none" stroke="var(--muted, currentColor)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

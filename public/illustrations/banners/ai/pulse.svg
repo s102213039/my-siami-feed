@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%" fill="none">
+  <title>脈衝</title>
+  <path d="M4 30 C14 30 16 14 24 14 C32 14 34 30 44 30" fill="none" stroke="var(--cat-ai, #8B5CF6)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="24" cy="14" r="2.5" fill="var(--accent, #B33B0B)"/>
+</svg>

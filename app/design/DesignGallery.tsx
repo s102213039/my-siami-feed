@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ContrastTable, type GalleryTheme } from '@/components/ContrastTable';
 import { InlineSvg } from '@/components/InlineSvg';
 import PostCard from '@/components/PostCard';
 import StockTicker from '@/components/StockTicker';
@@ -60,6 +61,40 @@ const FINANCE_CHARTS = [
   { name: 'finance/trend.svg', title: '走勢圖' },
   { name: 'finance/candles.svg', title: 'K 線圖' },
   { name: 'finance/pie.svg', title: '圓餅圖' },
+] as const;
+
+const BANNERS = [
+  { name: 'banners/ai.svg', title: 'AI 橫幅' },
+  { name: 'banners/finance.svg', title: '金融橫幅' },
+  { name: 'banners/chat.svg', title: '對話橫幅' },
+  { name: 'banners/live.svg', title: '即時橫幅' },
+] as const;
+
+const BANNER_ICONS = [
+  { name: 'banners/ai/flare.svg', title: '閃光' },
+  { name: 'banners/ai/link.svg', title: '連結' },
+  { name: 'banners/ai/chip.svg', title: '晶片' },
+  { name: 'banners/ai/arc.svg', title: '弧線' },
+  { name: 'banners/ai/page.svg', title: '頁面' },
+  { name: 'banners/ai/pulse.svg', title: '脈衝' },
+  { name: 'banners/finance/bar.svg', title: '長條' },
+  { name: 'banners/finance/wick.svg', title: '影線' },
+  { name: 'banners/finance/slice.svg', title: '切片' },
+  { name: 'banners/finance/coin.svg', title: '錢幣' },
+  { name: 'banners/finance/vault.svg', title: '金庫' },
+  { name: 'banners/finance/axis.svg', title: '軸線' },
+  { name: 'banners/chat/bubble.svg', title: '對話泡' },
+  { name: 'banners/chat/reply.svg', title: '回覆' },
+  { name: 'banners/chat/pen.svg', title: '書寫' },
+  { name: 'banners/chat/quote.svg', title: '引述' },
+  { name: 'banners/chat/ear.svg', title: '聆聽' },
+  { name: 'banners/chat/thread.svg', title: '討論串' },
+  { name: 'banners/live/pulse.svg', title: '脈衝' },
+  { name: 'banners/live/card.svg', title: '貼文' },
+  { name: 'banners/live/tower.svg', title: '塔台' },
+  { name: 'banners/live/clock.svg', title: '時間' },
+  { name: 'banners/live/pin.svg', title: '釘選' },
+  { name: 'banners/live/inbox.svg', title: '收件' },
 ] as const;
 
 const ICONS = [
@@ -130,9 +165,9 @@ const SAMPLE_QUOTES: StockQuote[] = [
 
 function noop() {}
 
-function ThemePane({ theme, label }: { theme: 'light' | 'dark' | 'contrast' | 'paper' | 'night'; label: string }) {
+function ThemePane({ theme, label }: { theme: GalleryTheme; label: string }) {
   return (
-    <section data-theme={theme} className="min-w-0 bg-bg p-4 text-ink sm:p-6">
+    <section data-theme={theme} className="relative min-w-0 bg-bg p-4 text-ink sm:p-6">
       <h2 className="text-2xl font-semibold">{label}</h2>
 
       <div className="mt-6">
@@ -156,6 +191,8 @@ function ThemePane({ theme, label }: { theme: 'light' | 'dark' | 'contrast' | 'p
           ))}
         </div>
       </div>
+
+      <ContrastTable theme={theme} />
 
       <div className="mt-8">
         <h3 className="text-sm font-medium text-muted">間距</h3>
@@ -293,6 +330,22 @@ function ThemePane({ theme, label }: { theme: 'light' | 'dark' | 'contrast' | 'p
             </figure>
           ))}
         </div>
+        <div className="mt-4 grid grid-cols-1 gap-3">
+          {BANNERS.map((item) => (
+            <figure key={item.name} className="min-w-0">
+              <InlineSvg name={item.name} title={item.title} className="illustration-motion h-24 w-full text-ink" />
+              <figcaption className="mt-1 text-xs text-muted">{item.name}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-6">
+          {BANNER_ICONS.map((item) => (
+            <figure key={item.name} className="min-w-0">
+              <InlineSvg name={item.name} title={item.title} className="h-8 w-8 text-ink" />
+              <figcaption className="mt-1 break-all text-xs text-muted">{item.name}</figcaption>
+            </figure>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -319,6 +372,8 @@ export default function DesignGallery() {
         <ThemePane theme="contrast" label="高對比" />
         <ThemePane theme="paper" label="紙張" />
         <ThemePane theme="night" label="深夜藍" />
+        <ThemePane theme="christmas" label="聖誕午夜" />
+        <ThemePane theme="lunar" label="農曆新年" />
       </div>
     </>
   );

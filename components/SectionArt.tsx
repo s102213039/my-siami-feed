@@ -44,6 +44,42 @@ const LIVE_ICONS = [
   { name: 'live/signal.svg', title: '訊號強度' },
 ] as const;
 
+const AI_BANNER_ICONS = [
+  { name: 'banners/ai/flare.svg', title: '閃光' },
+  { name: 'banners/ai/link.svg', title: '連結' },
+  { name: 'banners/ai/chip.svg', title: '晶片' },
+  { name: 'banners/ai/arc.svg', title: '弧線' },
+  { name: 'banners/ai/page.svg', title: '頁面' },
+  { name: 'banners/ai/pulse.svg', title: '脈衝' },
+] as const;
+
+const FINANCE_BANNER_ICONS = [
+  { name: 'banners/finance/bar.svg', title: '長條' },
+  { name: 'banners/finance/wick.svg', title: '影線' },
+  { name: 'banners/finance/slice.svg', title: '切片' },
+  { name: 'banners/finance/coin.svg', title: '錢幣' },
+  { name: 'banners/finance/vault.svg', title: '金庫' },
+  { name: 'banners/finance/axis.svg', title: '座標' },
+] as const;
+
+const CHAT_BANNER_ICONS = [
+  { name: 'banners/chat/bubble.svg', title: '對話泡' },
+  { name: 'banners/chat/reply.svg', title: '回覆' },
+  { name: 'banners/chat/pen.svg', title: '書寫' },
+  { name: 'banners/chat/quote.svg', title: '引述' },
+  { name: 'banners/chat/ear.svg', title: '聆聽' },
+  { name: 'banners/chat/thread.svg', title: '討論串' },
+] as const;
+
+const LIVE_BANNER_ICONS = [
+  { name: 'banners/live/pulse.svg', title: '脈衝' },
+  { name: 'banners/live/card.svg', title: '貼文' },
+  { name: 'banners/live/tower.svg', title: '塔台' },
+  { name: 'banners/live/clock.svg', title: '時間' },
+  { name: 'banners/live/pin.svg', title: '釘選' },
+  { name: 'banners/live/inbox.svg', title: '收件' },
+] as const;
+
 type ArtKind = 'ai' | 'finance' | 'chat' | 'live';
 
 function matchCategoryArt(categoryName: string): ArtKind | null {
@@ -61,11 +97,17 @@ const FINANCE_CHARTS = [
 ] as const;
 
 function ArtPanel({
+  banner,
+  bannerTitle,
+  bannerIcons,
   hero,
   heroTitle,
   icons,
   charts,
 }: {
+  banner: string;
+  bannerTitle: string;
+  bannerIcons: readonly { name: string; title: string }[];
   hero: string;
   heroTitle: string;
   icons: readonly { name: string; title: string }[];
@@ -73,6 +115,21 @@ function ArtPanel({
 }) {
   return (
     <figure className="min-w-0 rounded-xl border border-line bg-surface p-4">
+      <InlineSvg
+        name={banner}
+        title={bannerTitle}
+        className="illustration-motion mb-3 h-24 w-full text-ink"
+      />
+      <div className="mb-3 flex flex-wrap items-center justify-center gap-3">
+        {bannerIcons.map((icon) => (
+          <InlineSvg
+            key={icon.name}
+            name={icon.name}
+            title={icon.title}
+            className="h-8 w-8 text-ink"
+          />
+        ))}
+      </div>
       <InlineSvg name={hero} title={heroTitle} className="illustration-motion mx-auto h-40 w-full text-ink" />
       <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
         {icons.map((icon) => (
@@ -103,6 +160,9 @@ function ArtPanel({
 function AiPanel() {
   return (
     <ArtPanel
+      banner="banners/ai.svg"
+      bannerTitle="AI 趨勢橫幅"
+      bannerIcons={AI_BANNER_ICONS}
       hero="ai-trends-hero.svg"
       heroTitle="AI 趨勢"
       icons={AI_ICONS}
@@ -113,6 +173,9 @@ function AiPanel() {
 function FinancePanel() {
   return (
     <ArtPanel
+      banner="banners/finance.svg"
+      bannerTitle="金融市場橫幅"
+      bannerIcons={FINANCE_BANNER_ICONS}
       hero="finance-hero.svg"
       heroTitle="金融市場"
       icons={FINANCE_ICONS}
@@ -124,6 +187,9 @@ function FinancePanel() {
 function ChatPanel() {
   return (
     <ArtPanel
+      banner="banners/chat.svg"
+      bannerTitle="與 AI 對話橫幅"
+      bannerIcons={CHAT_BANNER_ICONS}
       hero="chat-hero.svg"
       heroTitle="與 AI 對話"
       icons={CHAT_ICONS}
@@ -134,6 +200,9 @@ function ChatPanel() {
 function LivePanel() {
   return (
     <ArtPanel
+      banner="banners/live.svg"
+      bannerTitle="即時 X 橫幅"
+      bannerIcons={LIVE_BANNER_ICONS}
       hero="live-hero.svg"
       heroTitle="即時 X"
       icons={LIVE_ICONS}

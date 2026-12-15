@@ -116,8 +116,46 @@
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%23C5D4EA' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
+[data-theme="christmas"] {
+  color-scheme: dark;
+  --bg: #071410;
+  --surface: #10211C;
+  --elevated: #173028;
+  --ink: #F4F8F5;
+  --muted: #C9D6CE;
+  --line: #8FB3A2;
+  --accent: #F3D48A;
+  --accent-fill: #9B2330;
+  --on-accent: #FFF8F6;
+  --up: #FFC1C1;
+  --down: #9EE6C8;
+  --shadow-sm-value: 0 1px 2px rgb(0 0 0 / 0.45);
+  --shadow-md-value: 0 8px 20px rgb(0 0 0 / 0.45);
+  --shadow-lg-value: 0 18px 40px rgb(0 0 0 / 0.55);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%23C9D6CE' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+[data-theme="lunar"] {
+  color-scheme: dark;
+  --bg: #2C0A0C;
+  --surface: #3D1014;
+  --elevated: #4E181C;
+  --ink: #FFF6EA;
+  --muted: #F0D8C4;
+  --line: #E7C2A4;
+  --accent: #FFE08A;
+  --accent-fill: #E8B84A;
+  --on-accent: #2C0A0C;
+  --up: #FFC9C4;
+  --down: #B7F0D0;
+  --shadow-sm-value: 0 1px 2px rgb(0 0 0 / 0.45);
+  --shadow-md-value: 0 8px 20px rgb(0 0 0 / 0.45);
+  --shadow-lg-value: 0 18px 40px rgb(0 0 0 / 0.55);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%23F0D8C4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="dark"]):not([data-theme="contrast"]):not([data-theme="paper"]):not([data-theme="night"]) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]):not([data-theme="contrast"]):not([data-theme="paper"]):not([data-theme="night"]):not([data-theme="christmas"]):not([data-theme="lunar"]) {
     color-scheme: dark;
     --bg: #110E0C;
     --surface: #1C1814;
