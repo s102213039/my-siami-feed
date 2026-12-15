@@ -96,3 +96,66 @@ export function hitsForStep(pattern: DrumPattern, step: number): DrumHit[] {
   }
   return hits;
 }
+
+export const DRUM_STORAGE_KEY = 'siami-feed-drum';
+
+export const DRUM_PRESETS = [
+  { id: 'basic', label: '基本', code: '' },
+  { id: 'backbeat', label: '反拍', code: '10015040604050406040' },
+  { id: 'sparse', label: '留白', code: '08001000400040004000' },
+] as const;
+
+function stepsFromOctal(mask: string): DrumStep[] {
+  return Array.from({ length: DRUM_STEPS }, (_, index) => {
+    const value = Number.parseInt(mask[index] ?? '0', 8);
+    const bits = Number.isFinite(value) ? value : 0;
+    return {
+      kick: (bits & 1) === 1,
+      snare: (bits & 2) === 2,
+      hat: (bits & 4) === 4,
+    };
+  });
+}
+
+export function encodeDrumShare(pattern: DrumPattern): string {
+  const safe = clampDrumPattern(pattern);
+  const bpm = String(safe.bpm).padStart(3, '0');
+  const metro = safe.metronome ? '1' : '0';
+  const mask = safe.steps.map((step) => String(
+    (step.kick ? 1 : 0) + (step.snare ? 2 : 0) + (step.hat ? 4 : 0),
+  )).join('');
+  return `${bpm}${metro}${mask}`;
+}
+
+export function decodeDrumShare(raw: string): DrumPattern | null {
+  const match = /^(\d{3})([01])([0-7]{16})$/.exec(raw.trim());
+  if (!match) return null;
+  return clampDrumPattern({
+    bpm: Number(match[1]),
+    metronome: match[2] === '1',
+    steps: stepsFromOctal(match[3]),
+  });
+}
+
+export function drumPreset(id: string): DrumPattern | null {
+  const found = DRUM_PRESETS.find((preset) => preset.id === id);
+  if (!found) return null;
+  if (found.id === 'basic') return defaultDrumPattern();
+  return decodeDrumShare(found.code);
+}
+
+export function loadDrumPattern(raw: string | null): DrumPattern {
+  if (!raw) return defaultDrumPattern();
+  return decodeDrumShare(raw) ?? parseDrumPattern(raw) ?? defaultDrumPattern();
+}
+
+export function drumPatternFromSearch(search: string): DrumPattern | null {
+  const query = search.startsWith('?') ? search.slice(1) : search;
+  const beat = new URLSearchParams(query).get('beat');
+  if (!beat) return null;
+  return decodeDrumShare(beat);
+}
+
+export function drumShareSearch(pattern: DrumPattern): string {
+  return `?beat=${encodeDrumShare(pattern)}`;
+}

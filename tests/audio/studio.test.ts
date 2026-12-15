@@ -4,7 +4,13 @@ import {
   clampBpm,
   clampDrumPattern,
   defaultDrumPattern,
+  decodeDrumShare,
+  drumPatternFromSearch,
+  drumPreset,
+  drumShareSearch,
+  encodeDrumShare,
   hitsForStep,
+  loadDrumPattern,
   metronomeClick,
   parseDrumPattern,
   stepSeconds,
@@ -80,4 +86,28 @@ test('drum pattern clamps and the metronome accents the bar', () => {
   assert.deepEqual(hitsForStep(pattern, 4), ['kick', 'snare', 'hat', 'beat']);
   assert.deepEqual(hitsForStep(pattern, 1), []);
   assert.deepEqual(hitsForStep({ ...pattern, metronome: false }, 0), ['kick', 'hat']);
+});
+
+test('drum presets round-trip through a share code and a url', () => {
+  const basic = drumPreset('basic');
+  assert.ok(basic);
+  assert.equal(encodeDrumShare(basic), encodeDrumShare(defaultDrumPattern()));
+  assert.deepEqual(decodeDrumShare(encodeDrumShare(basic)), basic);
+  const backbeat = drumPreset('backbeat');
+  const sparse = drumPreset('sparse');
+  assert.equal(backbeat?.bpm, 100);
+  assert.equal(backbeat?.steps[4].snare, true);
+  assert.equal(backbeat?.steps[4].kick, false);
+  assert.equal(sparse?.bpm, 80);
+  assert.equal(sparse?.metronome, false);
+  assert.equal(sparse?.steps[0].kick, true);
+  assert.equal(sparse?.steps[4].hat, true);
+  assert.equal(sparse?.steps[4].kick, false);
+  assert.equal(drumPreset('nope'), null);
+  assert.equal(decodeDrumShare('nope'), null);
+  assert.deepEqual(loadDrumPattern(null), defaultDrumPattern());
+  assert.equal(loadDrumPattern(encodeDrumShare(sparse!)).bpm, 80);
+  const search = drumShareSearch(backbeat!);
+  assert.deepEqual(drumPatternFromSearch(search), backbeat);
+  assert.equal(drumPatternFromSearch(''), null);
 });
