@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getAudioEngine } from '@/lib/audio/engine';
+import { loadAudioEngine } from '@/lib/audio/loadEngine';
 import { narrationIndexAfter, narrationQueue, type ReadableArticle } from '@/lib/audio/playlist';
 import { pickChineseVoice, rankChineseVoices } from '@/lib/audio/speech';
 import { claimSpeech, isCurrentSpeech } from '@/lib/audio/speechSession';
@@ -16,7 +16,7 @@ export default function NarrationPlaylist({ articles }: { articles: readonly Rea
   useEffect(() => () => {
     if (owned.current !== null && isCurrentSpeech(owned.current)) {
       window.speechSynthesis?.cancel();
-      getAudioEngine().setNarrationDuck(false);
+      void loadAudioEngine().then((engine) => engine.setNarrationDuck(false));
     }
   }, []);
 
@@ -24,7 +24,7 @@ export default function NarrationPlaylist({ articles }: { articles: readonly Rea
     claimSpeech();
     owned.current = null;
     window.speechSynthesis?.cancel();
-    getAudioEngine().setNarrationDuck(false);
+    void loadAudioEngine().then((engine) => engine.setNarrationDuck(false));
     setIndex(null);
   };
 
@@ -42,49 +42,49 @@ export default function NarrationPlaylist({ articles }: { articles: readonly Rea
     const token = claimSpeech();
     owned.current = token;
     let replacing = false;
-    const engine = getAudioEngine();
-    engine.unlock();
-    engine.setNarrationDuck(true);
-
-    const speakAt = (startIndex: number) => {
-      const cue = queue[startIndex];
-      if (!cue || !isCurrentSpeech(token)) return;
-      const utterance = new SpeechSynthesisUtterance(cue.text);
-      const voice = pickChineseVoice(rankChineseVoices(synth.getVoices()));
-      utterance.lang = voice?.lang || 'zh-TW';
-      utterance.rate = 1;
-      const nativeVoice = synth.getVoices().find((item) => item.voiceURI === voice?.voiceURI);
-      if (nativeVoice) utterance.voice = nativeVoice;
-      utterance.onend = () => {
-        if (replacing) return;
-        if (!isCurrentSpeech(token)) {
-          setIndex(null);
-          return;
-        }
-        const next = narrationIndexAfter(startIndex, queue.length);
-        if (next === null) {
-          engine.setNarrationDuck(false);
+    void loadAudioEngine().then((engine) => {
+      if (!isCurrentSpeech(token)) return;
+      engine.unlock();
+      engine.setNarrationDuck(true);
+      const speakAt = (startIndex: number) => {
+        const cue = queue[startIndex];
+        if (!cue || !isCurrentSpeech(token)) return;
+        const utterance = new SpeechSynthesisUtterance(cue.text);
+        const voice = pickChineseVoice(rankChineseVoices(synth.getVoices()));
+        utterance.lang = voice?.lang || 'zh-TW';
+        utterance.rate = 1;
+        const nativeVoice = synth.getVoices().find((item) => item.voiceURI === voice?.voiceURI);
+        if (nativeVoice) utterance.voice = nativeVoice;
+        utterance.onend = () => {
+          if (replacing) return;
+          if (!isCurrentSpeech(token)) {
+            setIndex(null);
+            return;
+          }
+          const next = narrationIndexAfter(startIndex, queue.length);
+          if (next === null) {
+            engine.setNarrationDuck(false);
+            owned.current = null;
+            setIndex(null);
+            return;
+          }
+          setIndex(next);
+          speakAt(next);
+        };
+        utterance.onerror = () => {
+          if (replacing) return;
+          if (isCurrentSpeech(token)) engine.setNarrationDuck(false);
           owned.current = null;
           setIndex(null);
-          return;
-        }
-        setIndex(next);
-        speakAt(next);
+        };
+        setIndex(startIndex);
+        replacing = true;
+        synth.cancel();
+        replacing = false;
+        synth.speak(utterance);
       };
-      utterance.onerror = () => {
-        if (replacing) return;
-        if (isCurrentSpeech(token)) engine.setNarrationDuck(false);
-        owned.current = null;
-        setIndex(null);
-      };
-      setIndex(startIndex);
-      replacing = true;
-      synth.cancel();
-      replacing = false;
-      synth.speak(utterance);
-    };
-
-    speakAt(0);
+      speakAt(0);
+    });
   };
 
   const current = index === null ? null : queue[index];

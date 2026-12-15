@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getAudioEngine } from '@/lib/audio/engine';
+import { loadAudioEngine } from '@/lib/audio/loadEngine';
 import { claimSpeech, isCurrentSpeech } from '@/lib/audio/speechSession';
 import {
   articleSpeechText,
@@ -52,7 +52,7 @@ export default function ListenArticle({ title, summary }: { title: string; summa
 
   useEffect(() => () => {
     if (owned.current !== null && isCurrentSpeech(owned.current)) {
-      getAudioEngine().setNarrationDuck(false);
+      void loadAudioEngine().then((engine) => engine.setNarrationDuck(false));
     }
   }, []);
 
@@ -65,16 +65,21 @@ export default function ListenArticle({ title, summary }: { title: string; summa
     }
 
     const synth = window.speechSynthesis;
-    const engine = getAudioEngine();
+    const duck = (on: boolean) => {
+      void loadAudioEngine().then((engine) => {
+        if (on) engine.unlock();
+        engine.setNarrationDuck(on);
+      });
+    };
     if (status === 'paused') {
       synth.resume();
-      engine.setNarrationDuck(true);
+      duck(true);
       setStatus('speaking');
       return;
     }
     if (status === 'speaking') {
       synth.pause();
-      engine.setNarrationDuck(false);
+      duck(false);
       setStatus('paused');
       return;
     }
@@ -89,13 +94,12 @@ export default function ListenArticle({ title, summary }: { title: string; summa
     const nativeVoice = synth.getVoices().find((item) => item.voiceURI === voice?.voiceURI);
     if (nativeVoice) utterance.voice = nativeVoice;
     const release = () => {
-      if (isCurrentSpeech(mine)) engine.setNarrationDuck(false);
+      if (isCurrentSpeech(mine)) duck(false);
       setStatus('idle');
     };
     utterance.onend = release;
     utterance.onerror = release;
-    engine.unlock();
-    engine.setNarrationDuck(true);
+    duck(true);
     setStatus('speaking');
     synth.speak(utterance);
   };
@@ -103,7 +107,7 @@ export default function ListenArticle({ title, summary }: { title: string; summa
   const stop = () => {
     claimSpeech();
     window.speechSynthesis?.cancel();
-    getAudioEngine().setNarrationDuck(false);
+    void loadAudioEngine().then((engine) => engine.setNarrationDuck(false));
     setStatus('idle');
   };
 
