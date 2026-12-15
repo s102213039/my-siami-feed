@@ -6,6 +6,7 @@ import XDailyDigest from '@/components/XDailyDigest';
 import XTopicTrend from '@/components/XTopicTrend';
 import XPostCard from '@/components/XPostCard';
 import XFeedToolbar from '@/components/XFeedToolbar';
+import XShortcutHelp from '@/components/XShortcutHelp';
 import XTopicSidebar, { XFeedSkeleton } from '@/components/XTopicSidebar';
 import { POST_CATEGORIES, classifyPost } from '@/lib/x/classify.mjs';
 import { selectDailyHighlights } from '@/lib/x/dailyDigest.mjs';
@@ -325,13 +326,13 @@ export default function LiveXFeed() {
     setExpandedId(nextId);
     if (nextId && !repliesByParent[nextId]) void loadReplies(nextId);
   };
-  const changeBookmark = (id: string) => {
+  const changeBookmark = useCallback((id: string) => {
     setBookmarks((current) => {
       const next = toggleBookmark(current, id);
       window.localStorage.setItem(BOOKMARK_STORAGE_KEY, JSON.stringify(next));
       return next;
     });
-  };
+  }, []);
   const changeFollow = (username: string) => {
     setFollowed((current) => {
       const next = toggleFollowed(current, username);
@@ -354,7 +355,7 @@ export default function LiveXFeed() {
     anchor.click();
     URL.revokeObjectURL(url);
   };
-  const moveCursor = (delta: number) => {
+  const moveCursor = useCallback((delta: number) => {
     if (visiblePosts.length === 0) return;
     const index = visiblePosts.findIndex((post) => post.id === activeId);
     const nextIndex = Math.min(visiblePosts.length - 1, Math.max(0, (index === -1 ? -1 : index) + delta));
@@ -362,7 +363,11 @@ export default function LiveXFeed() {
     if (!id) return;
     setActiveId(id);
     document.getElementById(`x-post-${id}`)?.focus();
-  };
+  }, [activeId, visiblePosts]);
+  const openActive = useCallback(() => {
+    if (!activeId) return;
+    window.location.assign(`/x/${encodeURIComponent(activeId)}`);
+  }, [activeId]);
   const onFeedKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     const target = event.target as HTMLElement;
     const inControl = Boolean(target.closest('input, textarea, select, button, a'));
@@ -372,10 +377,10 @@ export default function LiveXFeed() {
       return;
     }
     if (inControl) return;
-    if (event.key === 'j' || event.key === 'ArrowDown') {
+    if (event.key === 'ArrowDown') {
       event.preventDefault();
       moveCursor(1);
-    } else if (event.key === 'k' || event.key === 'ArrowUp') {
+    } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       moveCursor(-1);
     } else if (event.key === 'Enter' && activeId) {
@@ -392,6 +397,7 @@ export default function LiveXFeed() {
       onKeyDown={onFeedKeyDown}
       className="outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
     >
+      <XShortcutHelp onNext={() => moveCursor(1)} onPrev={() => moveCursor(-1)} onOpen={openActive} onSave={() => changeBookmark(activeId || '')} />
       <XFeedToolbar
         updatedLabel={updatedLabel}
         live={live}
