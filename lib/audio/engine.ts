@@ -26,6 +26,7 @@ export type { StudioHit };
 
 export interface EngineSnapshot {
   muted: boolean;
+  siteMuted: boolean;
   volume: number;
   ambient: boolean;
   reducedMotion: boolean;
@@ -50,6 +51,7 @@ export interface AudioEngine {
   hydrate(): void;
   unlock(): void;
   setMuted(muted: boolean): void;
+  setSiteMuted(siteMuted: boolean): void;
   setVolume(volume: number): void;
   setAmbient(enabled: boolean): void;
   playCue(id: SoundId): void;
@@ -189,6 +191,7 @@ function createEngine(): AudioEngine {
 
   const snapshot = (): EngineSnapshot => ({
     muted: settings.muted,
+    siteMuted: settings.siteMuted,
     volume: settings.volume,
     ambient: settings.ambient,
     reducedMotion,
@@ -237,7 +240,7 @@ function createEngine(): AudioEngine {
     if (!graph) return;
     const decorative = canPlayDecorative(settings, reducedMotion);
     graph.master.gain.value = decorative ? settings.volume : 0;
-    graph.preview.gain.value = settings.volume;
+    graph.preview.gain.value = settings.siteMuted ? 0 : settings.volume;
     const ambientOn = settings.ambient && decorative;
     graph.ambient.gain.value = ambientBusGain(ambientOn, narrationDuck);
     if (ambientOn) ensureAmbient();
@@ -307,6 +310,12 @@ function createEngine(): AudioEngine {
     setMuted(muted) {
       settings = { ...settings, muted };
       if (!muted) engine.unlock();
+      applyGains();
+      persist();
+      emit();
+    },
+    setSiteMuted(siteMuted) {
+      settings = { ...settings, siteMuted };
       applyGains();
       persist();
       emit();
