@@ -1,21 +1,24 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
+import { headers } from "next/headers";
 import "./globals.css";
+import "./motion.css";
+import { themeBootScript } from "@/lib/theme";
 
 const description = "即時台股新聞、行情與 AI 對話牆。每日彙整金融 RSS，並可針對文章留言。";
+const FALLBACK_SITE_URL = "https://my-siami-feed.vercel.app";
 
 function metadataBaseFromEnv() {
   const raw = process.env.NEXT_PUBLIC_SITE_URL;
-  if (!raw) return undefined;
+  if (!raw) return new URL(FALLBACK_SITE_URL);
 
   try {
     const url = new URL(raw);
     if (url.protocol === "https:" || url.protocol === "http:") return url;
   } catch {
-    return undefined;
+    return new URL(FALLBACK_SITE_URL);
   }
 
-  return undefined;
+  return new URL(FALLBACK_SITE_URL);
 }
 
 export const metadata: Metadata = {
@@ -32,11 +35,13 @@ export const metadata: Metadata = {
     description,
     locale: "zh_TW",
     type: "website",
+    images: [{ url: "/og", width: 1200, height: 630 }],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "Siami Feed",
     description,
+    images: [{ url: "/og", width: 1200, height: 630 }],
   },
   robots: {
     index: true,
@@ -49,14 +54,19 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  await connection();
+  // proxy.ts issues a per-request nonce; reading headers also makes the layout dynamic.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
     <html
       lang="zh-Hant"
       className="h-full antialiased"
+      suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBootScript() }} />
+        {children}
+      </body>
     </html>
   );
 }

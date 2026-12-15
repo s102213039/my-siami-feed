@@ -1,0 +1,46 @@
+html,
+body {
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+@keyframes like-pop {
+  0% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.12);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+.is-pop {
+  animation: like-pop 220ms ease;
+}
+
+.home-mark-drift {
+  animation: illo-drift 7s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.home-mark-dash {
+  stroke-dasharray: 7 9;
+  animation: illo-dash 9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body {
+    transition: none;
+  }
+
+  .is-pop,
+  .home-mark-drift,
+  .home-mark-dash {
+    animation: none;
+  }
+}

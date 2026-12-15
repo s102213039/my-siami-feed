@@ -36,29 +36,29 @@ function getCardTitle(quote: StockQuote) {
 
 function StockTicker({ quotes, loading, error }: StockTickerProps) {
   return (
-    <section className="mb-6 rounded-2xl border border-[#2a201c] bg-[#14100f] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.25)]">
+    <section className="mb-6 rounded-xl border border-line bg-surface p-4 shadow-lg">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#ff7447]">
+          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-accent">
             Market Watch
           </p>
-          <h2 className="mt-1 text-lg font-semibold text-zinc-50">
+          <h2 className="mt-1 text-lg font-semibold text-ink">
             即時股價
           </h2>
         </div>
-        <p className="text-xs text-zinc-400">
+        <p className="text-xs text-muted">
           Yahoo Finance 免費行情，進入頁面時更新；盤中點標題可再更新
         </p>
       </div>
 
       {error && (
-        <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
+        <p role="alert" className="rounded-xl border border-line bg-elevated p-3 text-sm text-up">
           {error}
         </p>
       )}
 
       {!loading && quotes.length === 0 && !error && (
-        <p className="text-sm text-zinc-400">目前沒有可顯示的行情。</p>
+        <p className="text-sm text-muted">目前沒有可顯示的行情。</p>
       )}
 
       <div
@@ -73,7 +73,7 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
             {Array.from({ length: 5 }).map((_, index) => (
               <div
                 key={`stock-placeholder-${index}`}
-                className="h-28 w-36 shrink-0 animate-pulse rounded-xl border border-[#2a201c] bg-[#0d0a09] motion-reduce:animate-none lg:w-auto"
+                className="h-28 w-36 shrink-0 animate-pulse rounded-xl border border-line bg-elevated motion-reduce:animate-none lg:w-auto"
               />
             ))}
           </>
@@ -83,10 +83,10 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
             const hasChange = typeof change === 'number';
             const isUp = hasChange && change >= 0;
             const accentClass = !hasChange
-              ? 'text-zinc-400'
+              ? 'text-muted'
               : isUp
-                ? 'text-red-300'
-                : 'text-emerald-300';
+                ? 'text-up'
+                : 'text-down';
             const changePrefix = hasChange && isUp ? '+' : '';
             const sourceUrl = safeHttpUrl(quote.sourceUrl);
 
@@ -96,30 +96,30 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
                 href={sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-36 shrink-0 rounded-xl border border-[#2a201c] bg-[#0d0a09] p-2 transition hover:border-[#ff7447]/60 hover:bg-[#17110f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40 lg:w-auto"
+                className="w-36 shrink-0 rounded-xl border border-line bg-elevated p-2 transition hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 lg:w-auto"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-zinc-50">
+                    <p className="truncate text-sm font-semibold text-ink">
                       {getCardTitle(quote)}
                       <span className="sr-only">（另開視窗）</span>
                     </p>
-                    <p className="mt-0.5 text-[11px] text-zinc-400">
+                    <p className="mt-0.5 text-[11px] text-muted">
                       {quote.symbol}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full border border-[#2a201c] px-1.5 py-0.5 text-[10px] text-zinc-400">
+                  <span className="shrink-0 rounded-full border border-line px-1.5 py-0.5 text-[10px] text-muted">
                     {getStatusLabel(quote.status)}
                   </span>
                 </div>
 
                 {quote.error ? (
-                  <p className="mt-4 text-xs leading-5 text-red-300">
+                  <p className="mt-4 text-xs leading-5 text-up">
                     讀取失敗，稍後重試
                   </p>
                 ) : (
                   <>
-                    <p className="mt-3 text-xl font-semibold text-zinc-50">
+                    <p className="mt-3 text-xl font-semibold text-ink">
                       {formatNumber(quote.price)}
                     </p>
                     <p className={`mt-1 text-xs font-medium ${accentClass}`}>

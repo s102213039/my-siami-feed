@@ -1,9 +1,84 @@
-import React from 'react';
+'use client';
+
+import React, { useState } from 'react';
 import { Clock, ExternalLink, MessageCircle } from 'lucide-react';
 import { formatTaipeiDate } from '@/lib/dates/taipei';
 import { categoryBorderClass } from '@/lib/posts/categoryColor';
 import { safeHttpUrl } from '@/lib/url/safeHttpUrl';
 import MarkdownContent from '@/components/MarkdownContent';
+
+function HeartIcon({ filled }: { filled: boolean }) {
+    return (
+        <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill={filled ? 'currentColor' : 'none'}
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+        </svg>
+    );
+}
+
+function BookmarkIcon({ filled }: { filled: boolean }) {
+    return (
+        <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill={filled ? 'currentColor' : 'none'}
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+        </svg>
+    );
+}
+
+function MarkButton({
+    idleLabel,
+    activeLabel,
+    icon,
+}: {
+    idleLabel: string;
+    activeLabel: string;
+    icon: 'heart' | 'bookmark';
+}) {
+    const [pressed, setPressed] = useState(false);
+    const [popping, setPopping] = useState(false);
+
+    return (
+        <button
+            type="button"
+            aria-pressed={pressed}
+            onClick={() => {
+                setPressed((current) => !current);
+                setPopping(false);
+                requestAnimationFrame(() => {
+                    setPopping(true);
+                });
+            }}
+            onAnimationEnd={(event) => {
+                if (event.animationName !== 'like-pop') return;
+                setPopping(false);
+            }}
+            className={`inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-xs font-medium hover:text-accent ${
+                pressed ? 'text-accent' : 'text-muted'
+            }${popping ? ' is-pop' : ''}`}
+        >
+            {icon === 'heart' ? <HeartIcon filled={pressed} /> : <BookmarkIcon filled={pressed} />}
+            {pressed ? activeLabel : idleLabel}
+        </button>
+    );
+}
 
 interface PostCardProps {
     title: string;
@@ -55,28 +130,28 @@ export default function PostCard({
     );
 
     return (
-        <div className="relative rounded-2xl border border-[#2a201c] bg-[#1b1715] p-6 shadow-[0_18px_60px_rgba(0,0,0,0.24)] transition-all hover:border-[#ff7447]/50 hover:bg-[#211b18] mb-4">
-            <div className="flex items-center gap-2 mb-3">
+        <div className="group relative mb-4 break-inside-avoid rounded-xl border border-line bg-surface p-4 shadow-md transition-all hover:border-accent hover:bg-elevated sm:p-6">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span
-                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium text-zinc-100 ${categoryBorderClass(categoryColor)}`}
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium text-ink ${categoryBorderClass(categoryColor)}`}
                 >
                     {categoryName}
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-[#2b2420] text-[10px] font-medium text-[#ffb199]">
+                <span className="rounded-full bg-elevated px-2 py-0.5 text-[10px] font-medium text-accent">
                     {typeLabel}
                 </span>
-                <time dateTime={createdAt} className="flex items-center gap-1 text-xs text-zinc-400">
+                <time dateTime={createdAt} className="flex items-center gap-1 text-xs text-muted">
                     <Clock size={12} aria-hidden="true" />
                     {formatTaipeiDate(createdAt)}
                 </time>
             </div>
 
-            <h3 className="mb-2 text-xl font-semibold text-zinc-50">
+            <h3 className="mb-2 break-words text-xl font-semibold text-ink">
                 <button
                     type="button"
                     onClick={onToggle}
                     aria-expanded={isExpanded}
-                    className="text-left transition-colors hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
+                    className="text-left transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 >
                     {title}
                 </button>
@@ -84,7 +159,7 @@ export default function PostCard({
 
             {showSummaryLine && (
                 <p
-                    className={`text-sm leading-relaxed text-zinc-400 ${
+                    className={`reading-body text-muted ${
                         showFullSummary ? 'mb-4' : 'mb-3 line-clamp-2'
                     }`}
                 >
@@ -100,18 +175,18 @@ export default function PostCard({
             )}
 
             {showArticleBody && !renderMarkdown && detailContent && (
-                <div className="mb-4 rounded-xl border border-[#2a201c] bg-[#120f0e] p-4">
-                    <p className="mb-2 text-xs font-semibold text-[#ff7447]">文章內容</p>
-                    <p className="whitespace-pre-line text-sm leading-7 text-zinc-300">
+                <div className="mb-4 rounded-xl border border-line bg-elevated p-4">
+                    <p className="mb-2 text-xs font-semibold text-accent">文章內容</p>
+                    <p className="reading-body whitespace-pre-line text-ink">
                         {detailContent}
                     </p>
                 </div>
             )}
 
             {showArticleBody && !renderMarkdown && showInsight && (
-                <div className="mb-4 rounded-xl border border-[#2a201c] bg-[#120f0e]/60 p-4">
-                    <p className="mb-2 text-xs font-semibold text-[#ffb199]">AI 整理</p>
-                    <p className="whitespace-pre-line text-sm leading-7 text-zinc-300">
+                <div className="mb-4 rounded-xl border border-line bg-elevated p-4">
+                    <p className="mb-2 text-xs font-semibold text-accent">AI 整理</p>
+                    <p className="reading-body whitespace-pre-line text-ink">
                         {insightContent}
                     </p>
                 </div>
@@ -124,18 +199,21 @@ export default function PostCard({
                     type="button"
                     onClick={onToggle}
                     aria-expanded={isExpanded}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 >
                     <MessageCircle size={14} aria-hidden="true" />
                     {isExpanded ? '收合討論' : `展開討論 (${commentCount})`}
                 </button>
+
+                <MarkButton idleLabel="讚" activeLabel="已讚" icon="heart" />
+                <MarkButton idleLabel="收藏" activeLabel="已收藏" icon="bookmark" />
 
                 {safeSourceUrl && (
                     <a
                         href={safeSourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#ff7447] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                         閱讀來源
                         <span className="sr-only">（另開視窗）</span>
@@ -145,7 +223,7 @@ export default function PostCard({
             </div>
 
             {isExpanded && children && (
-                <div className="mt-5 border-t border-[#2a201c] pt-5">
+                <div className="mt-5 border-t border-line pt-5">
                     {children}
                 </div>
             )}
