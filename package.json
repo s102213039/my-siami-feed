@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:theme": "node --experimental-strip-types --test tests/theme.test.ts tests/contrast-aaa.test.ts"
+    "test:theme": "node --experimental-strip-types --test tests/theme.test.ts tests/contrast-aaa.test.ts tests/accent.test.ts tests/holiday.test.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.75",

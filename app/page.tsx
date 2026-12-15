@@ -6,6 +6,8 @@ import { supabase } from '@/lib/supabase';
 import PostCard from '@/components/PostCard';
 import StockTicker from '@/components/StockTicker';
 import NewsArchiveSidebar from '@/components/NewsArchiveSidebar';
+import { AccentControl } from '@/components/AccentControl';
+import { HolidayPrompt } from '@/components/HolidayPrompt';
 import { HomeMark } from '@/components/HomeMark';
 import { ReadingControl } from '@/components/ReadingControl';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -566,7 +568,9 @@ export default function Home() {
               設計系統
             </Link>
             <ThemeToggle />
+            <AccentControl />
           </div>
+          <HolidayPrompt />
           <div className="text-center">
             <HomeMark />
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent sm:tracking-[0.32em]">
