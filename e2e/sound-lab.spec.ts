@@ -56,4 +56,64 @@ test('reduced motion does not chase the drum playhead', async ({ page }) => {
   await page.waitForTimeout(350);
   await expect(page.locator('[aria-current="step"]')).toHaveCount(0);
   await page.getByRole('button', { name: '停止鼓組' }).click();
+  await expect(page.locator('[data-visual="static"]')).toBeVisible();
+  await expect(page.getByLabel('頻譜')).toBeVisible();
+  await expect(page.getByText('減少動態時只畫一張靜態圖，不會一直更新。')).toBeVisible();
+});
+
+test('a shared drum url and presets change the grid', async ({ page }) => {
+  await page.goto('/sound-lab?beat=08001000400040004000');
+  await expect(page.getByRole('slider', { name: '鼓組速度 BPM' })).toHaveValue('80');
+  await expect(page.getByRole('button', { name: 'Kick 第 1 步' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Hat 第 5 步' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Kick 第 5 步' })).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: '反拍' }).click();
+  await expect(page).toHaveURL(/beat=1001/);
+  await expect(page.getByRole('button', { name: 'Snare 第 5 步' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Kick 第 5 步' })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a stored drum pattern loads when the url has none', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('siami-feed-drum', '08001000400040004000');
+  });
+  await page.goto('/sound-lab');
+  await expect(page.getByRole('slider', { name: '鼓組速度 BPM' })).toHaveValue('80');
+  await expect(page.getByRole('button', { name: 'Hat 第 5 步' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('midi control hides when the browser has no api', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'requestMIDIAccess', {
+      configurable: true,
+      value: undefined,
+    });
+  });
+  await page.goto('/sound-lab');
+  await expect(page.getByRole('button', { name: '連接 MIDI' })).toHaveCount(0);
+});
+
+test('a midi note lights the matching keyboard key', async ({ page }) => {
+  await page.addInitScript(() => {
+    const input = {
+      onmidimessage: null as null | ((event: { data: Uint8Array }) => void),
+    };
+    (window as unknown as { __midi: typeof input }).__midi = input;
+    Object.defineProperty(Navigator.prototype, 'requestMIDIAccess', {
+      configurable: true,
+      value: () => Promise.resolve({
+        inputs: { values: () => [input].values() },
+      }),
+    });
+  });
+  await page.goto('/sound-lab');
+  await page.getByRole('button', { name: '連接 MIDI' }).click();
+  await expect(page.getByRole('button', { name: 'MIDI 已連接' })).toBeVisible();
+  await page.evaluate(() => {
+    const input = (window as unknown as {
+      __midi: { onmidimessage: ((event: { data: Uint8Array }) => void) | null };
+    }).__midi;
+    input.onmidimessage?.({ data: new Uint8Array([0x90, 60, 40]) });
+  });
+  await expect(page.getByRole('button', { name: 'C4，鍵盤 A' })).toHaveAttribute('aria-pressed', 'true');
 });
