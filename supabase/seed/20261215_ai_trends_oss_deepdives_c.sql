@@ -582,21 +582,19 @@ mineru/model/layout/pp_doclayout_v2_onnx.py
 
 INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Letta archive 的三層有狀態記憶', 'main 在 2026-10-18 只剩說明頁。archive 的退役 V1 把 persona 與 human 編成系統提示，舊對話用混合檢索，長文寫成可搜尋的 passage。', '## 架構
 
-此倉 GitHub 的 pushed_at 是 2026-10-18，stars 25743，授權 Apache-2.0。當天 main 只改 README，並寫現行程式在 letta-ai/letta-code。AGENTS.md 寫 main 是落地頁，退役 V1 在 archive。下面的記憶路徑來自 archive 提交 56ba9c25552605eec89de8ed3dc6394b625c1993，時間 2026-08-14，該分支不再修補。
+此倉 pushed_at 為 2026-10-18，授權 Apache-2.0。當天 main 只改 README，並指向 letta-ai/letta-code。AGENTS.md 寫 main 是落地頁。以下來自 archive 提交 56ba9c25552605eec89de8ed3dc6394b625c1993（2026-08-14），是退役 V1，不再修補，也不能代表現行 Letta。
 
-memgpt_chat.py 把記憶分成三層。核心記憶常駐系統提示，ChatMemory 預設建立 persona 與 human，模型用 core_memory_append 與 core_memory_replace 改寫。回想記憶是訊息庫，視窗只留近期訊息，其餘靠 conversation_search。檔案記憶在上下文外，用 archival_memory_insert 寫入、archival_memory_search 讀回。提示寫明核心記憶沒有搜尋工具，因為它一直在系統訊息裡。
+memgpt_chat.py 把記憶分成三層。核心記憶常駐系統提示，ChatMemory 預設 persona 與 human，用 core_memory_append、core_memory_replace 改寫。回想記憶是訊息庫，視窗外靠 conversation_search。檔案記憶在上下文外，寫入 archival_memory_insert，讀回 archival_memory_search。
 
-組請求時先取訊息總數與 passage 總數，再重載 block，由 Memory.compile 畫出記憶字串。模板與這段字串都已在現行系統訊息裡就跳過。否則填入佔位符 {CORE_MEMORY}。IN_CONTEXT_MEMORY_KEYWORD 的值是 CORE_MEMORY。total_tokens 超過 context_window 時，以 force=True 呼叫 Summarizer.summarize。
+LettaAgent._create_llm_request_data_async 先取訊息數與 passage 數，再進 BaseAgent._rebuild_memory_async。refresh_memory_async 重載 block 後 Memory.compile。模板與編譯字串都已在系統訊息就跳過。否則 PromptGenerator.get_system_message_from_compiled_memory 把記憶與 memory_metadata 填入 {CORE_MEMORY}（IN_CONTEXT_MEMORY_KEYWORD 為 CORE_MEMORY），沒有佔位符就接到尾端。metadata 含回想則數（總數減視窗長）、檔案則數與標籤。視窗是 message_ids。total_tokens 超過 context_window 時，_rebuild_context_window 以 force=True 呼叫摘要並寫回留下的 id。
 
 ## 核心模組
 
-Block 帶 label、value、description、read_only 與 limit。預設 limit 是 CORE_MEMORY_BLOCK_CHAR_LIMIT，常數 100000。persona 與 human 另有 20000 的常數，ChatMemory 建構時用的是 100000。core_memory_append 只做字串拼接，這條路徑沒有依 limit 拒絕。
+Block 預設 limit 為 CORE_MEMORY_BLOCK_CHAR_LIMIT（100000）。persona、human 另有 20000 的常數，ChatMemory 仍傳 100000。chars_limit 寫進提示，core_memory_append 只拼接，未依 limit 拒絕。Memory.compile 對 react_agent、workflow_agent 不輸出記憶；git_enabled 只留 system/ 並去前綴；sleeptime_agent、memgpt_v2_agent、letta_v1_agent 且端點為 anthropic 時加行號；其餘是含 description、metadata、value 的 memory_blocks。
 
-compile 依型別分叉。react_agent 與 workflow_agent 不輸出記憶區塊。git_enabled 只渲染 label 以 system/ 開頭的區塊。sleeptime_agent、memgpt_v2_agent、letta_v1_agent 且 model_endpoint_type 為 anthropic 時，value 逐行加行號。其餘是標準 XML。
+_execute_tool 經 ToolExecutionManager，把 LETTA_CORE、LETTA_MEMORY_CORE、LETTA_SLEEPTIME_CORE 派給 LettaCoreToolExecutor。base.py 的 archival 函式是 NotImplementedError，其 conversation_search 不傳日期。執行器解析日期後呼叫 search_messages_async。read_only 丟 READ_ONLY_BLOCK_EDIT_ERROR，replace 要求 old_content 為子字串。update_memory_if_changed_async 比對編譯字串，有差才 update_block_async 並 rebuild_system_prompt_async。
 
-append 與 replace 遇到 read_only 就丟 READ_ONLY_BLOCK_EDIT_ERROR。replace 要求 old_content 是 value 的子字串。編譯結果已在系統訊息就跳過重編譯。
-
-insert_passage 不切塊。有 embedding_config 才算嵌入，否則 embedding 存 None，列仍寫 SQL。vector_db_provider 為 TPUF 時雙寫 Turbopuffer。執行器接著以 force=True 重建系統提示，函式回傳 None。base.py 的說明寫會回傳插入 id。空白 query 回空列表。單一 TPUF archive 的 search_mode 固定 hybrid，多個 archive 會 ValueError。標籤在 SQL limit 之後用 Python 過濾。top_k 省略時用 RETRIEVAL_QUERY_DEFAULT_PAGE_SIZE，值是 5。
+insert_passage 不切塊。有 embedding_config 才 request_embeddings，否則 embedding 為 None。先寫 SQL，TPUF 再雙寫，僅 strict_mode 重拋。執行器以 force=True 重建後回傳 None。空白 query 的檔案搜尋回空。單一 TPUF archive 的 query_passages 固定 hybrid，多 archive 丟 ValueError。SQL 在 limit 後濾標籤，ANY 取交集、ALL 取子集，分數 0.0，預設 5 筆。回想搜尋預設 hybrid，並丟掉 tool 訊息。RRF 的 k 為 60，名次從 1，分數為 weight/(k+rank) 之和。PARTIAL_EVICT 未 force 不裁；force 時以 0.30 依訊息則數切到下一個 assistant，摘要放在 index 1。
 
 ## 關鍵程式
 
@@ -631,11 +629,11 @@ letta/services/tool_executor/core_tool_executor.py
 
 ## 適用情境
 
-身份與使用者偏好放核心區塊，每一步都在系統提示裡。超出區塊的筆記用 archival 加 tags，再以時間區間與 tag_match_mode（any 或 all）縮小。舊對話用 conversation_search 的角色與日期過濾。沒有嵌入設定時 passage 仍寫入 SQL。打開 Turbopuffer 後，回想與檔案可以走向量加全文的 RRF。
+身份與偏好放核心區塊，每步都在系統提示。長筆記用 archival 加 tags，再以時間與 tag_match_mode（any 或 all）縮小。舊對話用 conversation_search 的角色與日期。沒有嵌入時 passage 仍進 SQL。打開 Turbopuffer 後，回想與檔案都可走 RRF。
 
 ## 限制
 
-archive 停在 2026-08-14，AGENTS.md 寫明不受支援，星數與套件名不能當成現行實作的證據。字元上限只出現在提示 metadata，append 未見截斷。檔案插入不切塊。SQL 的標籤過濾在 limit 之後，多個 archive 不能做向量檢索。插入說明承諾回傳 id，執行器回傳 None。核心記憶字串沒變就跳過重編譯，檔案與回想統計可能因此過期。conversation_search 回報的筆數含已濾掉的 tool 訊息。PARTIAL_EVICT 只有 force 才依訊息則數裁切。
+archive 停在 2026-08-14，AGENTS.md 寫明不受支援。字元上限只在提示裡，append 未見截斷。插入不切塊。SQL 標籤過濾在 limit 之後，多 archive 不能做向量檢索。說明承諾回傳 id，執行器回傳 None。核心字串沒變就跳過重編譯，檔案與回想統計可能過期。PARTIAL_EVICT 只有 force 才依訊息則數裁切。git 的 memory_repo 沒讀，只看到編譯時的 system/ 過濾。
 ', 'https://github.com/letta-ai/letta', timestamptz '2026-12-15 13:45:00+00');
 
 INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Open WebUI 本機模型介面的後端路由', 'Open WebUI 後端把本機連線與 OpenAI 相容端點收成同一份模型表，聊天先做存取與參數合併，再依擁有者轉送到本機代理或相容上游。', '## 架構
