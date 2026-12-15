@@ -423,18 +423,22 @@ export default function FeedClient({
     let cancelled = false;
     let cleanupSubscription: (() => void) | undefined;
 
-    if (!initialDataLoaded) {
-      void fetchPosts().then((loadedPosts) => {
-        if (!cancelled) {
-          void fetchCommentCounts(loadedPosts.map((post) => post.id));
-        }
-      });
-      void fetchCategories();
-    }
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
 
-    if (!initialQuotesLoaded) {
-      void fetchStockQuotes();
-    }
+      if (!initialDataLoaded) {
+        void fetchPosts().then((loadedPosts) => {
+          if (!cancelled) {
+            void fetchCommentCounts(loadedPosts.map((post) => post.id));
+          }
+        });
+        void fetchCategories();
+      }
+
+      if (!initialQuotesLoaded) {
+        void fetchStockQuotes();
+      }
+    });
 
     void import('@/lib/supabase').then(({ supabase }) => {
       if (cancelled) return;
