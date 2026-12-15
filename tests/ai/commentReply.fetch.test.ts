@@ -9,6 +9,7 @@ vi.mock('@ai-sdk/google', () => ({
 }));
 
 const { fetchMarketQuote, generateCommentReply } = await import('@/lib/ai/commentReply');
+const { generateText } = await import('ai');
 
 const post = {
   title: '台積電消息',
@@ -45,6 +46,23 @@ describe('comment reply network edges', () => {
       currency: 'USD',
     });
     await expect(fetchMarketQuote('台積電股價')).resolves.toBeUndefined();
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        chart: {
+          result: [{
+            meta: { regularMarketPrice: 900 },
+          }],
+        },
+      }),
+    })));
+    await expect(fetchMarketQuote('2330 股價')).resolves.toMatchObject({
+      symbol: '2330.TW',
+      name: '台積電',
+      currency: 'TWD',
+      price: 900,
+    });
   });
 
   it('surfaces a failed quote request and still answers without a model', async () => {
@@ -56,12 +74,27 @@ describe('comment reply network edges', () => {
     expect(reply).toContain('GOOGLE_GENERATIVE_AI_API_KEY');
   });
 
+  it('falls back when the model throws', async () => {
+    vi.stubEnv('GOOGLE_GENERATIVE_AI_API_KEY', 'test-key');
+    vi.mocked(generateText).mockRejectedValueOnce(new Error('model down'));
+
+    const reply = await generateCommentReply({ post, comment: '請說明' });
+    expect(reply).toContain('GOOGLE_GENERATIVE_AI_API_KEY');
+  });
+
   it('returns the model text when a key is configured', async () => {
     vi.stubEnv('GOOGLE_GENERATIVE_AI_API_KEY', 'test-key');
 
     await expect(generateCommentReply({
       post,
       comment: '請說明',
+      marketQuote: {
+        symbol: '2330.TW',
+        name: '台積電',
+        price: 100,
+        currency: 'TWD',
+        sourceUrl: 'https://finance.yahoo.com/quote/2330.TW',
+      },
     })).resolves.toBe('模型回覆');
   });
 });

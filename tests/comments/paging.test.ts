@@ -9,5 +9,6 @@ describe('readCommentOffset', () => {
     expect(readCommentOffset('nope')).toBe(0);
     expect(readCommentOffset('12')).toBe(12);
     expect(readCommentOffset('999999')).toBe(10_000);
+    expect(readCommentOffset('9'.repeat(20))).toBe(0);
   });
 });

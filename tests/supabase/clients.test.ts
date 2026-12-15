@@ -25,4 +25,12 @@ describe('supabase clients', () => {
     expect(getSupabase()).toBe(browser);
     expect(createServerSupabaseClient()).toHaveProperty('from');
   });
+
+  it('falls back to the anon key when no service role is configured', () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '');
+
+    expect(createServerSupabaseClient()).toHaveProperty('from');
+  });
 });

@@ -48,6 +48,24 @@ describe('row guards', () => {
       color_code: '#fff',
     })).toMatchObject({ slug: 'finance' });
     expect(formatCategoryRow({ id: 'c1' })).toBeUndefined();
+    expect(formatCategoryRow({
+      id: 'c2',
+      name: '金融',
+      slug: 'finance',
+    })?.color_code).toBe('#94a3b8');
+    expect(formatPostRow({
+      id: 'p3',
+      title: '有圖',
+      type: 'news',
+      created_at: '2026-12-15T00:00:00Z',
+      content: '內文',
+      image_url: 'https://example.com/a.png',
+      categories: [{ name: '', color_code: '' }],
+    })).toMatchObject({
+      content: '內文',
+      image_url: 'https://example.com/a.png',
+      category_name: '未分類',
+    });
 
     expect(isComment({
       id: 'c',

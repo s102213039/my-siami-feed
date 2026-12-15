@@ -56,5 +56,20 @@ describe('comment reply helpers', () => {
     expect(quoted).toContain('1,000');
     expect(quoted).toContain('上漲');
     expect(quoted).toContain('finance.yahoo.com');
+
+    const dropped = buildNoAiConfiguredReply({
+      post: { ...post, detail: undefined, content: undefined, source_url: undefined },
+      comment: '股價在前面 台積電',
+      marketQuote: {
+        symbol: '2330.TW',
+        name: '台積電',
+        price: 90,
+        currency: 'TWD',
+        previousClose: 100,
+        sourceUrl: 'https://finance.yahoo.com/quote/2330.TW',
+      },
+    });
+    expect(dropped).toContain('下跌');
+    expect(dropped).toContain('未知');
   });
 });

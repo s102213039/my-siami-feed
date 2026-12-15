@@ -4,11 +4,14 @@ import {
   formatTaipeiDateTime,
   formatTaipeiMonthDay,
   getTaipeiDateKey,
+  getTodayTaipeiDateKey,
 } from '@/lib/dates/taipei';
 
 describe('Taipei dates', () => {
   it('uses the Taipei calendar day, not UTC', () => {
+    expect(getTodayTaipeiDateKey()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(getTaipeiDateKey('2026-12-14T16:30:00Z')).toBe('2026-12-15');
+    expect(getTaipeiDateKey(new Date('2026-12-14T16:30:00Z'))).toBe('2026-12-15');
     expect(getTaipeiDateKey('2026-12-15T00:30:00+08:00')).toBe('2026-12-15');
   });
 

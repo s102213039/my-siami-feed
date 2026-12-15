@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { commentListQuerySchema, commentPostSchema } from '@/lib/api/schemas';
 import { fetchMarketQuote, generateCommentReply } from '@/lib/ai/commentReply';
 import { COMMENT_PAGE_SIZE, readCommentOffset } from '@/lib/comments/paging';
 import { allowCommentPost } from '@/lib/comments/rateLimit';
@@ -21,13 +22,21 @@ async function generateReply(post: Post, comment: string) {
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const postId = cleanText(searchParams.get('postId'), 80);
+  const parsedQuery = commentListQuerySchema.safeParse({
+    postId: searchParams.get('postId'),
+    offset: searchParams.get('offset'),
+  });
+  if (!parsedQuery.success) {
+    return NextResponse.json({ error: 'postId is required' }, { status: 400 });
+  }
+
+  const postId = cleanText(parsedQuery.data.postId, 80);
 
   if (!isUuid(postId)) {
     return NextResponse.json({ error: 'postId is required' }, { status: 400 });
   }
 
-  const offset = readCommentOffset(searchParams.get('offset'));
+  const offset = readCommentOffset(parsedQuery.data.offset);
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from('comments')
@@ -51,15 +60,18 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const payload = await request.json().catch(() => null) as {
-    postId?: unknown;
-    authorName?: unknown;
-    body?: unknown;
-  } | null;
+  const payload = await request.json().catch(() => null);
+  const parsedBody = commentPostSchema.safeParse(payload);
+  if (!parsedBody.success) {
+    return NextResponse.json(
+      { error: 'postId and a comment body are required' },
+      { status: 400 }
+    );
+  }
 
-  const postId = cleanText(payload?.postId, 80);
-  const authorName = cleanText(payload?.authorName, 40) || '匿名訪客';
-  const body = cleanText(payload?.body, 1000);
+  const postId = cleanText(parsedBody.data.postId, 80);
+  const authorName = cleanText(parsedBody.data.authorName, 40) || '匿名訪客';
+  const body = cleanText(parsedBody.data.body, 1000);
 
   if (!isUuid(postId) || body.length < 2) {
     return NextResponse.json(

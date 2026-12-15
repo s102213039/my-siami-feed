@@ -116,6 +116,10 @@ type QuoteCache = {
 
 let quoteCache: QuoteCache | undefined;
 
+export function resetQuoteCache() {
+  quoteCache = undefined;
+}
+
 export function isQuoteCacheFresh(storedAt: number, now: number, ttlMs = QUOTE_TTL_MS) {
   return now - storedAt < ttlMs;
 }

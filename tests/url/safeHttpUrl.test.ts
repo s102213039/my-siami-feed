@@ -9,6 +9,7 @@ describe('safeHttpUrl', () => {
 
   it('drops javascript and empty values', () => {
     expect(safeHttpUrl('javascript:alert(1)')).toBeUndefined();
+    expect(safeHttpUrl('http://[')).toBeUndefined();
     expect(safeHttpUrl('')).toBeUndefined();
     expect(safeHttpUrl(undefined)).toBeUndefined();
   });

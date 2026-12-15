@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchStockQuotes } from '@/lib/market/stockQuotes';
+import { fetchStockQuotes, resetQuoteCache } from '@/lib/market/stockQuotes';
 
 describe('fetchStockQuotes', () => {
   afterEach(() => {
@@ -41,5 +41,41 @@ describe('fetchStockQuotes', () => {
     expect(first.find((quote) => quote.symbol === '2330.TW')?.change).toBe(10);
     expect(second).toBe(first);
     expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
+  it('records an error when Yahoo omits the price', async () => {
+    resetQuoteCache();
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ chart: { result: [{ meta: {} }] } }),
+    })));
+
+    const quotes = await fetchStockQuotes(50_000);
+    expect(quotes.every((quote) => quote.error)).toBe(true);
+  });
+
+  it('fills missing quote fields from the requested symbol', async () => {
+    resetQuoteCache();
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        chart: {
+          result: [{
+            meta: { regularMarketPrice: 50 },
+          }],
+        },
+      }),
+    })));
+
+    const quotes = await fetchStockQuotes(80_000);
+    expect(quotes[0]).toMatchObject({
+      symbol: '2330.TW',
+      displayName: '台積電',
+      currency: 'TWD',
+      price: 50,
+      status: 'closed',
+    });
+    expect(quotes[0]?.change).toBeUndefined();
+    expect(quotes[0]?.updatedAt).toBeUndefined();
   });
 });

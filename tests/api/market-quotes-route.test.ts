@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { allowPublicRead, resetCommentPostLimit } from '@/lib/comments/rateLimit';
 
 const fetchStockQuotes = vi.fn();
 
@@ -11,12 +12,15 @@ const { GET } = await import('@/app/api/market-quotes/route');
 describe('market quotes route', () => {
   beforeEach(() => {
     fetchStockQuotes.mockReset();
+    resetCommentPostLimit();
   });
 
   it('returns quotes with a shared cache header', async () => {
     fetchStockQuotes.mockResolvedValueOnce([{ symbol: '2330.TW' }]);
 
-    const response = await GET();
+    const response = await GET(new Request('http://localhost/api/market-quotes', {
+      headers: { 'x-forwarded-for': '203.0.113.8, 10.0.0.1' },
+    }));
     const body = await response.json() as { quotes: { symbol: string }[] };
 
     expect(response.status).toBe(200);
@@ -24,11 +28,30 @@ describe('market quotes route', () => {
     expect(response.headers.get('cache-control')).toContain('s-maxage=60');
   });
 
+  it('rejects unexpected query parameters', async () => {
+    const response = await GET(new Request('http://localhost/api/market-quotes?debug=1'));
+    expect(response.status).toBe(400);
+    expect(fetchStockQuotes).not.toHaveBeenCalled();
+  });
+
   it('hides upstream failures', async () => {
     fetchStockQuotes.mockRejectedValueOnce(new Error('yahoo down'));
 
-    const response = await GET();
+    const response = await GET(new Request('http://localhost/api/market-quotes', {
+      headers: { 'x-real-ip': '203.0.113.9' },
+    }));
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: '股價讀取失敗' });
+  });
+
+  it('returns 429 after the public read limit', async () => {
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      allowPublicRead('203.0.113.50', 1_000);
+    }
+
+    const response = await GET(new Request('http://localhost/api/market-quotes', {
+      headers: { 'x-forwarded-for': '203.0.113.50' },
+    }));
+    expect(response.status).toBe(429);
   });
 });

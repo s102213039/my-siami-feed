@@ -138,3 +138,21 @@ test('首頁、分類、文章與留言都使用 mock 資料', async ({ page }) 
   await page.getByRole('button', { name: '送出留言並取得 AI 回覆' }).click();
   await expect(page.getByText('這是測試回覆')).toBeVisible();
 });
+
+test.describe('行動版鍵盤', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('可用鍵盤搜尋並打開文章', async ({ page }) => {
+    await page.goto('/');
+    const search = page.getByLabel('搜尋新聞');
+    await search.focus();
+    await page.keyboard.type('台積電');
+    await expect(page.getByRole('button', { name: '航運運價回升' })).toHaveCount(0);
+
+    const story = page.getByRole('button', { name: '台積電法說重點' });
+    await story.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('法說會提到資本支出。')).toBeVisible();
+    await expect(page.getByLabel('留言內容')).toBeVisible();
+  });
+});

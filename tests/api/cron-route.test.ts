@@ -50,4 +50,12 @@ describe('taiwan stock news cron', () => {
     expect(failed.status).toBe(500);
     expect(await failed.json()).toEqual({ error: 'Cron failed' });
   });
+
+  it('rejects a dryRun value other than 1', async () => {
+    const response = await GET(new Request('http://localhost/api/cron/taiwan-stock-news?dryRun=no', {
+      headers: { authorization: 'Bearer top-secret' },
+    }));
+    expect(response.status).toBe(400);
+    expect(runTaiwanStockNewsDigest).not.toHaveBeenCalled();
+  });
 });

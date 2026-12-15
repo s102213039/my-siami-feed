@@ -94,6 +94,10 @@ describe('rss helpers', () => {
     expect(prepareGeminiPosts(items, 15)[0]?.detail).toContain('權值股帶動');
   });
 
+  it('drops digest rows whose fields are not strings', () => {
+    expect(parseGeminiDigest('[{"title":1,"summary":"a","content":"b","source_url":"https://example.com"}]')).toEqual([]);
+  });
+
   it('rejects text that has no JSON array', () => {
     expect(() => parseGeminiDigest('沒有陣列')).toThrow(/JSON array/);
   });

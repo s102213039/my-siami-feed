@@ -186,4 +186,27 @@ describe('comments route', () => {
     }));
     expect(limited.status).toBe(429);
   });
+
+  it('returns 404 when the stored post cannot be formatted', async () => {
+    from.mockImplementation((table: string) => {
+      if (table === 'posts') {
+        return {
+          select: () => ({
+            eq: () => ({
+              single: async () => ({ data: { id: postId }, error: null }),
+            }),
+          }),
+        };
+      }
+
+      return commentsQuery({ data: comment(), error: null });
+    });
+
+    const response = await POST(new Request('http://localhost/api/comments', {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '203.0.113.40' },
+      body: JSON.stringify({ postId, body: '格式不對' }),
+    }));
+    expect(response.status).toBe(404);
+  });
 });
