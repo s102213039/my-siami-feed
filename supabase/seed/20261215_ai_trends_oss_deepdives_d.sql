@@ -630,4 +630,119 @@ LICENSE 是 Elastic License 2.0（ELv2），允許使用、複製、散佈與衍
 `requires-python` 為 `>=3.11, <3.16`。只有 PostgreSQL 替換描述欄 NUL；識別欄的 NUL 仍會被拒絕。`span_id` 衝突不更新舊列。REST 一批裡任一筆重複或無效就整批拒絕，gRPC `Export` 則解碼後即排隊。每次 `evaluate` 會再產生 evaluator span。同步批次遇錯預設停止。
 ', 'https://github.com/Arize-ai/phoenix', timestamptz '2026-12-15 14:45:00+00');
 
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Kilo Code 編輯器代理的本機迴圈', 'VS Code 擴充套件拉起本機 kilo serve。SessionPrompt 依工具結果續跑、停止或壓縮，並用權限分開 code、plan、ask、debug。', '## 架構
+
+Kilo Code 的編輯器代理分成擴充套件與本機伺服器。`ServerManager.getServer` 在工作區執行內建 CLI，參數是 `kilo serve --port 0`，並帶上 `KILO_CLIENT=vscode`、`KILO_ENABLE_QUESTION_TOOL=true`、`KILO_SERVER_PASSWORD` 與 `KILO_PARENT_PID`。`ServeCommand` 啟動 headless server：沒有密碼就警告未加保護，然後 `Server.listen`。伺服器依 `x-kilo-directory` 逐請求載入專案。父行程被硬殺時，`startParentWatchdog` 對自己送 `SIGTERM`。
+
+README 寫 CLI 衍生自 OpenCode，可切換 Code、Plan、Ask、Debug。main 上的回合在 `SessionPrompt.run`：`while (true)` 累加 `step`，把工作階段標成 busy，用 `KiloSessionMessageOrder.latest` 取最後的使用者與助理訊息。助理已 `finish`、值不是 `tool-calls`、且沒有未結清工具時迴圈離開。`plan_exit` 完成後先 `askPlanFollowup`，只有 continue 才再呼叫模型。
+
+## 核心模組
+
+`agent.ts` 建表後由 `patchAgents` 改寫。上游 `build` 改名 `code`，並允許 `semantic_search`。`planGuard` 預設 deny，bash 唯讀，`edit` 只留計畫檔，`task` 拒絕 `general`。`askGuard` 預設 deny，開放讀取與搜尋並拒絕 `task`；`askEditGuard` 再設 `edit: deny`。唯讀模式不讓一般設定把執行權放大，要放行須寫 `agent.<name>.permission`。`debug` 允許 question、suggest 與 `plan_enter`。`explore` 的 bash 在使用者規則之後仍是唯讀。`orchestrator` 可派 `task`，但已 `deprecated`，bash 仍 deny。`disable` 的代理會刪掉。
+
+`ToolRegistry` 內建 shell、read、glob、grep、edit、write、task、webfetch、todo、websearch、skill、apply_patch、plan。question 在 app、cli、desktop、vscode 加入；suggest 只給 cli 與 vscode。edit 與 apply_patch 依 `usePatch` 二選一。`execute` 是 Code Mode，網路受限的工作階段不提供。`SessionTools.resolve` 包成 AI SDK tool，先過 `GoalPolicy.available`，再跑 `tool.execute.before` 與 `SandboxPolicy.executeTool`。允許與拒絕經 `askPermission` 寫進工具 part。
+
+`SessionProcessor.create` 在串流前 `snapshot.track`。`process` 只回 `compact`、`stop` 或 `continue`，並與 `offlineGuard` 賽跑。沒有父工作階段時的權限拒絕、問題被拒或建議被關，會依 `continue_loop_on_deny` 決定是否把回合標成 blocked 而回 stop。`malformedToolGuard` 判停時直接寫錯誤。最近三則工具名稱與輸入相同就詢問 `doom_loop`。溢位回 compact，外層用 `compactionAttempts` 限次數。請求超過 1_250_000 位元組先 `prune`。`agent.steps` 用盡時尾端改送 `MAX_STEPS_PROMPT`，要求只回文字。
+
+## 關鍵程式
+
+packages/opencode/src/session/processor.ts
+
+```
+            if (
+              recentParts.length !== DOOM_LOOP_THRESHOLD ||
+              !recentParts.every(
+                (part) =>
+                  part.type === "tool" &&
+                  part.tool === value.name &&
+                  part.state.status !== "pending" &&
+                  JSON.stringify(part.state.input) === JSON.stringify(input),
+              )
+            ) {
+              return
+            }
+```
+
+packages/kilo-vscode/src/services/cli-backend/server-manager.ts
+
+```
+          KILO_SERVER_PASSWORD: password,
+          // The CLI watches this PID and exits if the extension host is hard-killed without a
+          // chance to run dispose(), so it is never orphaned. See parent-watchdog.ts.
+          KILO_PARENT_PID: String(process.pid),
+          KILO_CLIENT: "vscode",
+          KILO_ENABLE_QUESTION_TOOL: "true",
+          KILOCODE_FEATURE: "vscode-extension",
+          ...indexingEnv,
+          ...organizationEnv(this.context.workspaceState.get(WORKSPACE_ORGANIZATION_KEY)),
+          KILO_APP_NAME: "kilo-code",
+          KILO_EDITOR_NAME: vscode.env.appName,
+          KILO_PLATFORM: "vscode",
+```
+
+## 適用情境
+
+適合已在 VS Code 改專案，要代理讀寫、跑 shell、搜尋，並留下快照與 patch 的工作。`code` 依權限執行工具，`plan` 把修改收在計畫檔，`ask` 拒絕 edit，`debug` 做多步診斷，`task` 可派 `explore`。vscode 打開 question，模型能在迴圈裡發問。README 的 `kilo run --auto` 會自動核准提示，並要求只在受信任環境使用。
+
+## 限制
+
+預設萬用規則是 allow，`doom_loop`、工作區外目錄與 `.env` 才是 ask，所以 `code` 能跑 shell 與寫檔，除非規則或沙箱另限。`continue_loop_on_deny` 沒開時，權限拒絕、問題被拒或建議被關會結束該回合。`orchestrator` 已 deprecated。實驗旗標沒開時，clone、overview、lsp 與 context 工具不在表上。套件 README 寫 Apache License 2.0；根目錄 LICENSE、套件 LICENSE 與 GitHub `spdx_id` 都是 MIT。README 寫 main 不收新功能，新功能要送 v2。JetBrains 與雲端代理不在這次打開的迴圈檔裡。
+', 'https://github.com/Kilo-Org/kilocode', timestamptz '2026-12-15 14:50:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'LibreChat 自架多供應商聊天後端', 'LibreChat 把聊天收成可恢復的 Agent 回合，再依 provider 對照表派到原生客戶端或 OpenAI 相容自訂端點。', '## 架構
+
+自架拓撲在 docker-compose.yml。api 映像是 librechat-dev:latest，依賴 mongodb 與 rag_api。Mongo 是 mongo:8.0.20，URI 為 mongodb://mongodb:27017/LibreChat，命令是 mongod --noauth。Meilisearch v1.35.1 接在 MEILI_HOST。向量檢索由 rag_api 搭配 pgvector 0.8.0。stop_grace_period 為 75 秒，註解寫關閉時要排空供應商串流。
+
+api/server/index.js 把 agents 掛在 /api/agents。路由先跑 requireJwtAuth，再把 /chat 交給 chat.js，所以一輪是 POST /api/agents/chat。POST /resume 必須寫在 /:endpoint 前面。進 ResumableAgentController 前有訊息檢查、PII、審核與 buildEndpointOption。斷線時 GenerationJobManager 保存已產生的 content parts。LICENSE 為 MIT，著作權行是 2026 LibreChat。GitHub API 星數 48244，pushed_at 2026-12-15T12:44:48Z。
+
+## 核心模組
+
+EModelEndpoint 有 openAI、azureOpenAI、google、anthropic、bedrock、custom 與 agents。Providers 另含 vertexai、deepseek、moonshot、openrouter、xai。getProviderConfig 用 providerConfigMap：OpenAI 與 Azure 進 initializeOpenAI，Google 與 Vertex 進 initializeGoogle，xAI、DeepSeek、Moonshot、OpenRouter 進 initializeCustomWithReasoning。查表失敗先試小寫鍵，再找自訂端點。找到後仍走 initializeCustomWithReasoning，overrideProvider 先設 OPENAI。兩筆自訂端點大小寫同時命中就拋錯。
+
+initializeCustom 展開 librechat.yaml 的金鑰與 base URL。使用者自備 URL 要過 validateEndpointURL，且不轉送管理員標頭。名稱以 ollama 開頭才先打 Ollama API。Azure 用 mapModelToAzureConfig 依模型名選群組。createInitializeClient 套上排程與訂閱後 new AgentClient。GET /api/models 與 GET /api/endpoints 都要 JWT。
+
+## 關鍵程式
+
+packages/api/src/endpoints/config/providers.ts
+
+```ts
+export const providerConfigMap: Record<string, InitializeFn> = {
+  [Providers.XAI]: initializeCustomWithReasoning,
+  [Providers.DEEPSEEK]: initializeCustomWithReasoning,
+  [Providers.MOONSHOT]: initializeCustomWithReasoning,
+  [Providers.OPENROUTER]: initializeCustomWithReasoning,
+  [Providers.VERTEXAI]: initializeGoogle,
+  [EModelEndpoint.openAI]: initializeOpenAI,
+  [EModelEndpoint.google]: initializeGoogle,
+  [EModelEndpoint.bedrock]: initializeBedrock,
+  [EModelEndpoint.azureOpenAI]: initializeOpenAI,
+  [EModelEndpoint.anthropic]: initializeAnthropic,
+};
+```
+
+packages/api/src/endpoints/config/providers.ts
+
+```ts
+  if (!getOptions && providerConfigMap[provider.toLowerCase()] != null) {
+    overrideProvider = provider.toLowerCase();
+    getOptions = providerConfigMap[overrideProvider];
+  } else if (!getOptions) {
+    customEndpointConfig = getCustomEndpointConfig({ endpoint: provider, appConfig });
+    if (!customEndpointConfig) {
+      throw new Error(`Provider ${provider} not supported`);
+    }
+    getOptions = initializeCustomWithReasoning;
+    overrideProvider = Providers.OPENAI;
+  }
+```
+
+## 適用情境
+
+適合把多家模型放在同一個有帳號的站，而且回合會用到工具、MCP 或子 agent。自訂端點具備名稱、金鑰、base URL 與模型清單，就會進入自訂初始化。上游若講 Anthropic 訊息格式，要寫 provider: anthropic。可恢復串流寫明單機可用，水平擴展要配 Redis。
+
+## 限制
+
+範例 Compose 的 Mongo 無驗證，pgvector 帳密寫死 myuser / mypassword，只做聊天也會帶上向量庫。對照表與自訂端點都找不到的 provider 會拋 Provider not supported。使用者自備 URL 過不了 allowedAddresses 會被拒絕。POST /api/agents/chat 會先做模型驗證、工具與 MCP，才建立 AgentClient。chat.js 把 POST / 註成 Public，父層已掛 requireJwtAuth。Ollama 探索看名稱是否以 ollama 開頭。預設 titleTiming 是 immediate，要等回合結束再取標題須設成 final。
+', 'https://github.com/LibreChat-AI/LibreChat', timestamptz '2026-12-15 14:55:00+00');
+
 COMMIT;
