@@ -27,7 +27,7 @@ export function startSampleCapture(context: AudioContext, source: AudioNode): Sa
     if (event.inputBuffer.numberOfChannels > 1) {
       const right = event.inputBuffer.getChannelData(1);
       for (let index = 0; index < left.length; index += 1) {
-        mixed[index] = (left[index] + right[index]) * 0.5;
+        mixed[index] = ((left[index] ?? 0) + (right[index] ?? 0)) * 0.5;
       }
     } else {
       mixed.set(left);

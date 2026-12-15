@@ -112,9 +112,9 @@ export default function DrumGrid() {
         when += seconds;
         cursor = (cursor + 1) % DRUM_STEPS;
       }
-      const due = upcoming.filter((item) => item.at <= now + 0.02);
-      if (due.length > 0) display = due[due.length - 1].step;
-      while (upcoming.length > 0 && upcoming[0].at < now - 1) upcoming.shift();
+      const lastDue = upcoming.filter((item) => item.at <= now + 0.02).at(-1);
+      if (lastDue) display = lastDue.step;
+      while (upcoming[0] && upcoming[0].at < now - 1) upcoming.shift();
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlayhead(display);
     }, 40);
     return () => window.clearInterval(timer);
@@ -137,7 +137,9 @@ export default function DrumGrid() {
     else if (key === 'ArrowDown') nextRow = Math.min(ROWS.length - 1, row + 1);
     else if (key === 'ArrowUp') nextRow = Math.max(0, row - 1);
     else return false;
-    const nextKey = `${ROWS[nextRow].voice}-${nextCol}`;
+    const targetRow = ROWS[nextRow];
+    if (!targetRow) return false;
+    const nextKey = `${targetRow.voice}-${nextCol}`;
     setFocusKey(nextKey);
     document.getElementById(`drum-${nextKey}`)?.focus();
     return true;

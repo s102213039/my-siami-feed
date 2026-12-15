@@ -69,14 +69,14 @@ export default function SoundToggle() {
   const ambientBlocked = view.muted || view.reducedMotion;
 
   return (
-    <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2">
+    <aside aria-label="音訊控制" className="no-print fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2">
       {open && (
-        <div id="audio-settings" className="w-64 rounded-2xl border border-[#2a201c] bg-[#14100f] p-3 text-zinc-100 shadow-[0_18px_60px_rgba(0,0,0,0.35)]">
-          <p className="text-sm font-semibold text-zinc-50">音訊設定</p>
-          <p className="mt-1 text-xs leading-5 text-zinc-500">
+        <div id="audio-settings" className="w-64 rounded-2xl border border-line bg-surface p-3 text-ink shadow-lg">
+          <p className="text-sm font-semibold text-ink">音訊設定</p>
+          <p className="mt-1 text-xs leading-5 text-muted">
             選擇存在這台瀏覽器。全站靜音會把提示和實驗室試聽一起關掉。
           </p>
-          <label className="mt-3 flex items-center gap-2 text-xs text-zinc-300">
+          <label className="mt-3 flex items-center gap-2 text-xs text-ink">
             <input
               type="checkbox"
               aria-label="音效開關"
@@ -85,7 +85,7 @@ export default function SoundToggle() {
             />
             音效開關
           </label>
-          <label className="mt-3 flex items-center gap-2 text-xs text-zinc-300">
+          <label className="mt-3 flex items-center gap-2 text-xs text-ink">
             <input
               type="checkbox"
               aria-label="全站靜音"
@@ -94,7 +94,7 @@ export default function SoundToggle() {
             />
             全站靜音
           </label>
-          <label className="mt-3 block text-xs text-zinc-400" htmlFor="feed-volume">
+          <label className="mt-3 block text-xs text-muted" htmlFor="feed-volume">
             主音量 {Math.round(view.volume * 100)}%
             <input
               id="feed-volume"
@@ -104,10 +104,10 @@ export default function SoundToggle() {
               step={0.01}
               value={view.volume}
               onChange={(event) => publish({ ...view, volume: Number(event.target.value) })}
-              className="mt-2 w-full accent-[#ff7447]"
+              className="mt-2 w-full accent-accent"
             />
           </label>
-          <label className="mt-3 flex items-center gap-2 text-xs text-zinc-300">
+          <label className="mt-3 flex items-center gap-2 text-xs text-ink">
             <input
               type="checkbox"
               checked={view.ambient}
@@ -117,11 +117,11 @@ export default function SoundToggle() {
             輕柔環境音
           </label>
           {view.reducedMotion && (
-            <p className="mt-2 text-xs leading-5 text-zinc-500">
+            <p className="mt-2 text-xs leading-5 text-muted">
               已配合減少動態，自動提示與環境音暫停。聲音實驗室仍可手動試聽。
             </p>
           )}
-          <Link href="/sound-lab" className="mt-3 inline-block text-xs font-medium text-[#ff7447] hover:underline">
+          <Link href="/sound-lab" className="mt-3 inline-block text-xs font-medium text-accent hover:underline">
             聲音實驗室
           </Link>
         </div>
@@ -137,7 +137,7 @@ export default function SoundToggle() {
             }
           }}
           aria-pressed={!view.muted}
-          className="rounded-full border border-[#332721] bg-[#14100f] px-3 py-2 text-xs font-semibold text-zinc-100 shadow-[0_10px_30px_rgba(0,0,0,0.28)] transition hover:border-[#ff7447]/60"
+          className="rounded-full border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink shadow-md transition hover:border-accent"
         >
           音效 {view.muted ? '關' : '開'}
         </button>
@@ -146,11 +146,11 @@ export default function SoundToggle() {
           onClick={() => setOpen((current) => !current)}
           aria-expanded={open}
           aria-controls="audio-settings"
-          className="rounded-full border border-[#332721] bg-[#14100f] px-3 py-2 text-xs font-medium text-zinc-400 shadow-[0_10px_30px_rgba(0,0,0,0.28)] transition hover:text-zinc-100"
+          className="rounded-full border border-line bg-surface px-3 py-2 text-xs font-medium text-muted shadow-md transition hover:text-ink"
         >
           設定
         </button>
       </div>
-    </div>
+    </aside>
   );
 }

@@ -83,10 +83,12 @@ node scripts/purge-x-posts.mjs
 
 ```bash
 npm test
-npm run test:e2e
 npm run lint
 npm run build
+npm run test:e2e
 ```
+
+`npm test` 會檢查 `lib/` 與 API route 的覆蓋率。`test:e2e` 用 Playwright，請求都在瀏覽器裡被 mock，不會打到正式 Supabase。
 
 ## 部署
 

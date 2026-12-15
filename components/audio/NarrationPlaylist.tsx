@@ -97,18 +97,18 @@ export default function NarrationPlaylist({ articles }: { articles: readonly Rea
         onClick={start}
         disabled={queue.length === 0}
         aria-pressed={index !== null}
-        className="rounded-full border border-[#3a302c] px-4 py-2 text-sm font-semibold text-zinc-100 hover:border-[#ff7447] disabled:opacity-50"
+        className="rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:border-accent disabled:opacity-50"
       >
         {index === null ? '連播新聞' : '停止連播'}
       </button>
-      {queue.length === 0 && <span className="text-xs text-zinc-500">目前沒有可朗讀的文章</span>}
+      {queue.length === 0 && <span className="text-xs text-muted">目前沒有可朗讀的文章</span>}
       {title && (
-        <p className="text-sm text-zinc-300" aria-live="polite">
+        <p className="text-sm text-ink" aria-live="polite">
           正在朗讀：{title}
           {queue.length > 1 ? `（${(index ?? 0) + 1}/${queue.length}）` : ''}
         </p>
       )}
-      {unsupported && <span className="text-xs text-zinc-500">此瀏覽器沒有內建朗讀</span>}
+      {unsupported && <span className="text-xs text-muted">此瀏覽器沒有內建朗讀</span>}
     </div>
   );
 }

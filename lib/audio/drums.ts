@@ -52,7 +52,7 @@ export function clampDrumPattern(input: unknown): DrumPattern {
     version: 1,
     bpm: clampBpm(raw.bpm),
     metronome: typeof raw.metronome === 'boolean' ? raw.metronome : defaults.metronome,
-    steps: Array.from({ length: DRUM_STEPS }, (_, index) => stepFrom(source[index], defaults.steps[index])),
+    steps: Array.from({ length: DRUM_STEPS }, (_, index) => stepFrom(source[index], defaults.steps[index] ?? { kick: false, snare: false, hat: false })),
   };
 }
 
@@ -133,7 +133,7 @@ export function decodeDrumShare(raw: string): DrumPattern | null {
   return clampDrumPattern({
     bpm: Number(match[1]),
     metronome: match[2] === '1',
-    steps: stepsFromOctal(match[3]),
+    steps: stepsFromOctal(match[3] ?? ''),
   });
 }
 

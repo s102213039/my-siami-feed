@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { planMusic } from '@/lib/audio/generative';
 import type { NewsSnippet } from '@/lib/audio/mood';
 import { getTaipeiDateKey, getTodayTaipeiDateKey } from '@/lib/dates/taipei';
-import { supabase } from '@/lib/supabase';
+import { getSupabase } from '@/lib/supabase';
 import { useAudioEngine } from './useAudioEngine';
 
 const DENSITY_LABEL = {
@@ -37,6 +37,7 @@ export default function GenerativeMusic() {
 
     const load = async () => {
       try {
+        const supabase = getSupabase();
         const { data, error } = await supabase
           .from('posts')
           .select('title, summary, created_at, categories(name)')

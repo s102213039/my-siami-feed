@@ -72,20 +72,25 @@ export function planMusic(items: readonly NewsSnippet[]): MusicPlan {
     }
 
     if (density === 'pulse') {
-      for (const beat of [0, 2]) {
-        notes.push({
-          frequency: midiToHz(chord[0]),
-          startMs: Math.round(barStart + beat * beatMs),
-          durationMs: Math.round(beatMs * 0.4),
-          gain: 0.04,
-        });
+      const root = chord[0];
+      if (root !== undefined) {
+        for (const beat of [0, 2]) {
+          notes.push({
+            frequency: midiToHz(root),
+            startMs: Math.round(barStart + beat * beatMs),
+            durationMs: Math.round(beatMs * 0.4),
+            gain: 0.04,
+          });
+        }
       }
     }
 
     if (density === 'arp') {
       for (let step = 0; step < 8; step += 1) {
+        const note = chord[step % chord.length];
+        if (note === undefined) continue;
         notes.push({
-          frequency: midiToHz(chord[step % chord.length]),
+          frequency: midiToHz(note),
           startMs: Math.round(barStart + step * beatMs * 0.5),
           durationMs: Math.round(beatMs * 0.35),
           gain: 0.028,
