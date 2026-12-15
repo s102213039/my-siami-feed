@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { SOUND_PRESET_LIST, type ToneStep } from '@/lib/audio/presets';
 import { SAMPLE_PRICE_SERIES, parseSeries, sonifySeries } from '@/lib/audio/sonify';
 import { useAudioEngine } from './useAudioEngine';
+import GenerativeMusic from './GenerativeMusic';
+import SynthEditor from './SynthEditor';
 
 const selectClass = 'appearance-none rounded-xl border border-[#332721] bg-[#0d0a09] bg-[length:12px_8px] bg-[position:right_18px_center] bg-no-repeat px-3 py-2 pr-10 text-sm text-zinc-100 outline-none focus:border-[#ff7447]';
 const chevron = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23a1a1aa' d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E")`;
@@ -113,7 +115,7 @@ export default function SoundLab() {
           <p className="text-xs font-semibold tracking-[0.28em] text-[#ff7447] uppercase">Web Audio</p>
           <h1 className="mt-2 text-3xl font-bold text-zinc-50">聲音實驗室</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">
-            音效在瀏覽器裡即時合成，不使用外部音檔。試聽會發聲，即使 feed 的音效開關是關的。朗讀使用瀏覽器內建語音。
+            音效在瀏覽器裡即時合成，不使用外部音檔。試聽會發聲，即使 feed 的音效開關是關的。朗讀使用瀏覽器內建語音。下方還可以用今天的新聞產生一段循環，並把合成器設定匯出成 JSON。
           </p>
           <Link href="/" className="mt-3 inline-block text-sm text-[#ff7447] hover:underline">回到 Siami Feed</Link>
         </header>
@@ -248,6 +250,9 @@ export default function SoundLab() {
             {values.length === 0 && <span className="text-xs text-zinc-500">請輸入至少一個數字</span>}
           </div>
         </section>
+
+        <GenerativeMusic />
+        <SynthEditor />
       </div>
     </main>
   );

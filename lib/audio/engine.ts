@@ -1,3 +1,5 @@
+import type { ScoreNote } from './generative';
+import type { SynthPatch } from './patch';
 import { SOUND_PRESETS, type SoundId, type ToneStep } from './presets';
 import {
   canPlayDecorative,
@@ -40,6 +42,9 @@ export interface AudioEngine {
   preview(id: SoundId): void;
   previewTone(tone: ToneStep): void;
   playNotes(notes: readonly SonificationNote[]): void;
+  previewPatch(patch: SynthPatch): void;
+  startLoop(notes: readonly ScoreNote[], loopMs: number): void;
+  stopLoop(): void;
   getAnalyser(): AnalyserNode | null;
 }
 
@@ -76,12 +81,82 @@ function scheduleTones(graph: Graph, tones: readonly ToneStep[], destination: Au
   }
 }
 
+function scheduleScore(graph: Graph, notes: readonly ScoreNote[], destination: AudioNode, when: number): OscillatorNode[] {
+  const voices: OscillatorNode[] = [];
+  for (const note of notes) {
+    const start = when + note.startMs / 1000;
+    const duration = Math.max(0.05, note.durationMs / 1000);
+    const osc = graph.context.createOscillator();
+    const gain = graph.context.createGain();
+    const filter = graph.context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1400, start);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(Math.max(1, note.frequency), start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, note.gain), start + Math.min(0.08, duration / 4));
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(destination);
+    osc.start(start);
+    osc.stop(start + duration + 0.05);
+    voices.push(osc);
+  }
+  return voices;
+}
+
+function schedulePatch(graph: Graph, patch: SynthPatch, destination: AudioNode, when: number) {
+  const attack = Math.max(0.005, patch.attackMs / 1000);
+  const decay = Math.max(0.005, patch.decayMs / 1000);
+  const release = Math.max(0.02, patch.releaseMs / 1000);
+  const hold = 0.32;
+  const peak = Math.max(0.0001, patch.gain);
+  const sustain = Math.max(0.0001, peak * patch.sustain);
+  const noteOff = when + attack + decay + hold;
+  const osc = graph.context.createOscillator();
+  const gain = graph.context.createGain();
+  const filter = graph.context.createBiquadFilter();
+  filter.type = patch.filterType;
+  filter.frequency.setValueAtTime(patch.filterHz, when);
+  filter.Q.setValueAtTime(patch.filterQ, when);
+  osc.type = patch.waveform;
+  osc.frequency.setValueAtTime(Math.max(1, patch.noteHz), when);
+  gain.gain.setValueAtTime(0.0001, when);
+  gain.gain.exponentialRampToValueAtTime(peak, when + attack);
+  gain.gain.exponentialRampToValueAtTime(sustain, when + attack + decay);
+  gain.gain.setValueAtTime(sustain, noteOff);
+  gain.gain.exponentialRampToValueAtTime(0.0001, noteOff + release);
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(destination);
+  osc.start(when);
+  osc.stop(noteOff + release + 0.05);
+}
+
 function createEngine(): AudioEngine {
   let settings = defaultAudioSettings();
   let reducedMotion = false;
   let graph: Graph | null = null;
   let media: MediaQueryList | null = null;
+  let loopTimer: ReturnType<typeof setInterval> | null = null;
+  let loopOscs: OscillatorNode[] = [];
   const listeners = new Set<Listener>();
+
+  const haltLoop = () => {
+    if (loopTimer !== null) {
+      clearInterval(loopTimer);
+      loopTimer = null;
+    }
+    for (const osc of loopOscs) {
+      try {
+        osc.stop();
+      } catch {
+        // The voice already ended.
+      }
+    }
+    loopOscs = [];
+  };
 
   const emit = () => {
     for (const listener of listeners) listener();
@@ -249,6 +324,33 @@ function createEngine(): AudioEngine {
         filterHz: 1800,
       }));
       scheduleTones(graph, tones, graph.preview, graph.context.currentTime);
+    },
+    previewPatch(patch) {
+      engine.unlock();
+      if (!graph) return;
+      schedulePatch(graph, patch, graph.preview, graph.context.currentTime);
+    },
+    startLoop(notes, loopMs) {
+      engine.unlock();
+      haltLoop();
+      if (!graph || notes.length === 0) return;
+      const cycle = () => {
+        if (!graph) return;
+        for (const osc of loopOscs) {
+          try {
+            osc.stop();
+          } catch {
+            // The previous cycle already released this voice.
+          }
+        }
+        loopOscs = scheduleScore(graph, notes, graph.preview, graph.context.currentTime + 0.04);
+      };
+      cycle();
+      // ponytail: setInterval restarts the loop. Drift can stack a few milliseconds each cycle. A lookahead clock on AudioContext.currentTime is the upgrade when the loop must stay sample-tight.
+      loopTimer = setInterval(cycle, Math.max(400, loopMs));
+    },
+    stopLoop() {
+      haltLoop();
     },
     getAnalyser() {
       return graph?.analyser ?? null;
