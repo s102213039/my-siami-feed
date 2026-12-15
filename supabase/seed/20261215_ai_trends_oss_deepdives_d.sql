@@ -244,4 +244,136 @@ rust/lancedb/src/table/query.rs
 向量與混合查詢不支援游標分頁，也不支援 `total_hits`。row id 不穩定，註解指向 issue 1120；offset 只對目前版本有效。複合索引尚未支援，向量索引不能空建再訓練。大表上的 `IvfFlat` 訓練既慢又吃記憶體。FTS 的 JSON 三元組格式錯誤時，註解寫明目前 Lance 依賴可能 panic（lance issue 8812）。`scan_in_order(true)` 會關閉純量索引計畫。`optimize` 註解建議新增或修改達十萬列，或寫入超過二十次再整理。`prewarm_data` 在 `NativeTable` 回 `NotSupported`。未啟用 `remote` 時，`db://` 在 `execute_remote` 失敗。
 ', 'https://github.com/lancedb/lancedb', timestamptz '2026-12-15 14:15:00+00');
 
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Agno：可自我管理的代理服務平台', 'Agno 把代理、團隊與工作流收進 AgentOS，用認證、暫停核准與排程做成耐久服務，再以 Company 的目標與例行工作讓代理持續執行。', '## 架構
+
+Agno 3.3.4。README 稱為 self-managing agent platform。Build 用 Agno、Claude Agent 或 Codex SDK 寫代理，編成 team 與 workflow。Run 做成 AgentOS 上的耐久服務，附 API 與 MCP，處理認證、角色、resume/replay、核准、排程與持久執行。Company OS 把專案、任務與 routine 交給代理。授權 Apache 2.0。telemetry 不送 prompt 與輸出，`AGNO_TELEMETRY=false` 可關。
+
+`Agent` 是 `dataclass(init=False)`。`run` 與 `arun` 只轉給 `run_dispatch` 與 `arun_dispatch`。`AgentOS` 是 FastAPI 組裝點；agents、teams、workflows、knowledge、filesystem、db、company 全空就 `ValueError`。goals 不能同時寫在程式與 config.yaml。
+
+## 核心模組
+
+`run_dispatch` 遇到 async db 就 `RuntimeError`，要求改 `arun`；`AsyncMediaStorage` 也不能配同步 `run`。它驗證輸入、正規化 hooks、建立 session。metadata 優先序是 agent、session、呼叫端。然後建 `RunContext` 與 `RunOutput`。串流走 `_run_stream`，否則 `_run`。
+
+`_run` 嘗試 `retries + 1` 次，預設 0。每輪讀 session、載入 state、解析 dependencies、跑 pre-hooks，再定工具並組訊息。記憶與 learning 以背景 future 並行。`call_model_with_fallback` 送 messages、tools、`tool_choice`、`tool_call_limit`，溢位則 `_recompact_after_overflow`。有 `is_paused` 就 `handle_agent_run_paused`：狀態 `PAUSED`，入庫前蓋 approval_id，之後 `continue_run`。否則 `cleanup_and_store` 並 `log_agent_telemetry`。`finally` 斷開可連線工具。
+
+`@tool` 產出 `Function`。確認、使用者輸入、外部執行互斥，快取 TTL 預設 3600 秒。`Toolkit` 需要連線時先 connect 再 close。`execute` 用 `_tool_authorization` 包 `_execute`，成功結果經 `_authorized_tool_result`。hook 前先丟注入的身分覆寫。帶媒體或授權敏感且已有 authorization 就跳過快取。`RunContext.authorization` 不從持久化 metadata 重建。`REGENERATED` 標被 `/continue?regenerate=true` 換掉的舊 run。
+
+`CompanyConfig` 預設 cron `0 * * * *`、歷史 30 天，db 可繼承 AgentOS。`products` 是 goals 的舊名。排程器擁有 routine 執行。`_routine_message` 註明 run metadata 不進模型訊息，開頭只操作指定 Goal。檔案上限預設 1000000000 位元組。
+
+## 關鍵程式
+
+`_run` 把訊息與工具交給模型。原文：libs/agno/agno/agent/_run.py
+
+```python
+                model_response: ModelResponse = call_model_with_fallback(
+                    agent.model,
+                    agent.fallback_config,
+                    recover_from_overflow=lambda: _recompact_after_overflow(
+                        agent, agent_session, run_messages, run_response, _tools
+                    ),
+                    messages=run_messages.messages,
+                    tools=_tools,
+                    tool_choice=agent.tool_choice,
+                    tool_call_limit=agent.tool_call_limit,
+                    response_format=response_format,
+                    run_response=run_response,
+```
+
+工具執行先套呼叫者權限。原文：libs/agno/agno/tools/function.py
+
+```python
+    def execute(self) -> FunctionExecutionResult:
+        """Run the function with the caller authority appropriate to its owning component."""
+        from agno.run.authorization import _authorized_tool_result, _tool_authorization
+
+        with _tool_authorization(self.function) as authority:
+            outcome = self._execute()
+            if outcome.status == "success":
+                original_result = outcome.result
+                outcome.result = _authorized_tool_result(original_result, authority)
+                if self.result is original_result:
+                    self.result = outcome.result
+            return outcome
+```
+
+## 適用情境
+
+適合可暫停、可續跑、可排程的服務。產品走 REST，Claude 與 ChatGPT 走 `/mcp`，Slack 走 interfaces。`authorization=True` 看 token scopes；SQLite 或 Postgres 另開角色庫與 `/authz`。`user_isolation` 只看自己的 session 與 memory。背景 run 先 PENDING，同一 event loop 共享 `queue.max_concurrency`，否則環境變數或 32。`queue.redis` 才有跨容器取消與事件流。長對話用 compaction，工具結果 offload 預設 16000 字元。
+
+## 限制
+
+`set_checkpoint` 把仍是 None 的值改成 `"runs"`，只在終態寫入。`"tool-batch"` 每批多寫一次，但死掉的 run 不會恢復。`"tools"` 在 3.3.4 仍 `NotImplementedError`。沒給模型就用 `OpenAIResponses`，沒裝 openai 則 `ImportError`。Python 要求 `>=3.9,<4`。
+
+`update_user_memory` 若同時來自 agentic memory 與 LearningMachine，先看到的留下，另一支無警告被丟。`store_history_messages=True` 造成二次方儲存。重試睡 `delay_between_retries` 秒，指數退避乘 `2**attempt`。`queue.redis` 為 process-global，最後設定者勝出，且 queue 不是訊息中介整合。排程器每 15 秒輪詢，預設打 `http://127.0.0.1:7777`。
+', 'https://github.com/agno-agi/agno', timestamptz '2026-12-15 14:20:00+00');
+
+INSERT INTO public.posts (category_id, type, title, summary, content, source_url, created_at) VALUES ('ffab903a-8dff-4b02-b64e-b32e2938f09a', 'news', 'Semantic Kernel：把模型接進應用的 SDK', '微軟模型無關 SDK。Kernel 註冊服務與 plugin，ChatCompletionAgent 把對話、工具呼叫與多代理編排接進應用。Python 1.48.0，MIT。', '## 架構
+
+Semantic Kernel 是微軟把模型接進應用的 SDK。根 README 稱它 model-agnostic，可接 OpenAI、Azure OpenAI、Hugging Face、NVIDIA，以及 Ollama、LM Studio、ONNX。Python 3.11 到 3.14，另有 .NET 11.0 以上與 JDK 17 以上。
+
+版本在 python/semantic_kernel/__init__.py，這次為 1.48.0。pyproject.toml 標 Production/Stable，requires-python 為 >=3.11，依賴 Pydantic 2。
+
+Kernel 收下 plugins、services 與 ai_service_selector。plugins 以名稱為鍵，services 以 service_id 為鍵。connectors/ai 含 open_ai、anthropic、bedrock、google、hugging_face、mistral_ai、nvidia、ollama、onnx、azure_ai_inference。聊天基底 SUPPORTS_FUNCTION_CALLING 預設 False。
+
+ChatCompletionAgent 接 ChatCompletionClientBase。service_id 或 ai_model_id 相同時，configure_service 會 overwrite。agents/__init__.py 以延遲載入提供五種編排類別與 InProcessRuntime。兩份 README 把 Microsoft Agent Framework 1.0 寫成後繼。
+
+## 核心模組
+
+kernel_function 用函式名與 docstring 當名稱和描述，參數寫入 __kernel_function_parameters__。生成器標成 streaming。include_in_function_choices 為 False 的參數不給模型，模型若填寫會被拒。
+
+from_object 只收帶 __kernel_function__ 的方法。from_directory 只看一層，含 skprompt.txt、YAML 與 .py。from_openapi 讀 OpenAPI。add_plugin 會回呼 added_to_kernel。invoke_prompt 支援 semantic-kernel、handlebars、jinja2。plugin 名允許數字、英文字母與底線，fully_qualified_name 用連字號。
+
+ChatCompletionAgent 預設 Auto()，自動呼叫上限 5 次。get_response 經 ChatHistoryAgentThread 進入 _inner_invoke，由 select_ai_service 選服務，instructions 變成 system 訊息後呼叫 get_chat_message_contents。工具以 asyncio.gather 平行執行 invoke_function_call，有 filters 先比對 fully_qualified_name。滿五輪後再要一次不含工具的回覆。最內層是 _inner_auto_function_invoke_handler。
+
+model_post_init 把代理包成 kernel_function，可掛進別的 plugins。as_mcp_server 標 experimental，預設裸函式名。
+
+## 關鍵程式
+
+python/semantic_kernel/kernel.py
+
+```
+class Kernel(KernelFilterExtension, KernelFunctionExtension, KernelServicesExtension, KernelReliabilityExtension):
+    """The Kernel of Semantic Kernel.
+
+    This is the main entry point for Semantic Kernel. It provides the ability to run
+    functions and manage filters, plugins, and AI services.
+
+    Attributes:
+        function_invocation_filters: Filters applied during function invocation, from KernelFilterExtension.
+        prompt_rendering_filters: Filters applied during prompt rendering, from KernelFilterExtension.
+        auto_function_invocation_filters: Filters applied during auto function invocation, from KernelFilterExtension.
+        plugins: A dict with the plugins registered with the Kernel, from KernelFunctionExtension.
+        services: A dict with the services registered with the Kernel, from KernelServicesExtension.
+```
+
+python/semantic_kernel/functions/kernel_function_decorator.py
+
+```
+def kernel_function(
+    func: Callable[..., object] | None = None,
+    name: str | None = None,
+    description: str | None = None,
+) -> Callable[..., Any]:
+    """Decorator for kernel functions.
+
+    Can be used directly as @kernel_function
+    or with parameters @kernel_function(name=''function'', description=''I am a function.'').
+
+    This decorator is used to mark a function as a kernel function. It also provides metadata for the function.
+    The name and description can be left empty, and then the function name and docstring will be used.
+```
+
+## 適用情境
+
+三條路見 python/README.md：直接用聊天服務與 ChatHistory；Kernel.invoke 或 invoke_prompt，參數走 KernelArguments；ChatCompletionAgent 加 plugins 做多輪與串流。工具可來自方法、prompt 檔、OpenAPI 或 as_mcp_server。根 README 把其他 agent 放進 plugins，並用 GroupChatOrchestration 與 InProcessRuntime。
+
+模型呼叫與引數應視為不可信。Auto() 無 filters 時，已註冊函式都會執行。included_functions 格式是 PluginName-function_name。手動 invoke_function_call 要帶同一個 FunctionChoiceBehavior。
+
+## 限制
+
+後繼是 Agent Framework 1.0，FEATURE_MATRIX.md 已不放語言矩陣。FunctionChoiceBehavior 與 as_mcp_server 為 experimental。空的 included_functions 不限制選擇。filters 不核對使用者權限。await next 之後設 terminate，不能撤銷已執行的呼叫。未傳 function_behavior 時不做允許名單檢查。
+
+引數不合法時多半把錯誤寫回對話並回傳 None。clone 淺拷貝 services 與 callable，改共用 client 會影響原 Kernel。from_directory 只到一層。instructions 當 prompt 渲染，與 prompt_template_config 衝突時採用範本。autogen-agentchat 排除 Python 3.14 與部分 Windows。
+', 'https://github.com/microsoft/semantic-kernel', timestamptz '2026-12-15 14:25:00+00');
+
 COMMIT;
