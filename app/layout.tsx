@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import FeedSounds from "@/components/audio/FeedSounds";
 import "./globals.css";
 import "./motion.css";
 import { themeBootScript } from "@/lib/theme";
@@ -66,6 +67,7 @@ export default async function RootLayout({
       <body className="min-h-full flex flex-col">
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBootScript() }} />
         {children}
+        <FeedSounds />
       </body>
     </html>
   );

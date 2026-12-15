@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Clock, ExternalLink, MessageCircle } from 'lucide-react';
+import ListenArticle from '@/components/audio/ListenArticle';
 import { formatTaipeiDate } from '@/lib/dates/taipei';
 import { categoryBorderClass } from '@/lib/posts/categoryColor';
 import { safeHttpUrl } from '@/lib/url/safeHttpUrl';
@@ -220,6 +221,10 @@ export default function PostCard({
                         <ExternalLink size={12} aria-hidden="true" />
                     </a>
                 )}
+            </div>
+
+            <div className="mt-3">
+                <ListenArticle title={title} summary={summary} />
             </div>
 
             {isExpanded && children && (

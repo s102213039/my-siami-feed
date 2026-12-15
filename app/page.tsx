@@ -30,6 +30,9 @@ import { morePostsRemain, postRange, readEmbeddedCommentCount } from '@/lib/post
 import { formatCategoryRow, formatPostRow, isComment } from '@/lib/posts/rows';
 import type { Category, Comment, Post } from '@/lib/types';
 import type { StockQuote } from '@/lib/market/stockQuotes';
+import { publishAudioBus } from '@/lib/audio/bus';
+import NarrationPlaylist from '@/components/audio/NarrationPlaylist';
+import { useMarketAudioCues } from '@/components/audio/useMarketAudioCues';
 
 type FeedView = 'today' | 'archive';
 type MainTab = 'news' | 'x';
@@ -98,6 +101,8 @@ export default function Home() {
   const [postsHasMore, setPostsHasMore] = useState(false);
   const [postsLoadingMore, setPostsLoadingMore] = useState(false);
   const queriedCount = useRef(0);
+
+  useMarketAudioCues(stockQuotes);
 
   const fetchPosts = useCallback(async (offset = 0) => {
     if (offset > 0) setPostsLoadingMore(true);
@@ -204,6 +209,7 @@ export default function Home() {
       setStockQuotes(payload.quotes ?? []);
     } catch (error) {
       setStockQuotesError(error instanceof Error ? error.message : '股價讀取失敗');
+      publishAudioBus({ type: 'cue', id: 'error' });
     } finally {
       setStockQuotesLoading(false);
     }
@@ -339,6 +345,7 @@ export default function Home() {
   ]);
 
   const handleGoToday = useCallback(() => {
+    publishAudioBus({ type: 'cue', id: 'tab' });
     setMainTab('news');
     setFeedView('today');
     setArchivePostId(null);
@@ -350,6 +357,7 @@ export default function Home() {
   }, [fetchStockQuotes, stockQuotes]);
 
   const handleSelectArchivePost = (postId: string) => {
+    publishAudioBus({ type: 'cue', id: 'tab' });
     setFeedView('archive');
     setArchivePostId(postId);
     setExpandedPostId(postId);
@@ -366,6 +374,7 @@ export default function Home() {
   }, [archiveGroups, expandedArchiveDates]);
 
   const handleToggleArchiveDate = (dateKey: string) => {
+    publishAudioBus({ type: 'cue', id: 'click' });
     setExpandedArchiveDates((current) => {
       const next = new Set(current);
       if (next.has(dateKey)) next.delete(dateKey);
@@ -375,6 +384,7 @@ export default function Home() {
   };
 
   const handleTogglePost = (postId: string) => {
+    publishAudioBus({ type: 'cue', id: 'click' });
     const nextPostId = expandedPostId === postId ? null : postId;
     setExpandedPostId(nextPostId);
 
@@ -403,6 +413,7 @@ export default function Home() {
 
     const comment = payload.comment;
     if (!response.ok || !isComment(comment)) {
+      publishAudioBus({ type: 'cue', id: 'error' });
       throw new Error(errorText(payload.error, '留言送出失敗'));
     }
 
@@ -414,6 +425,7 @@ export default function Home() {
       ...current,
       [post.id]: (current[post.id] ?? commentsByPost[post.id]?.length ?? 0) + 1,
     }));
+    publishAudioBus({ type: 'cue', id: 'success' });
   };
 
   useEffect(() => {
@@ -435,7 +447,20 @@ export default function Home() {
           table: 'posts',
         },
         (payload) => {
-          const inserted = payload.new as { id?: unknown };
+          const inserted = payload.new as {
+            id?: unknown;
+            type?: string | null;
+            source_url?: string | null;
+            title?: string | null;
+          };
+          publishAudioBus({
+            type: 'post',
+            post: {
+              postType: inserted?.type,
+              sourceUrl: inserted?.source_url,
+              title: inserted?.title,
+            },
+          });
           if (typeof inserted?.id === 'string') {
             void fetchPostById(inserted.id);
           }
@@ -734,6 +759,16 @@ export default function Home() {
               回到今日新聞
             </button>
           )}
+        </div>
+
+        <div className="mb-4">
+          <NarrationPlaylist
+            articles={mainPosts.map((post) => ({
+              id: post.id,
+              title: post.title,
+              summary: post.summary,
+            }))}
+          />
         </div>
 
         {/* 內容區 */}

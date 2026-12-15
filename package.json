@@ -8,10 +8,11 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit --pretty false",
-    "test": "npm run test:unit && npm run test:x",
+    "test": "npm run test:unit && npm run test:x && npm run test:audio",
     "test:unit": "vitest run --coverage",
     "test:theme": "vitest run tests/theme.test.ts tests/contrast-aaa.test.ts tests/accent.test.ts tests/holiday.test.ts",
     "test:x": "node --test tests/x-posts.test.mjs tests/x-topics.test.mjs tests/ingest-mock.test.mjs tests/x-classify.test.mjs tests/x-digest.test.mjs tests/x-authors.test.mjs tests/x-round4.test.mjs tests/x-feed-url.test.mjs tests/x-rss.test.mjs tests/x-topic-trend.test.mjs tests/x-bookmarks.test.mjs tests/x-related.test.mjs tests/x-shortcuts.test.mjs tests/x-mute.test.mjs tests/x-digest-date.test.mjs",
+    "test:audio": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/audio/*.test.ts",
     "perf": "node scripts/perf-a11y.mjs",
     "bundle": "node scripts/bundle-report.mjs",
     "test:e2e": "playwright test"

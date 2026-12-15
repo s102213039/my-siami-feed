@@ -12,10 +12,7 @@
 
 # testing
 /coverage
-/playwright-report
 /.lighthouseci
-/test-results
-/blob-report
 
 # next.js
 /.next/
@@ -47,3 +44,4 @@ next-env.d.ts
 # playwright
 /test-results/
 /playwright-report/
+/blob-report/
