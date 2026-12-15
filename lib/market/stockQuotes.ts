@@ -53,6 +53,7 @@ async function fetchStockQuote(
         Accept: 'application/json',
         'User-Agent': 'SiamiFeed/1.0',
       },
+      signal: AbortSignal.timeout(8000),
       next: { revalidate: 60 },
     }
   );
