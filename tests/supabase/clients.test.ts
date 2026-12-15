@@ -23,6 +23,9 @@ describe('supabase clients', () => {
 
     const browser = getSupabase();
     expect(getSupabase()).toBe(browser);
+    expect(browser).toHaveProperty('from');
+    expect(browser).toHaveProperty('channel');
+    expect(browser).toHaveProperty('removeChannel');
     expect(createServerSupabaseClient()).toHaveProperty('from');
   });
 

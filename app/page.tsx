@@ -1,13 +1,15 @@
 "use client"; // 因為我們要用到即時監聽與狀態管理，必須宣告為客戶端組件
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { getSupabase } from '@/lib/supabase';
-import CommentForm from '@/components/CommentForm';
 import FeedErrorBoundary from '@/components/FeedErrorBoundary';
 import OfflineNotice from '@/components/OfflineNotice';
 import PostCard from '@/components/PostCard';
 import StockTicker from '@/components/StockTicker';
-import NewsArchiveSidebar from '@/components/NewsArchiveSidebar';
+
+const CommentForm = dynamic(() => import('@/components/CommentForm'));
+const NewsArchiveSidebar = dynamic(() => import('@/components/NewsArchiveSidebar'));
 import {
   formatTaipeiDateTime,
   formatTaipeiMonthDay,
@@ -488,7 +490,7 @@ export default function Home() {
               showArticleBody
               onToggle={() => handleTogglePost(post.id)}
             >
-              <div className="space-y-4">
+              {isExpanded ? <div className="space-y-4">
                 <CommentForm
                   postId={post.id}
                   onSubmit={(input) => handleSubmitComment(post, input)}
@@ -537,7 +539,7 @@ export default function Home() {
                     </button>
                   )}
                 </div>
-              </div>
+              </div> : null}
             </PostCard>
           );
         })}
@@ -586,13 +588,15 @@ export default function Home() {
         <div className={archiveGroups.length > 0
           ? 'lg:grid lg:grid-cols-[minmax(220px,260px)_minmax(0,1fr)] lg:items-start lg:gap-6'
           : ''}>
-          <NewsArchiveSidebar
-            groups={archiveGroups}
-            collapsedDates={collapsedArchiveDates}
-            selectedPostId={archivePostId}
-            onToggleDate={handleToggleArchiveDate}
-            onSelectPost={handleSelectArchivePost}
-          />
+          {archiveGroups.length > 0 ? (
+            <NewsArchiveSidebar
+              groups={archiveGroups}
+              collapsedDates={collapsedArchiveDates}
+              selectedPostId={archivePostId}
+              onToggleDate={handleToggleArchiveDate}
+              onSelectPost={handleSelectArchivePost}
+            />
+          ) : null}
 
           <div id="feed" className="min-w-0">
         <section className="mb-6 rounded-2xl border border-[#2a201c] bg-[#14100f] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.25)]">
