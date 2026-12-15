@@ -1,6 +1,6 @@
-import type { MetronomeClick } from './drums';
-import type { SynthPatch } from './patch';
-import { panPosition } from './stage';
+import type { MetronomeClick } from './drums.ts';
+import type { SynthPatch } from './patch.ts';
+import { panPosition } from './stage.ts';
 
 function noiseBuffer(context: AudioContext): AudioBuffer {
   const key = '__siamiNoise';
