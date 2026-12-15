@@ -1,5 +1,7 @@
 'use client';
 
+import { taipeiDateLabel } from '@/lib/x/digestDate.mjs';
+
 type DigestPost = {
   id: string;
   author_name: string | null;
@@ -29,10 +31,18 @@ function authorLabel(post: DigestPost) {
 
 export default function XDailyDigest({ posts }: { posts: DigestPost[] }) {
   const items = Array.isArray(posts) ? posts : [];
+  const today = taipeiDateLabel();
 
   return (
     <section className="mb-6" aria-label="今日精選">
-      <h2 className="mb-3 text-base font-semibold text-[#f8f4ef]">今日精選</h2>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-[#f8f4ef]">今日精選</h2>
+        {today && (
+          <a href={`/x/digest/${today}`} className="text-xs font-medium text-[#ff7447]">
+            當日摘要
+          </a>
+        )}
+      </div>
       {items.length === 0 ? (
         <p className="rounded-2xl border border-[#2a201c] bg-[#1b1715] px-5 py-8 text-center text-sm text-[#f8f4ef]">
           過去 24 小時還沒有精選貼文。
