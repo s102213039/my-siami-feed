@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useId, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { Clock, ExternalLink, MessageCircle } from 'lucide-react';
 import ListenArticle from '@/components/audio/ListenArticle';
 import { formatTaipeiDate } from '@/lib/dates/taipei';
 import { categoryBorderClass } from '@/lib/posts/categoryColor';
 import { safeHttpUrl } from '@/lib/url/safeHttpUrl';
-import MarkdownContent from '@/components/MarkdownContent';
+
+const MarkdownContent = dynamic(() => import('@/components/MarkdownContent'));
 
 function HeartIcon({ filled }: { filled: boolean }) {
     return (

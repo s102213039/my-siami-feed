@@ -44,6 +44,7 @@ async function fetchStockQuote(
         Accept: 'application/json',
         'User-Agent': 'SiamiFeed/1.0',
       },
+      signal: AbortSignal.timeout(8000),
       next: { revalidate: 60 },
     }
   );
@@ -124,11 +125,20 @@ export function isQuoteCacheFresh(storedAt: number, now: number, ttlMs = QUOTE_T
   return now - storedAt < ttlMs;
 }
 
+export function getCachedStockQuotes(now = Date.now()): StockQuote[] | null {
+  if (quoteCache && isQuoteCacheFresh(quoteCache.storedAt, now)) {
+    return quoteCache.quotes;
+  }
+
+  return null;
+}
+
 export async function fetchStockQuotes(now = Date.now()) {
   // One isolate only. Other instances each keep their own minute. The response
   // Cache-Control is what a shared CDN can honor.
-  if (quoteCache && isQuoteCacheFresh(quoteCache.storedAt, now)) {
-    return quoteCache.quotes;
+  const cached = getCachedStockQuotes(now);
+  if (cached) {
+    return cached;
   }
 
   const quotes = await Promise.all(

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchStockQuotes, resetQuoteCache } from '@/lib/market/stockQuotes';
+import { fetchStockQuotes, getCachedStockQuotes, resetQuoteCache } from '@/lib/market/stockQuotes';
 
 describe('fetchStockQuotes', () => {
   afterEach(() => {
@@ -77,5 +77,25 @@ describe('fetchStockQuotes', () => {
     });
     expect(quotes[0]?.change).toBeUndefined();
     expect(quotes[0]?.updatedAt).toBeUndefined();
+  });
+
+  it('returns cached quotes via getCachedStockQuotes only while cache is fresh', async () => {
+    resetQuoteCache();
+    expect(getCachedStockQuotes(1_000)).toBeNull();
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        chart: {
+          result: [{
+            meta: { regularMarketPrice: 50 },
+          }],
+        },
+      }),
+    })));
+
+    const quotes = await fetchStockQuotes(10_000);
+    expect(getCachedStockQuotes(20_000)).toBe(quotes);
+    expect(getCachedStockQuotes(70_000)).toBeNull();
   });
 });
