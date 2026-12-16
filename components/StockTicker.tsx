@@ -35,14 +35,19 @@ function getCardTitle(quote: StockQuote) {
 }
 
 function StockTicker({ quotes, loading, error }: StockTickerProps) {
+  const isInitialLoading = Boolean(loading && quotes.length === 0);
+
   return (
-    <section className="mb-6 rounded-xl border border-line bg-surface p-4 shadow-lg">
+    <section
+      aria-labelledby="stock-ticker-heading"
+      className="mb-6 rounded-xl border border-line bg-surface p-4 shadow-lg"
+    >
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-accent">
             Market Watch
           </p>
-          <h2 className="mt-1 text-lg font-semibold text-ink">
+          <h2 id="stock-ticker-heading" className="mt-1 text-lg font-semibold text-ink">
             即時股價
           </h2>
         </div>
@@ -61,22 +66,24 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
         <p className="text-sm text-muted">目前沒有可顯示的行情。</p>
       )}
 
+      {isInitialLoading && (
+        <p role="status" className="sr-only">
+          即時股價載入中
+        </p>
+      )}
+
       <div
-        className="flex gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible"
-        tabIndex={0}
-        role="region"
-        aria-label="個股行情，可左右捲動"
+        aria-busy={isInitialLoading ? 'true' : undefined}
+        className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"
       >
-        {loading && quotes.length === 0 ? (
-          <>
-            <span role="status" className="sr-only">股價載入中</span>
-            {Array.from({ length: 5 }).map((_, index) => (
-              <div
-                key={`stock-placeholder-${index}`}
-                className="h-28 w-36 shrink-0 animate-pulse rounded-xl border border-line bg-elevated motion-reduce:animate-none lg:w-auto"
-              />
-            ))}
-          </>
+        {isInitialLoading ? (
+          Array.from({ length: 5 }).map((_, index) => (
+            <div
+              key={`stock-placeholder-${index}`}
+              aria-hidden="true"
+              className="h-28 animate-pulse rounded-xl border border-line bg-elevated motion-reduce:animate-none"
+            />
+          ))
         ) : (
           quotes.map((quote) => {
             const change = quote.change;
@@ -89,6 +96,11 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
                 : 'text-down';
             const changePrefix = hasChange && isUp ? '+' : '';
             const sourceUrl = safeHttpUrl(quote.sourceUrl);
+            const cardTitle = getCardTitle(quote);
+            const statusLabel = getStatusLabel(quote.status);
+            const ariaLabel = quote.error
+              ? `${cardTitle}（${quote.symbol}），${statusLabel}，讀取失敗，稍後重試（另開新視窗）`
+              : `${cardTitle}（${quote.symbol}），${statusLabel}，價格 ${formatNumber(quote.price)}，漲跌 ${changePrefix}${formatNumber(quote.change)}，幅度 ${changePrefix}${formatNumber(quote.changePercent)}%（另開新視窗）`;
 
             return (
               <a
@@ -96,20 +108,20 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
                 href={sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-36 shrink-0 rounded-xl border border-line bg-elevated p-2 transition hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 lg:w-auto"
+                aria-label={ariaLabel}
+                className="block min-h-[44px] min-w-0 rounded-xl border border-line bg-elevated p-3 transition hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:p-2.5"
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-ink">
-                      {getCardTitle(quote)}
-                      <span className="sr-only">（另開視窗）</span>
+                      {cardTitle}
                     </p>
                     <p className="mt-0.5 text-[11px] text-muted">
                       {quote.symbol}
                     </p>
                   </div>
                   <span className="shrink-0 rounded-full border border-line px-1.5 py-0.5 text-[10px] text-muted">
-                    {getStatusLabel(quote.status)}
+                    {statusLabel}
                   </span>
                 </div>
 
@@ -119,10 +131,10 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
                   </p>
                 ) : (
                   <>
-                    <p className="mt-3 text-xl font-semibold text-ink">
+                    <p className="mt-3 text-lg font-semibold tabular-nums text-ink sm:text-xl">
                       {formatNumber(quote.price)}
                     </p>
-                    <p className={`mt-1 text-xs font-medium ${accentClass}`}>
+                    <p className={`mt-1 text-xs font-medium tabular-nums break-words ${accentClass}`}>
                       {changePrefix}{formatNumber(quote.change)} / {changePrefix}{formatNumber(quote.changePercent)}%
                     </p>
                   </>

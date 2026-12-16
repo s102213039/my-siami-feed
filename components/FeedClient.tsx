@@ -638,7 +638,7 @@ export default function FeedClient({
 
                 <div className="space-y-3">
                   {commentLoadingByPost[post.id] ? (
-                    <p role="status" className="text-sm text-muted">讀取留言中...</p>
+                    <p role="status" aria-live="polite" className="text-sm text-muted">讀取留言中...</p>
                   ) : commentErrors[post.id] ? (
                     <p role="alert" className="text-sm text-up">{commentErrors[post.id]}</p>
                   ) : comments.length > 0 ? (
@@ -647,7 +647,7 @@ export default function FeedClient({
                         key={comment.id}
                         className="rounded-xl border border-line bg-elevated p-4"
                       >
-                        <div className="mb-2 flex items-center justify-between gap-3">
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
                           <p className="text-sm font-semibold text-ink">
                             {comment.author_name}
                           </p>
@@ -655,10 +655,10 @@ export default function FeedClient({
                             {formatTaipeiDateTime(comment.created_at)}
                           </time>
                         </div>
-                        <p className="text-sm leading-6 text-ink">{comment.body}</p>
+                        <p className="break-words text-sm leading-6 text-ink">{comment.body}</p>
                         <div className="mt-3 rounded-lg border border-line bg-surface p-3">
                           <p className="mb-1 text-xs font-semibold text-accent">Siami AI 回覆</p>
-                          <p className="whitespace-pre-line text-sm leading-6 text-ink">
+                          <p className="whitespace-pre-line break-words text-sm leading-6 text-ink">
                             {comment.ai_reply}
                           </p>
                         </div>
@@ -673,7 +673,7 @@ export default function FeedClient({
                     <button
                       type="button"
                       onClick={() => void fetchComments(post.id, comments.length)}
-                      className="text-xs font-medium text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      className="rounded text-xs font-medium text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
                       載入更多留言
                     </button>
@@ -688,18 +688,18 @@ export default function FeedClient({
   };
 
   return (
-    <main className="min-h-screen bg-bg py-10 px-4 text-ink sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-bg py-6 px-4 text-ink sm:py-10 sm:px-6 lg:px-8">
       <a
-        href="#feed"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-accent-fill focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent"
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-accent-fill focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent focus:outline-2 focus:outline-offset-2 focus:outline-accent"
       >
-        跳到新聞
+        跳至主要內容
       </a>
       <div className="mx-auto max-w-6xl">
         <OfflineNotice />
         <FeedErrorBoundary>
         {/* 頁首 */}
-        <header className="mb-10">
+        <header className="mb-6 sm:mb-10">
           <div className="site-nav mb-6 flex flex-wrap items-center justify-end gap-4">
             <Link href="/design" className="text-sm font-medium text-accent">
               設計系統
@@ -710,14 +710,14 @@ export default function FeedClient({
           <HolidayPrompt />
           <div className="text-center">
           <HomeMark />
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.32em] text-accent">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-accent sm:tracking-[0.32em]">
             AI 與人類共處的新聞聚落
           </p>
-          <h1 className="text-4xl font-bold tracking-tight text-ink">
+          <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
             <button
               type="button"
               onClick={handleGoToday}
-              className="transition hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="min-h-[44px] rounded-lg px-2 transition hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               aria-label="Siami Feed，回到今日新聞"
               title="回到今日新聞並更新股價（收盤時僅回到今日新聞）"
             >
@@ -740,7 +740,7 @@ export default function FeedClient({
               type="button"
               aria-pressed={mainTab === value}
               onClick={() => setMainTab(value)}
-              className={`rounded-full px-5 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+              className={`min-h-[44px] rounded-full px-5 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                 mainTab === value
                   ? 'bg-accent-fill text-on-accent'
                   : 'border border-line bg-surface text-ink hover:border-accent'
@@ -752,7 +752,9 @@ export default function FeedClient({
         </nav>
 
         {mainTab === 'x' ? (
-          <LiveXFeed />
+          <main id="main-content">
+            <LiveXFeed />
+          </main>
         ) : (
         <>
         <StockTicker
@@ -774,8 +776,12 @@ export default function FeedClient({
             />
           ) : null}
 
-          <div id="feed" className="min-w-0">
-        <section className="mb-6 rounded-xl border border-line bg-surface p-4 shadow-lg">
+          <main id="main-content" className="min-w-0">
+        <section
+          role="search"
+          aria-label="搜尋與篩選新聞"
+          className="mb-6 rounded-xl border border-line bg-surface p-4 shadow-lg"
+        >
           <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
             <label className="sr-only" htmlFor="feed-search">搜尋新聞</label>
             <input
@@ -783,14 +789,14 @@ export default function FeedClient({
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="搜尋你想看的新聞、議題或關鍵字..."
-              className="w-full rounded-xl border border-line bg-elevated px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
+              className="min-h-[44px] w-full rounded-xl border border-line bg-elevated px-4 py-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:text-sm"
             />
             <label className="sr-only" htmlFor="category-filter">分類</label>
             <select
               id="category-filter"
               value={selectedCategory}
               onChange={(event) => setSelectedCategory(event.target.value)}
-              className="select-field w-full rounded-xl border border-line bg-elevated py-3 pl-4 text-sm text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20"
+              className="select-field min-h-[44px] w-full rounded-xl border border-line bg-elevated py-3 pl-4 text-base text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:text-sm"
             >
               <option value="all">全部分類</option>
               {categories.map((category) => (
@@ -830,7 +836,7 @@ export default function FeedClient({
             <button
               type="button"
               onClick={handleGoToday}
-              className="text-xs font-medium text-accent transition hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-3 py-2 text-xs font-medium text-accent transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               回到今日新聞
             </button>
@@ -849,9 +855,9 @@ export default function FeedClient({
 
         {/* 內容區 */}
         {loading ? (
-          <div role="status" className="flex items-center justify-center py-10">
+          <div role="status" aria-live="polite" className="flex items-center justify-center py-10">
             <StatusSet state="loading" categoryName={selectedCategoryName} />
-            <span className="sr-only">新聞載入中</span>
+            <span className="sr-only">載入新聞中...</span>
           </div>
         ) : postsError ? (
           <div role="alert" className="rounded-xl border border-line bg-elevated p-4 text-sm text-up">
@@ -862,7 +868,7 @@ export default function FeedClient({
                 setLoading(true);
                 void fetchPosts();
               }}
-              className="mt-3 text-xs font-semibold text-up underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="mt-3 rounded text-xs font-semibold text-up underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               再試一次
             </button>
@@ -875,19 +881,19 @@ export default function FeedClient({
                 type="button"
                 onClick={() => void fetchPosts(queriedCount.current)}
                 disabled={postsLoadingMore}
-                className="mt-4 text-sm font-medium text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60"
+                className="mt-4 rounded text-sm font-medium text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
               >
                 {postsLoadingMore ? '載入中...' : '載入更多新聞'}
               </button>
             )}
           </>
         )}
-          </div>
+          </main>
         </div>
         </>
         )}
         </FeedErrorBoundary>
       </div>
-    </main>
+    </div>
   );
 }

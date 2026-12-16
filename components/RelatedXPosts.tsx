@@ -82,11 +82,11 @@ export default function RelatedXPosts({ title }: { title: string }) {
               <li key={post.id} className="rounded-xl bg-elevated px-3 py-2">
                 <p className="text-xs text-muted">{who}</p>
                 {href ? (
-                  <a href={href} target="_blank" rel="noopener noreferrer" className="text-sm text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                  <a href={href} target="_blank" rel="noopener noreferrer" className="rounded break-words text-sm text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                     {post.text}
                   </a>
                 ) : (
-                  <p className="text-sm text-ink">{post.text}</p>
+                  <p className="break-words text-sm text-ink">{post.text}</p>
                 )}
               </li>
             );
