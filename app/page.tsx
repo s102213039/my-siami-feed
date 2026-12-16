@@ -1,10 +1,10 @@
 import FeedClient from '@/components/FeedClient';
-import { loadInitialFeedData } from '@/lib/feed/initialData';
+import { loadCachedInitialFeedData } from '@/lib/feed/initialData';
 
 export const revalidate = 60;
 
 export default async function Home() {
-  const initialData = await loadInitialFeedData();
+  const initialData = await loadCachedInitialFeedData();
 
   return (
     <FeedClient

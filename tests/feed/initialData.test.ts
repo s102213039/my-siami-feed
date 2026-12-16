@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createServerSupabaseClient = vi.fn();
 const fetchStockQuotes = vi.fn();
+const getCachedStockQuotes = vi.fn();
 const getTodayTaipeiDateKey = vi.fn(() => '2026-12-16');
 
 vi.mock('@/lib/supabase-server', () => ({
@@ -10,13 +11,19 @@ vi.mock('@/lib/supabase-server', () => ({
 
 vi.mock('@/lib/market/stockQuotes', () => ({
   fetchStockQuotes: () => fetchStockQuotes(),
+  getCachedStockQuotes: () => getCachedStockQuotes(),
 }));
 
 vi.mock('@/lib/dates/taipei', () => ({
   getTodayTaipeiDateKey: () => getTodayTaipeiDateKey(),
 }));
 
-const { POST_SELECT, loadInitialFeedData } = await import('@/lib/feed/initialData');
+const {
+  POST_SELECT,
+  loadInitialFeedData,
+  loadCachedInitialFeedData,
+  resetInitialFeedCache,
+} = await import('@/lib/feed/initialData');
 
 function mockSupabase(options: {
   posts?: () => Promise<{ data: unknown; count?: number | null; error: unknown }>;
@@ -47,7 +54,10 @@ describe('loadInitialFeedData', () => {
   beforeEach(() => {
     createServerSupabaseClient.mockReset();
     fetchStockQuotes.mockReset();
+    getCachedStockQuotes.mockReset();
+    getCachedStockQuotes.mockReturnValue(null);
     getTodayTaipeiDateKey.mockReturnValue('2026-12-16');
+    resetInitialFeedCache();
     vi.unstubAllEnvs();
   });
 
@@ -232,5 +242,158 @@ describe('loadInitialFeedData', () => {
     expect(timedOut.posts).toEqual([]);
     expect(timedOut.categories).toEqual([]);
     expect(timedOut.stockQuotes).toEqual([]);
+  });
+
+  it('disables retries and wires abortSignal on query builders, aborting on timeout', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key');
+    fetchStockQuotes.mockResolvedValueOnce([]);
+
+    const retryCalls: boolean[] = [];
+    const signals: AbortSignal[] = [];
+
+    function makeBuilder() {
+      const builder = new Promise<never>(() => {}) as Promise<never> & {
+        retry: (enabled: boolean) => typeof builder;
+        abortSignal: (signal: AbortSignal) => typeof builder;
+      };
+      builder.retry = (enabled: boolean) => {
+        retryCalls.push(enabled);
+        return builder;
+      };
+      builder.abortSignal = (signal: AbortSignal) => {
+        signals.push(signal);
+        return builder;
+      };
+      return builder;
+    }
+
+    createServerSupabaseClient.mockReturnValueOnce(
+      mockSupabase({
+        posts: () => makeBuilder(),
+        categories: () => makeBuilder(),
+      })
+    );
+
+    const timedOut = await loadInitialFeedData({ timeoutMs: 10 });
+    expect(timedOut.initialDataLoaded).toBe(false);
+    expect(retryCalls).toEqual([false, false]);
+    expect(signals).toHaveLength(2);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+  });
+
+  it('skips fetchStockQuotes when awaitQuotes is false and uses cached quotes when warm', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+
+    const cold = await loadInitialFeedData({ awaitQuotes: false });
+    expect(fetchStockQuotes).not.toHaveBeenCalled();
+    expect(cold.initialQuotesLoaded).toBe(false);
+    expect(cold.stockQuotes).toEqual([]);
+
+    getCachedStockQuotes.mockReturnValueOnce([
+      { symbol: '2330.TW', name: 'TSMC', displayName: '台積電', currency: 'TWD', marketState: 'REGULAR', status: 'regular', sourceUrl: 'https://example.com' },
+    ]);
+    const warm = await loadInitialFeedData({ awaitQuotes: false });
+    expect(fetchStockQuotes).not.toHaveBeenCalled();
+    expect(warm.initialQuotesLoaded).toBe(true);
+    expect(warm.stockQuotes).toHaveLength(1);
+
+    getCachedStockQuotes.mockReturnValueOnce([
+      { symbol: '2330.TW', name: '台積電', displayName: '台積電', currency: 'TWD', marketState: 'UNKNOWN', status: 'unknown', sourceUrl: 'https://example.com', error: 'timeout' },
+    ]);
+    const errorCached = await loadInitialFeedData({ awaitQuotes: false });
+    expect(errorCached.initialQuotesLoaded).toBe(false);
+    expect(errorCached.stockQuotes).toEqual([]);
+  });
+});
+
+describe('loadCachedInitialFeedData', () => {
+  beforeEach(() => {
+    createServerSupabaseClient.mockReset();
+    fetchStockQuotes.mockReset();
+    getCachedStockQuotes.mockReset();
+    getCachedStockQuotes.mockReturnValue(null);
+    getTodayTaipeiDateKey.mockReturnValue('2026-12-16');
+    resetInitialFeedCache();
+    vi.unstubAllEnvs();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('caches successful feed responses within TTL, updates warm quotes, and invalidates on expiry or date change', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key');
+
+    const postsFn = vi.fn(async () => ({
+      data: [
+        {
+          id: 'post-1',
+          title: '台積電新聞',
+          summary: '摘要',
+          type: 'news',
+          created_at: '2026-12-16T01:00:00Z',
+          categories: { name: '金融', slug: 'finance', color_code: '#ff7447' },
+          comments: [{ count: 1 }],
+        },
+      ],
+      count: 1,
+      error: null,
+    }));
+    const categoriesFn = vi.fn(async () => ({ data: [], error: null }));
+
+    createServerSupabaseClient.mockImplementation(() =>
+      mockSupabase({ posts: postsFn, categories: categoriesFn })
+    );
+
+    const first = await loadCachedInitialFeedData({ now: 100_000 });
+    expect(first.initialDataLoaded).toBe(true);
+    expect(first.initialQuotesLoaded).toBe(false);
+    expect(fetchStockQuotes).not.toHaveBeenCalled();
+    expect(postsFn).toHaveBeenCalledTimes(1);
+
+    const second = await loadCachedInitialFeedData({ now: 120_000 });
+    expect(second).toBe(first);
+    expect(postsFn).toHaveBeenCalledTimes(1);
+
+    getCachedStockQuotes.mockReturnValueOnce([
+      { symbol: '2330.TW', name: 'TSMC', displayName: '台積電', currency: 'TWD', marketState: 'REGULAR', status: 'regular', sourceUrl: 'https://example.com' },
+    ]);
+    const warmHit = await loadCachedInitialFeedData({ now: 130_000 });
+    expect(warmHit.initialQuotesLoaded).toBe(true);
+    expect(warmHit.stockQuotes).toHaveLength(1);
+    expect(postsFn).toHaveBeenCalledTimes(1);
+
+    const expired = await loadCachedInitialFeedData({ now: 165_000 });
+    expect(expired.initialDataLoaded).toBe(true);
+    expect(postsFn).toHaveBeenCalledTimes(2);
+
+    getTodayTaipeiDateKey.mockReturnValue('2026-12-17');
+    const nextDay = await loadCachedInitialFeedData({ now: 170_000 });
+    expect(nextDay.todayDateKey).toBe('2026-12-17');
+    expect(postsFn).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not cache failed feed responses', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+
+    const first = await loadCachedInitialFeedData({ now: 100_000 });
+    expect(first.initialDataLoaded).toBe(false);
+
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key');
+    createServerSupabaseClient.mockReturnValueOnce(
+      mockSupabase({
+        posts: async () => ({ data: [], count: 0, error: null }),
+        categories: async () => ({ data: [], error: null }),
+      })
+    );
+
+    const second = await loadCachedInitialFeedData({ now: 105_000 });
+    expect(second.initialDataLoaded).toBe(true);
+    expect(createServerSupabaseClient).toHaveBeenCalledTimes(1);
   });
 });
