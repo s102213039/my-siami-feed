@@ -66,33 +66,39 @@ export default function RelatedXPosts({ title }: { title: string }) {
     };
   }, [keywords, title]);
 
-  if (keywords.length === 0) return null;
+  if (keywords.length === 0 || posts.length === 0) return null;
 
   return (
-    <section className="mb-4" aria-label="相關 X 討論">
-      <h4 className="mb-2 text-sm font-semibold text-ink">相關 X 討論</h4>
-      {posts.length === 0 ? (
-        <p className="text-sm text-muted">目前沒有對得上的 X 討論。</p>
-      ) : (
-        <ul className="space-y-2">
-          {posts.map((post) => {
-            const href = httpUrl(post.url);
-            const who = post.author_name || (post.author_username ? `@${post.author_username}` : '未知作者');
-            return (
-              <li key={post.id} className="rounded-xl bg-elevated px-3 py-2">
-                <p className="text-xs text-muted">{who}</p>
-                {href ? (
-                  <a href={href} target="_blank" rel="noopener noreferrer" className="rounded break-words text-sm text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-                    {post.text}
-                  </a>
-                ) : (
-                  <p className="break-words text-sm text-ink">{post.text}</p>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+    <section
+      className="mt-2.5 rounded-lg border border-line/40 bg-elevated/60 px-3 py-2"
+      aria-label="相關 X 討論"
+    >
+      <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-accent">
+        相關 X 討論（{posts.length}）
+      </h4>
+      <ul className="space-y-1.5">
+        {posts.map((post) => {
+          const href = httpUrl(post.url);
+          const who = post.author_name || (post.author_username ? `@${post.author_username}` : '未知作者');
+          return (
+            <li key={post.id} className="border-t border-line/25 pt-1.5 first:border-t-0 first:pt-0">
+              <p className="text-[11px] text-muted">{who}</p>
+              {href ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="line-clamp-2 rounded break-words text-xs text-ink transition hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  {post.text}
+                </a>
+              ) : (
+                <p className="line-clamp-2 break-words text-xs text-ink">{post.text}</p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

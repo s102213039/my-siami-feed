@@ -26,6 +26,8 @@ export interface ThemeStorage {
   setItem(key: string, value: string): void;
 }
 
+export const DEFAULT_THEME: ThemeChoice = "dark";
+
 export function readStoredTheme(storage: Pick<ThemeStorage, "getItem">): ThemeChoice {
   try {
     const stored = storage.getItem(THEME_STORAGE_KEY);
@@ -33,7 +35,7 @@ export function readStoredTheme(storage: Pick<ThemeStorage, "getItem">): ThemeCh
   } catch {
     /* private mode or blocked storage */
   }
-  return "system";
+  return DEFAULT_THEME;
 }
 
 export function taipeiHour(date = new Date()): number {
@@ -102,5 +104,5 @@ export function writeReadingMode(
 }
 
 export function themeBootScript(): string {
-  return `(function(){try{var t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});var allowed=${JSON.stringify(EXPLICIT_THEMES)};if(t==="schedule"){var parts=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Taipei",hour:"numeric",hourCycle:"h23"}).formatToParts(new Date());var hour=0;for(var i=0;i<parts.length;i++){if(parts[i].type==="hour")hour=Number(parts[i].value);}document.documentElement.setAttribute("data-theme",hour>=18?"dark":"light");}else if(allowed.indexOf(t)!==-1){document.documentElement.setAttribute("data-theme",t);}else{document.documentElement.removeAttribute("data-theme");}var r=localStorage.getItem(${JSON.stringify(READING_STORAGE_KEY)});if(r==="compact"||r==="roomy"){document.documentElement.setAttribute("data-reading",r);}else{document.documentElement.removeAttribute("data-reading");}}catch(e){}})();`;
+  return `(function(){try{var t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});var allowed=${JSON.stringify(EXPLICIT_THEMES)};if(t==="schedule"){var parts=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Taipei",hour:"numeric",hourCycle:"h23"}).formatToParts(new Date());var hour=0;for(var i=0;i<parts.length;i++){if(parts[i].type==="hour")hour=Number(parts[i].value);}document.documentElement.setAttribute("data-theme",hour>=18?"dark":"light");}else if(allowed.indexOf(t)!==-1){document.documentElement.setAttribute("data-theme",t);}else if(t==="system"){document.documentElement.removeAttribute("data-theme");}else{document.documentElement.setAttribute("data-theme",${JSON.stringify(DEFAULT_THEME)});}var r=localStorage.getItem(${JSON.stringify(READING_STORAGE_KEY)});if(r==="compact"||r==="roomy"){document.documentElement.setAttribute("data-reading",r);}else{document.documentElement.removeAttribute("data-reading");}}catch(e){}})();`;
 }

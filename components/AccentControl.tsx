@@ -25,7 +25,7 @@ function subscribe(onStoreChange: () => void) {
 
 export function AccentControl() {
   const picked = useSyncExternalStore(subscribe, readAccent, () => "");
-  const theme = useSyncExternalStore(subscribe, () => readStoredTheme(localStorage), () => "system" as const);
+  const theme = useSyncExternalStore(subscribe, () => readStoredTheme(localStorage), () => "dark" as const);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {

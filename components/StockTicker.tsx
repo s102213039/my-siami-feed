@@ -21,7 +21,7 @@ function getStatusLabel(status: StockQuote['status']) {
   if (status === 'regular') return '盤中';
   if (status === 'prepost') return '盤前後';
   if (status === 'closed') return '收盤';
-  return '狀態未知';
+  return '未知';
 }
 
 const ETF_SYMBOLS = new Set(['00403A.TW', '0050.TW']);
@@ -40,30 +40,30 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
   return (
     <section
       aria-labelledby="stock-ticker-heading"
-      className="mb-6 rounded-xl border border-line bg-surface p-4 shadow-lg"
+      className="mb-3 rounded-xl border border-line/35 bg-surface px-3 py-2.5"
     >
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-accent">
-            Market Watch
-          </p>
-          <h2 id="stock-ticker-heading" className="mt-1 text-lg font-semibold text-ink">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h2 id="stock-ticker-heading" className="text-xs font-semibold tracking-wider text-accent">
             即時股價
           </h2>
+          <span className="hidden text-[11px] text-muted sm:inline">
+            Yahoo Finance 免費行情
+          </span>
         </div>
-        <p className="text-xs text-muted">
-          Yahoo Finance 免費行情，進入頁面時更新；盤中點標題可再更新
-        </p>
+        <span className="text-[11px] text-muted">
+          盤中點 Logo 更新
+        </span>
       </div>
 
       {error && (
-        <p role="alert" className="rounded-xl border border-line bg-elevated p-3 text-sm text-up">
+        <p role="alert" className="rounded-lg border border-line/40 bg-elevated px-3 py-2 text-xs text-up">
           {error}
         </p>
       )}
 
       {!loading && quotes.length === 0 && !error && (
-        <p className="text-sm text-muted">目前沒有可顯示的行情。</p>
+        <p className="text-xs text-muted">目前沒有可顯示的行情。</p>
       )}
 
       {isInitialLoading && (
@@ -74,14 +74,14 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
 
       <div
         aria-busy={isInitialLoading ? 'true' : undefined}
-        className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
       >
         {isInitialLoading ? (
           Array.from({ length: 5 }).map((_, index) => (
             <div
               key={`stock-placeholder-${index}`}
               aria-hidden="true"
-              className="h-28 animate-pulse rounded-xl border border-line bg-elevated motion-reduce:animate-none"
+              className="h-[68px] animate-pulse rounded-lg border border-line/30 bg-elevated motion-reduce:animate-none"
             />
           ))
         ) : (
@@ -109,35 +109,30 @@ function StockTicker({ quotes, loading, error }: StockTickerProps) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={ariaLabel}
-                className="block min-h-[44px] min-w-0 rounded-xl border border-line bg-elevated p-3 transition hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:p-2.5"
+                className="flex min-h-[64px] min-w-0 flex-col justify-between rounded-lg border border-line/30 bg-elevated/70 px-2.5 py-2 transition hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
-                <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-ink">
-                      {cardTitle}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted">
-                      {quote.symbol}
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-full border border-line px-1.5 py-0.5 text-[10px] text-muted">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate text-xs font-semibold text-ink">
+                    {cardTitle}
+                  </span>
+                  <span className="shrink-0 rounded border border-line/40 px-1 py-0.5 text-[10px] leading-none text-muted">
                     {statusLabel}
                   </span>
                 </div>
 
                 {quote.error ? (
-                  <p className="mt-4 text-xs leading-5 text-up">
-                    讀取失敗，稍後重試
+                  <p className="mt-1 text-[11px] text-up">
+                    讀取失敗
                   </p>
                 ) : (
-                  <>
-                    <p className="mt-3 text-lg font-semibold tabular-nums text-ink sm:text-xl">
+                  <div className="mt-1 flex items-baseline justify-between gap-1.5 lg:block">
+                    <p className="text-sm font-semibold tabular-nums leading-tight text-ink sm:text-[15px]">
                       {formatNumber(quote.price)}
                     </p>
-                    <p className={`mt-1 text-xs font-medium tabular-nums break-words ${accentClass}`}>
-                      {changePrefix}{formatNumber(quote.change)} / {changePrefix}{formatNumber(quote.changePercent)}%
+                    <p className={`truncate text-[11px] font-medium tabular-nums leading-tight lg:mt-0.5 ${accentClass}`}>
+                      {changePrefix}{formatNumber(quote.change)} ({changePrefix}{formatNumber(quote.changePercent)}%)
                     </p>
-                  </>
+                  </div>
                 )}
               </a>
             );

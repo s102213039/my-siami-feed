@@ -57,9 +57,9 @@ test("explicit themes include the five choices and reject junk", () => {
   assert.equal(isExplicitTheme(""), false);
 });
 
-test("stored theme falls back to system", () => {
-  assert.equal(readStoredTheme(memoryStorage()), "system");
-  assert.equal(readStoredTheme(memoryStorage({ [THEME_STORAGE_KEY]: "nope" })), "system");
+test("stored theme falls back to dark", () => {
+  assert.equal(readStoredTheme(memoryStorage()), "dark");
+  assert.equal(readStoredTheme(memoryStorage({ [THEME_STORAGE_KEY]: "nope" })), "dark");
   assert.equal(readStoredTheme(memoryStorage({ [THEME_STORAGE_KEY]: "night" })), "night");
   assert.equal(readStoredTheme(memoryStorage({ [THEME_STORAGE_KEY]: "system" })), "system");
 });
@@ -151,7 +151,8 @@ test("boot script applies theme and reading before paint", () => {
     "data-reading": "roomy",
   });
   assert.deepEqual(run({ [THEME_STORAGE_KEY]: "system", [READING_STORAGE_KEY]: "default" }), {});
-  assert.deepEqual(run({ [THEME_STORAGE_KEY]: "nope" }), {});
+  assert.deepEqual(run({ [THEME_STORAGE_KEY]: "nope" }), { "data-theme": "dark" });
+  assert.deepEqual(run({}), { "data-theme": "dark" });
   assert.equal(themeBootScript().includes("siami-theme"), true);
   assert.equal(run({ [THEME_STORAGE_KEY]: "schedule" })["data-theme"], scheduledTheme());
   assert.equal(themeBootScript().includes("Asia/Taipei"), true);

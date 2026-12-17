@@ -34,11 +34,38 @@ function formatUpdatedAt(value?: number) {
   });
 }
 
+function isValidPrice(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+export function resolvePreviousClose(
+  meta: {
+    previousClose?: number;
+    chartPreviousClose?: number;
+  },
+  closes?: Array<number | null>
+): number | undefined {
+  if (isValidPrice(meta.previousClose)) {
+    return meta.previousClose;
+  }
+
+  const validCloses = (closes ?? []).filter(isValidPrice);
+  if (validCloses.length >= 2) {
+    return validCloses[validCloses.length - 2];
+  }
+
+  if (isValidPrice(meta.chartPreviousClose)) {
+    return meta.chartPreviousClose;
+  }
+
+  return undefined;
+}
+
 async function fetchStockQuote(
   stock: typeof STOCKS[number]
 ): Promise<StockQuote> {
   const response = await fetch(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${stock.symbol}?range=1d&interval=1d`,
+    `https://query1.finance.yahoo.com/v8/finance/chart/${stock.symbol}?range=5d&interval=1d`,
     {
       headers: {
         Accept: 'application/json',
@@ -61,22 +88,34 @@ async function fetchStockQuote(
           shortName?: string;
           regularMarketPrice?: number;
           previousClose?: number;
+          chartPreviousClose?: number;
           currency?: string;
           marketState?: string;
           regularMarketTime?: number;
         };
+        indicators?: {
+          quote?: {
+            close?: Array<number | null>;
+          }[];
+        };
       }[];
     };
   };
-  const meta = payload.chart?.result?.[0]?.meta;
+  const result = payload.chart?.result?.[0];
+  const meta = result?.meta;
 
-  if (!meta?.regularMarketPrice) {
+  if (!isValidPrice(meta?.regularMarketPrice)) {
     throw new Error('Yahoo Finance response did not include a price');
   }
 
+  const previousClose = resolvePreviousClose(
+    meta,
+    result?.indicators?.quote?.[0]?.close,
+  );
+
   const { change, changePercent } = quoteMove(
     meta.regularMarketPrice,
-    meta.previousClose,
+    previousClose,
   );
 
   return {
@@ -85,7 +124,7 @@ async function fetchStockQuote(
     displayName: stock.displayName,
     price: meta.regularMarketPrice,
     currency: meta.currency || 'TWD',
-    previousClose: meta.previousClose,
+    previousClose,
     change,
     changePercent,
     marketState: meta.marketState || 'UNKNOWN',

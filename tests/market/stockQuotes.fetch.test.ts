@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchStockQuotes, getCachedStockQuotes, resetQuoteCache } from '@/lib/market/stockQuotes';
+import {
+  fetchStockQuotes,
+  getCachedStockQuotes,
+  resetQuoteCache,
+  resolvePreviousClose,
+} from '@/lib/market/stockQuotes';
 
 describe('fetchStockQuotes', () => {
   afterEach(() => {
@@ -97,5 +102,50 @@ describe('fetchStockQuotes', () => {
     const quotes = await fetchStockQuotes(10_000);
     expect(getCachedStockQuotes(20_000)).toBe(quotes);
     expect(getCachedStockQuotes(70_000)).toBeNull();
+  });
+
+  it('uses range=5d and falls back to second-to-last valid close after market close', async () => {
+    resetQuoteCache();
+    const fetchMock = vi.fn(async (url: string) => {
+      expect(String(url)).toContain('range=5d&interval=1d');
+      return {
+        ok: true,
+        json: async () => ({
+          chart: {
+            result: [{
+              meta: {
+                symbol: '2330.TW',
+                shortName: 'TSMC',
+                regularMarketPrice: 2020,
+                chartPreviousClose: 2110,
+                currency: 'TWD',
+              },
+              indicators: {
+                quote: [{
+                  close: [2110, null, 2050, 2000, 2020],
+                }],
+              },
+            }],
+          },
+        }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const quotes = await fetchStockQuotes(120_000);
+    expect(quotes[0]).toMatchObject({
+      price: 2020,
+      previousClose: 2000,
+      change: 20,
+      changePercent: 1,
+      status: 'closed',
+    });
+  });
+
+  it('resolves previousClose in priority order: previousClose -> closes[-2] -> chartPreviousClose', () => {
+    expect(resolvePreviousClose({ previousClose: 100, chartPreviousClose: 90 }, [80, 95, 105])).toBe(100);
+    expect(resolvePreviousClose({ chartPreviousClose: 90 }, [80, null, 95, 105])).toBe(95);
+    expect(resolvePreviousClose({ chartPreviousClose: 90 }, [105])).toBe(90);
+    expect(resolvePreviousClose({}, [null])).toBeUndefined();
   });
 });

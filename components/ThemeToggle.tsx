@@ -41,7 +41,7 @@ function applyTheme(choice: ThemeChoice) {
 }
 
 function serverTheme(): ThemeChoice {
-  return "system";
+  return "dark";
 }
 
 export function ThemeToggle() {

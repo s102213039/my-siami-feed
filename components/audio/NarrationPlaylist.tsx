@@ -1,17 +1,29 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Headphones, Square } from 'lucide-react';
 import { loadAudioEngine } from '@/lib/audio/loadEngine';
 import { narrationIndexAfter, narrationQueue, type ReadableArticle } from '@/lib/audio/playlist';
-import { pickChineseVoice, rankChineseVoices } from '@/lib/audio/speech';
+import { clampSpeechRate, pickChineseVoice, rankChineseVoices } from '@/lib/audio/speech';
+import {
+  readSpeechPrefs,
+  serverSpeechPrefs,
+  subscribeSpeechPrefs,
+} from '@/lib/audio/speechPrefs';
 import { claimSpeech, isCurrentSpeech } from '@/lib/audio/speechSession';
 
 export default function NarrationPlaylist({ articles }: { articles: readonly ReadableArticle[] }) {
   const queue = useMemo(() => narrationQueue(articles), [articles]);
+  const prefs = useSyncExternalStore(subscribeSpeechPrefs, readSpeechPrefs, serverSpeechPrefs);
   const [index, setIndex] = useState<number | null>(null);
   const [unsupported, setUnsupported] = useState(false);
   const owned = useRef<number | null>(null);
+  const prefsRef = useRef(prefs);
   const titles = useMemo(() => new Map(articles.map((article) => [article.id, article.title])), [articles]);
+
+  useEffect(() => {
+    prefsRef.current = prefs;
+  }, [prefs]);
 
   useEffect(() => () => {
     if (owned.current !== null && isCurrentSpeech(owned.current)) {
@@ -50,9 +62,10 @@ export default function NarrationPlaylist({ articles }: { articles: readonly Rea
         const cue = queue[startIndex];
         if (!cue || !isCurrentSpeech(token)) return;
         const utterance = new SpeechSynthesisUtterance(cue.text);
-        const voice = pickChineseVoice(rankChineseVoices(synth.getVoices()));
+        const currentPrefs = prefsRef.current;
+        const voice = pickChineseVoice(rankChineseVoices(synth.getVoices()), currentPrefs.voiceURI);
         utterance.lang = voice?.lang || 'zh-TW';
-        utterance.rate = 1;
+        utterance.rate = clampSpeechRate(currentPrefs.rate);
         const nativeVoice = synth.getVoices().find((item) => item.voiceURI === voice?.voiceURI);
         if (nativeVoice) utterance.voice = nativeVoice;
         utterance.onend = () => {
@@ -89,22 +102,27 @@ export default function NarrationPlaylist({ articles }: { articles: readonly Rea
 
   const current = index === null ? null : queue[index];
   const title = current ? titles.get(current.id) : '';
+  const isPlaying = index !== null;
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
         onClick={start}
         disabled={queue.length === 0}
-        aria-pressed={index !== null}
-        className="rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:border-accent disabled:opacity-50"
+        aria-pressed={isPlaying}
+        className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 ${
+          isPlaying
+            ? 'border-accent bg-accent-fill text-on-accent'
+            : 'border-line/60 bg-elevated text-ink hover:border-accent hover:text-accent'
+        }`}
       >
-        {index === null ? '連播新聞' : '停止連播'}
+        {isPlaying ? <Square size={12} aria-hidden="true" /> : <Headphones size={14} aria-hidden="true" />}
+        <span>{isPlaying ? '停止連播' : '連播新聞'}</span>
       </button>
-      {queue.length === 0 && <span className="text-xs text-muted">目前沒有可朗讀的文章</span>}
       {title && (
-        <p className="text-sm text-ink" aria-live="polite">
-          正在朗讀：{title}
+        <p className="max-w-xs truncate text-xs text-muted sm:max-w-sm" aria-live="polite">
+          朗讀中：{title}
           {queue.length > 1 ? `（${(index ?? 0) + 1}/${queue.length}）` : ''}
         </p>
       )}

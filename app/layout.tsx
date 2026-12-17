@@ -61,6 +61,7 @@ export default async function RootLayout({
   return (
     <html
       lang="zh-Hant"
+      data-theme="dark"
       className="h-full antialiased"
       suppressHydrationWarning
     >

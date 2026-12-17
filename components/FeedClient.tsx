@@ -1,29 +1,25 @@
-"use client"; // 因為我們要用到即時監聽與狀態管理，必須宣告為客戶端組件
+"use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
+import {
+  ChevronDown,
+  ChevronRight,
+  Flame,
+  Hash,
+  Newspaper,
+  Search,
+  Settings,
+  X,
+} from 'lucide-react';
 import FeedErrorBoundary from '@/components/FeedErrorBoundary';
 import OfflineNotice from '@/components/OfflineNotice';
 import PostCard from '@/components/PostCard';
 import RelatedXPosts from '@/components/RelatedXPosts';
+import SettingsDrawer, { useSyncStoredAccent } from '@/components/SettingsDrawer';
 import StockTicker from '@/components/StockTicker';
-import { AccentControl } from '@/components/AccentControl';
-import { HolidayPrompt } from '@/components/HolidayPrompt';
-import { HomeMark } from '@/components/HomeMark';
-import { ReadingControl } from '@/components/ReadingControl';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import SectionArt, { EmptyStateArt } from '@/components/SectionArt';
-import { StatusSet } from '@/components/StatusArt';
-const CommentForm = dynamic(() => import('@/components/CommentForm'));
-const NewsArchiveSidebar = dynamic(() => import('@/components/NewsArchiveSidebar'));
-const LiveXFeed = dynamic(() => import('@/components/LiveXFeed'), {
-  loading: () => (
-    <div className="py-12 text-center text-sm text-muted">
-      載入即時 X 動態中...
-    </div>
-  ),
-});
+import NarrationPlaylist from '@/components/audio/NarrationPlaylist';
+import { useMarketAudioCues } from '@/components/audio/useMarketAudioCues';
 import {
   formatTaipeiDateTime,
   formatTaipeiMonthDay,
@@ -35,8 +31,16 @@ import { formatCategoryRow, formatPostRow, isComment } from '@/lib/posts/rows';
 import type { Category, Comment, Post } from '@/lib/types';
 import type { StockQuote } from '@/lib/market/stockQuotes';
 import { publishAudioBus } from '@/lib/audio/bus';
-import NarrationPlaylist from '@/components/audio/NarrationPlaylist';
-import { useMarketAudioCues } from '@/components/audio/useMarketAudioCues';
+
+const CommentForm = dynamic(() => import('@/components/CommentForm'));
+const NewsArchiveSidebar = dynamic(() => import('@/components/NewsArchiveSidebar'));
+const LiveXFeed = dynamic(() => import('@/components/LiveXFeed'), {
+  loading: () => (
+    <div className="py-12 text-center text-sm text-muted">
+      載入即時 X 動態中...
+    </div>
+  ),
+});
 
 type FeedView = 'today' | 'archive';
 type MainTab = 'news' | 'x';
@@ -90,6 +94,17 @@ function mergeComments(existing: Comment[], incoming: Comment) {
   );
 }
 
+function BrandBadge() {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent-fill text-xs font-extrabold tracking-tight text-on-accent shadow-sm"
+    >
+      SF
+    </span>
+  );
+}
+
 export default function FeedClient({
   initialPosts,
   initialCategories,
@@ -118,6 +133,8 @@ export default function FeedClient({
   const [mainTab, setMainTab] = useState<MainTab>('news');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(!initialDataLoaded);
   const [postsError, setPostsError] = useState<string | undefined>();
   const [categoriesError, setCategoriesError] = useState(false);
@@ -129,6 +146,7 @@ export default function FeedClient({
   const [postsLoadingMore, setPostsLoadingMore] = useState(false);
   const queriedCount = useRef(initialPosts.length);
 
+  useSyncStoredAccent();
   useMarketAudioCues(stockQuotes);
 
   const fetchPosts = useCallback(async (offset = 0) => {
@@ -322,6 +340,11 @@ export default function FeedClient({
     [posts]
   );
 
+  const todayNewsCount = useMemo(
+    () => newsPosts.filter((post) => getTaipeiDateKey(post.created_at) === todayDateKey).length,
+    [newsPosts, todayDateKey]
+  );
+
   const matchesFeedFilters = useCallback((post: Post) => {
     const keyword = searchQuery.trim().toLowerCase();
     const matchesCategory = selectedCategory === 'all'
@@ -392,22 +415,34 @@ export default function FeedClient({
     setFeedView('today');
     setArchivePostId(null);
     setExpandedPostId(null);
+    setMobileSidebarOpen(false);
 
     if (shouldRefreshStockQuotes(stockQuotes)) {
       void fetchStockQuotes();
     }
   }, [fetchStockQuotes, stockQuotes]);
 
-  const handleSelectArchivePost = (postId: string) => {
+  const handleSelectCategory = useCallback((categoryId: string) => {
+    publishAudioBus({ type: 'cue', id: 'click' });
+    setMainTab('news');
+    setFeedView('today');
+    setArchivePostId(null);
+    setSelectedCategory(categoryId);
+    setMobileSidebarOpen(false);
+  }, []);
+
+  const handleSelectArchivePost = useCallback((postId: string) => {
     publishAudioBus({ type: 'cue', id: 'tab' });
+    setMainTab('news');
     setFeedView('archive');
     setArchivePostId(postId);
     setExpandedPostId(postId);
+    setMobileSidebarOpen(false);
 
     if (!commentsByPost[postId]) {
       void fetchComments(postId);
     }
-  };
+  }, [commentsByPost, fetchComments]);
 
   const collapsedArchiveDates = useMemo(() => {
     const collapsed = new Set(archiveGroups.map((group) => group.dateKey));
@@ -415,7 +450,7 @@ export default function FeedClient({
     return collapsed;
   }, [archiveGroups, expandedArchiveDates]);
 
-  const handleToggleArchiveDate = (dateKey: string) => {
+  const handleToggleArchiveDate = useCallback((dateKey: string) => {
     publishAudioBus({ type: 'cue', id: 'click' });
     setExpandedArchiveDates((current) => {
       const next = new Set(current);
@@ -423,7 +458,7 @@ export default function FeedClient({
       else next.add(dateKey);
       return next;
     });
-  };
+  }, []);
 
   const handleTogglePost = (postId: string) => {
     publishAudioBus({ type: 'cue', id: 'click' });
@@ -474,7 +509,6 @@ export default function FeedClient({
     let cancelled = false;
     let cleanupSubscription: (() => void) | undefined;
 
-    // 1. 若 SSR 預取失敗或不完整，於瀏覽器端排程補抓
     void Promise.resolve().then(() => {
       if (cancelled) return;
 
@@ -491,18 +525,17 @@ export default function FeedClient({
       }
     });
 
-    // 2. 延遲載入 Supabase SDK 並設定即時監聽 (Realtime Subscription)
     void import('@/lib/supabase')
       .then(({ getSupabase }) => {
         if (cancelled) return;
 
         const supabase = getSupabase();
         const channel = supabase
-          .channel('schema-db-changes') // 頻道名稱可以自訂
+          .channel('schema-db-changes')
           .on(
             'postgres_changes',
             {
-              event: 'INSERT', // 我們只監聽「新增」動作
+              event: 'INSERT',
               schema: 'public',
               table: 'posts',
             },
@@ -563,7 +596,6 @@ export default function FeedClient({
         console.error('Error initializing realtime subscription:', error);
       });
 
-    // 3. 當組件卸載時，取消訂閱以節省資源
     return () => {
       cancelled = true;
       cleanupSubscription?.();
@@ -578,30 +610,137 @@ export default function FeedClient({
     initialQuotesLoaded,
   ]);
 
-  const selectedCategoryName = selectedCategory === 'all'
-    ? ''
-    : categories.find((category) => category.id === selectedCategory)?.name ?? '';
+  const feedTitle = feedView === 'archive'
+    ? '歷史新聞詳情'
+    : selectedCategorySlug === 'ai-trends'
+      ? 'AI 趨勢'
+      : '今日新聞';
+
+  const renderSidebarContent = () => (
+    <div className="space-y-4">
+      <nav aria-label="主要分頁" className="space-y-1">
+        <button
+          type="button"
+          aria-pressed={mainTab === 'news' && feedView === 'today'}
+          onClick={handleGoToday}
+          className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+            mainTab === 'news' && feedView === 'today'
+              ? 'bg-accent-fill text-on-accent'
+              : 'text-ink hover:bg-elevated'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2">
+            <Newspaper size={14} aria-hidden="true" />
+            <span>今日新聞</span>
+          </span>
+          <span
+            className={`rounded px-1.5 py-0.5 text-[10px] tabular-nums ${
+              mainTab === 'news' && feedView === 'today'
+                ? 'bg-black/15 text-on-accent'
+                : 'bg-elevated text-muted'
+            }`}
+          >
+            {todayNewsCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={mainTab === 'x'}
+          onClick={() => {
+            publishAudioBus({ type: 'cue', id: 'tab' });
+            setMainTab('x');
+            setMobileSidebarOpen(false);
+          }}
+          className={`flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+            mainTab === 'x'
+              ? 'bg-accent-fill text-on-accent'
+              : 'text-ink hover:bg-elevated'
+          }`}
+        >
+          <Flame size={14} aria-hidden="true" />
+          <span>即時 X</span>
+        </button>
+      </nav>
+
+      {categories.length > 0 && (
+        <section aria-label="分類快速篩選" className="space-y-1.5 border-t border-line/25 pt-3.5">
+          <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
+            分類篩選
+          </p>
+          <div className="space-y-0.5">
+            <button
+              type="button"
+              aria-pressed={mainTab === 'news' && selectedCategory === 'all'}
+              onClick={() => handleSelectCategory('all')}
+              className={`flex min-h-[34px] w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                mainTab === 'news' && selectedCategory === 'all'
+                  ? 'bg-elevated font-semibold text-accent'
+                  : 'text-muted hover:bg-elevated/60 hover:text-ink'
+              }`}
+            >
+              <Hash size={12} aria-hidden="true" />
+              <span>全部分類</span>
+            </button>
+            {categories.map((category) => {
+              const active = mainTab === 'news' && selectedCategory === category.id;
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleSelectCategory(category.id)}
+                  className={`flex min-h-[34px] w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                    active
+                      ? 'bg-elevated font-semibold text-accent'
+                      : 'text-muted hover:bg-elevated/60 hover:text-ink'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: category.color_code }}
+                  />
+                  <span className="truncate">{category.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {archiveGroups.length > 0 && (
+        <div className="border-t border-line/25 pt-3.5">
+          <NewsArchiveSidebar
+            embedded
+            groups={archiveGroups}
+            collapsedDates={collapsedArchiveDates}
+            selectedPostId={archivePostId}
+            onToggleDate={handleToggleArchiveDate}
+            onSelectPost={handleSelectArchivePost}
+          />
+        </div>
+      )}
+    </div>
+  );
 
   const renderPostCards = () => {
     if (mainPosts.length === 0) {
       return (
-        <div className="py-20 text-center text-muted">
-          {feedView !== 'archive' && (
-            <EmptyStateArt categoryName={selectedCategoryName} />
-          )}
+        <div className="rounded-xl border border-line/30 bg-surface px-4 py-12 text-center text-sm text-muted">
           <p>
             {feedView === 'archive'
               ? '找不到這則歷史新聞，請從左側重新選擇。'
               : selectedCategorySlug === 'ai-trends'
                 ? 'AI 趨勢目前沒有符合條件的文章。'
-                : '今天還沒有符合條件的新聞，請換個關鍵字或分類，或稍後再回來看看。'}
+                : '今天還沒有符合條件的新聞，請換個關鍵字或分類，或從左側瀏覽歷史新聞。'}
           </p>
         </div>
       );
     }
 
     return (
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {mainPosts.map((post) => {
           const comments = commentsByPost[post.id] ?? [];
           const commentCount = commentsByPost[post.id]?.length
@@ -630,56 +769,62 @@ export default function FeedClient({
               renderMarkdown={post.category_slug === 'ai-trends'}
               onToggle={() => handleTogglePost(post.id)}
             >
-              {isExpanded ? <div className="space-y-4">
-                <CommentForm
-                  postId={post.id}
-                  onSubmit={(input) => handleSubmitComment(post, input)}
-                />
-
+              {isExpanded ? (
                 <div className="space-y-3">
-                  {commentLoadingByPost[post.id] ? (
-                    <p role="status" aria-live="polite" className="text-sm text-muted">讀取留言中...</p>
-                  ) : commentErrors[post.id] ? (
-                    <p role="alert" className="text-sm text-up">{commentErrors[post.id]}</p>
-                  ) : comments.length > 0 ? (
-                    comments.map((comment) => (
-                      <article
-                        key={comment.id}
-                        className="rounded-xl border border-line bg-elevated p-4"
+                  <CommentForm
+                    postId={post.id}
+                    onSubmit={(input) => handleSubmitComment(post, input)}
+                  />
+
+                  <div className="space-y-2.5">
+                    {commentLoadingByPost[post.id] ? (
+                      <p role="status" aria-live="polite" className="text-xs text-muted">
+                        讀取留言中...
+                      </p>
+                    ) : commentErrors[post.id] ? (
+                      <p role="alert" className="text-xs text-up">
+                        {commentErrors[post.id]}
+                      </p>
+                    ) : comments.length > 0 ? (
+                      comments.map((comment) => (
+                        <article
+                          key={comment.id}
+                          className="rounded-lg border border-line/35 bg-elevated p-3"
+                        >
+                          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-ink">
+                              {comment.author_name}
+                            </p>
+                            <time dateTime={comment.created_at} className="text-[11px] text-muted">
+                              {formatTaipeiDateTime(comment.created_at)}
+                            </time>
+                          </div>
+                          <p className="break-words text-sm leading-6 text-ink">{comment.body}</p>
+                          <div className="mt-2.5 rounded-lg border border-line/30 bg-surface p-2.5">
+                            <p className="mb-1 text-[11px] font-semibold text-accent">Siami AI 回覆</p>
+                            <p className="whitespace-pre-line break-words text-sm leading-6 text-ink">
+                              {comment.ai_reply}
+                            </p>
+                          </div>
+                        </article>
+                      ))
+                    ) : (
+                      <p className="rounded-lg border border-line/30 bg-elevated/60 p-3 text-xs text-muted">
+                        還沒有留言，成為第一個提問的人吧。
+                      </p>
+                    )}
+                    {commentHasMore[post.id] && (
+                      <button
+                        type="button"
+                        onClick={() => void fetchComments(post.id, comments.length)}
+                        className="rounded text-xs font-medium text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       >
-                        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-                          <p className="text-sm font-semibold text-ink">
-                            {comment.author_name}
-                          </p>
-                          <time dateTime={comment.created_at} className="text-xs text-muted">
-                            {formatTaipeiDateTime(comment.created_at)}
-                          </time>
-                        </div>
-                        <p className="break-words text-sm leading-6 text-ink">{comment.body}</p>
-                        <div className="mt-3 rounded-lg border border-line bg-surface p-3">
-                          <p className="mb-1 text-xs font-semibold text-accent">Siami AI 回覆</p>
-                          <p className="whitespace-pre-line break-words text-sm leading-6 text-ink">
-                            {comment.ai_reply}
-                          </p>
-                        </div>
-                      </article>
-                    ))
-                  ) : (
-                    <p className="rounded-xl border border-line bg-elevated p-4 text-sm text-muted">
-                      還沒有留言，成為第一個提問的人吧。
-                    </p>
-                  )}
-                  {commentHasMore[post.id] && (
-                    <button
-                      type="button"
-                      onClick={() => void fetchComments(post.id, comments.length)}
-                      className="rounded text-xs font-medium text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                    >
-                      載入更多留言
-                    </button>
-                  )}
+                        載入更多留言
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div> : null}
+              ) : null}
             </PostCard>
           );
         })}
@@ -688,212 +833,269 @@ export default function FeedClient({
   };
 
   return (
-    <div className="min-h-screen bg-bg py-6 px-4 text-ink sm:py-10 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-bg text-ink">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-accent-fill focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent focus:outline-2 focus:outline-offset-2 focus:outline-accent"
       >
         跳至主要內容
       </a>
-      <div className="mx-auto max-w-6xl">
-        <OfflineNotice />
-        <FeedErrorBoundary>
-        {/* 頁首 */}
-        <header className="mb-6 sm:mb-10">
-          <div className="site-nav mb-6 flex flex-wrap items-center justify-end gap-4">
-            <Link href="/design" className="text-sm font-medium text-accent">
-              設計系統
-            </Link>
-            <ThemeToggle />
-            <AccentControl />
-          </div>
-          <HolidayPrompt />
-          <div className="text-center">
-          <HomeMark />
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-accent sm:tracking-[0.32em]">
-            AI 與人類共處的新聞聚落
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-            <button
-              type="button"
-              onClick={handleGoToday}
-              className="min-h-[44px] rounded-lg px-2 transition hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              aria-label="Siami Feed，回到今日新聞"
-              title="回到今日新聞並更新股價（收盤時僅回到今日新聞）"
-            >
-              Siami Feed
-            </button>
-          </h1>
-          <p className="mt-3 text-sm text-muted">
-            即時資訊推送與 AI 對話牆
-          </p>
-          </div>
-        </header>
 
-        <nav aria-label="主要分頁" className="site-nav mb-8 flex justify-center gap-2">
-          {([
-            ['news', '今日新聞'],
-            ['x', '即時 X'],
-          ] as const).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={mainTab === value}
-              onClick={() => setMainTab(value)}
-              className={`min-h-[44px] rounded-full px-5 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                mainTab === value
-                  ? 'bg-accent-fill text-on-accent'
-                  : 'border border-line bg-surface text-ink hover:border-accent'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-
-        {mainTab === 'x' ? (
-          <main id="main-content">
-            <LiveXFeed />
-          </main>
-        ) : (
-        <>
-        <StockTicker
-          quotes={stockQuotes}
-          loading={stockQuotesLoading}
-          error={stockQuotesError}
-        />
-
-        <div className={archiveGroups.length > 0
-          ? 'lg:grid lg:grid-cols-[minmax(220px,260px)_minmax(0,1fr)] lg:items-start lg:gap-6'
-          : ''}>
-          {archiveGroups.length > 0 ? (
-            <NewsArchiveSidebar
-              groups={archiveGroups}
-              collapsedDates={collapsedArchiveDates}
-              selectedPostId={archivePostId}
-              onToggleDate={handleToggleArchiveDate}
-              onSelectPost={handleSelectArchivePost}
-            />
-          ) : null}
-
-          <main id="main-content" className="min-w-0">
-        <section
-          role="search"
-          aria-label="搜尋與篩選新聞"
-          className="mb-6 rounded-xl border border-line bg-surface p-4 shadow-lg"
-        >
-          <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
-            <label className="sr-only" htmlFor="feed-search">搜尋新聞</label>
-            <input
-              id="feed-search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="搜尋你想看的新聞、議題或關鍵字..."
-              className="min-h-[44px] w-full rounded-xl border border-line bg-elevated px-4 py-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:text-sm"
-            />
-            <label className="sr-only" htmlFor="category-filter">分類</label>
-            <select
-              id="category-filter"
-              value={selectedCategory}
-              onChange={(event) => setSelectedCategory(event.target.value)}
-              className="select-field min-h-[44px] w-full rounded-xl border border-line bg-elevated py-3 pl-4 text-base text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:text-sm"
-            >
-              <option value="all">全部分類</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <p className="mt-3 text-xs text-muted">
-            {selectedCategorySlug === 'ai-trends'
-              ? 'AI 趨勢會列出這個分類的文章，不限今天。點選標題可回到今日新聞並在盤中更新股價。'
-              : '主畫面預設只顯示今日新聞；較早的新聞請從左側依日期瀏覽。點選標題可回到今日並在盤中更新股價。'}
-          </p>
-          {categoriesError && (
-            <p role="status" className="mt-2 text-xs text-muted">
-              分類暫時無法載入，仍可搜尋全部新聞。
-            </p>
-          )}
-        </section>
-
-        <SectionArt
-          selectedCategory={selectedCategory}
-          categoryName={selectedCategoryName}
-        />
-
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-ink">
-            {feedView === 'archive'
-              ? '歷史新聞詳情'
-              : selectedCategorySlug === 'ai-trends'
-                ? 'AI 趨勢'
-                : '今日新聞'}
-          </h2>
-          <ReadingControl />
-          {feedView === 'archive' && (
-            <button
-              type="button"
-              onClick={handleGoToday}
-              className="inline-flex min-h-[44px] items-center rounded-lg px-3 py-2 text-xs font-medium text-accent transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              回到今日新聞
-            </button>
-          )}
-        </div>
-
-        <div className="mb-4">
-          <NarrationPlaylist
-            articles={mainPosts.map((post) => ({
-              id: post.id,
-              title: post.title,
-              summary: post.summary,
-            }))}
-          />
-        </div>
-
-        {/* 內容區 */}
-        {loading ? (
-          <div role="status" aria-live="polite" className="flex items-center justify-center py-10">
-            <StatusSet state="loading" categoryName={selectedCategoryName} />
-            <span className="sr-only">載入新聞中...</span>
-          </div>
-        ) : postsError ? (
-          <div role="alert" className="rounded-xl border border-line bg-elevated p-4 text-sm text-up">
-            <p>{postsError}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setLoading(true);
-                void fetchPosts();
-              }}
-              className="mt-3 rounded text-xs font-semibold text-up underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              再試一次
-            </button>
-          </div>
-        ) : (
-          <>
-            {renderPostCards()}
-            {postsHasMore && (
+      {/* 極簡頂部導覽列 */}
+      <header className="site-nav sticky top-0 z-30 border-b border-line/30 bg-bg/92 backdrop-blur-md">
+        <div className="mx-auto flex h-13 max-w-7xl items-center justify-between gap-3 px-3 sm:px-5 lg:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <h1 className="text-base font-bold tracking-tight text-ink">
               <button
                 type="button"
-                onClick={() => void fetchPosts(queriedCount.current)}
-                disabled={postsLoadingMore}
-                className="mt-4 rounded text-sm font-medium text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+                onClick={handleGoToday}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg pr-1.5 transition hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                aria-label="Siami Feed，回到今日新聞"
+                title="回到今日新聞並在盤中更新股價"
               >
-                {postsLoadingMore ? '載入中...' : '載入更多新聞'}
+                <BrandBadge />
+                <span>Siami Feed</span>
               </button>
-            )}
-          </>
-        )}
-          </main>
+            </h1>
+            <span className="hidden text-xs text-muted sm:inline">
+              台股行情 · 即時新聞 · X 動態
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="開啟介面與朗讀設定"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-line/40 bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <Settings size={14} aria-hidden="true" />
+              <span>設定</span>
+            </button>
+          </div>
         </div>
-        </>
-        )}
+      </header>
+
+      <div className="mx-auto max-w-7xl px-3 py-4 sm:px-5 lg:px-6">
+        <OfflineNotice />
+        <FeedErrorBoundary>
+          {/* 手機版精簡導覽收合條 */}
+          <div className="site-nav mb-3 lg:hidden">
+            <div className="flex items-center gap-1.5 rounded-xl border border-line/35 bg-surface p-1.5">
+              <button
+                type="button"
+                aria-pressed={mainTab === 'news'}
+                onClick={handleGoToday}
+                className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                  mainTab === 'news'
+                    ? 'bg-accent-fill text-on-accent'
+                    : 'text-ink hover:bg-elevated'
+                }`}
+              >
+                今日新聞 ({todayNewsCount})
+              </button>
+              <button
+                type="button"
+                aria-pressed={mainTab === 'x'}
+                onClick={() => {
+                  publishAudioBus({ type: 'cue', id: 'tab' });
+                  setMainTab('x');
+                  setMobileSidebarOpen(false);
+                }}
+                className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                  mainTab === 'x'
+                    ? 'bg-accent-fill text-on-accent'
+                    : 'text-ink hover:bg-elevated'
+                }`}
+              >
+                即時 X
+              </button>
+              <button
+                type="button"
+                aria-expanded={mobileSidebarOpen}
+                aria-controls="mobile-sidebar-panel"
+                onClick={() => setMobileSidebarOpen((open) => !open)}
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-line/40 bg-elevated px-2.5 py-1.5 text-xs font-medium text-ink"
+              >
+                <span>選單</span>
+                {mobileSidebarOpen ? (
+                  <ChevronDown size={14} aria-hidden="true" />
+                ) : (
+                  <ChevronRight size={14} aria-hidden="true" />
+                )}
+              </button>
+            </div>
+
+            {mobileSidebarOpen && (
+              <div
+                id="mobile-sidebar-panel"
+                className="mt-2 rounded-xl border border-line/35 bg-surface p-3"
+              >
+                {renderSidebarContent()}
+              </div>
+            )}
+          </div>
+
+          {/* siami.tw 雙欄架構：左側固定欄 + 右側主內容欄 */}
+          <div className="lg:flex lg:items-start lg:gap-5">
+            <aside
+              aria-label="側邊導覽"
+              className="site-nav hidden lg:sticky lg:top-[68px] lg:block lg:max-h-[calc(100vh-5.5rem)] lg:w-[232px] lg:shrink-0 lg:overflow-y-auto lg:rounded-xl lg:border lg:border-line/35 lg:bg-surface lg:p-3"
+            >
+              {renderSidebarContent()}
+            </aside>
+
+            <main id="main-content" className="min-w-0 flex-1">
+              {mainTab === 'x' ? (
+                <LiveXFeed />
+              ) : (
+                <>
+                  {/* 單排 5 檔股價行情條 */}
+                  <StockTicker
+                    quotes={stockQuotes}
+                    loading={stockQuotesLoading}
+                    error={stockQuotesError}
+                  />
+
+                  {/* 單行搜尋 / 分類 / 連播工具列 */}
+                  <section
+                    role="search"
+                    aria-label="搜尋與篩選新聞"
+                    className="mb-3 rounded-xl border border-line/35 bg-surface p-2.5"
+                  >
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <div className="relative min-w-0 flex-1">
+                        <label className="sr-only" htmlFor="feed-search">搜尋新聞</label>
+                        <Search
+                          size={14}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+                        />
+                        <input
+                          id="feed-search"
+                          value={searchQuery}
+                          onChange={(event) => setSearchQuery(event.target.value)}
+                          placeholder="搜尋新聞、議題或關鍵字..."
+                          className="min-h-[38px] w-full rounded-lg border border-line/45 bg-elevated py-1.5 pl-8 pr-8 text-sm text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
+                        />
+                        {searchQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setSearchQuery('')}
+                            aria-label="清除搜尋關鍵字"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:text-ink"
+                          >
+                            <X size={13} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                        <label className="sr-only" htmlFor="category-filter">分類</label>
+                        <select
+                          id="category-filter"
+                          value={selectedCategory}
+                          onChange={(event) => handleSelectCategory(event.target.value)}
+                          className="select-field min-h-[38px] rounded-lg border border-line/45 bg-elevated py-1.5 pl-3 text-xs text-ink outline-none transition focus:border-accent sm:w-36"
+                        >
+                          <option value="all">全部分類</option>
+                          {categories.map((category) => (
+                            <option key={category.id} value={category.id}>
+                              {category.name}
+                            </option>
+                          ))}
+                        </select>
+
+                        <NarrationPlaylist
+                          articles={mainPosts.map((post) => ({
+                            id: post.id,
+                            title: post.title,
+                            summary: post.summary,
+                          }))}
+                        />
+                      </div>
+                    </div>
+
+                    {categoriesError && (
+                      <p role="status" className="mt-2 text-xs text-muted">
+                        分類暫時無法載入，仍可搜尋全部新聞。
+                      </p>
+                    )}
+                  </section>
+
+                  {/* 列表標題列 */}
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-0.5">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-sm font-semibold text-ink">
+                        {feedTitle}
+                      </h2>
+                      <span className="rounded bg-elevated px-1.5 py-0.5 text-[11px] tabular-nums text-muted">
+                        {mainPosts.length} 則
+                      </span>
+                    </div>
+
+                    {feedView === 'archive' && (
+                      <button
+                        type="button"
+                        onClick={handleGoToday}
+                        className="inline-flex min-h-[34px] items-center rounded-lg px-2.5 py-1 text-xs font-medium text-accent transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      >
+                        回到今日新聞
+                      </button>
+                    )}
+                  </div>
+
+                  {/* 新聞內容列表 */}
+                  {loading ? (
+                    <div role="status" aria-live="polite" className="space-y-2.5 py-2">
+                      {Array.from({ length: 4 }).map((_, index) => (
+                        <div
+                          key={`post-skeleton-${index}`}
+                          aria-hidden="true"
+                          className="h-24 animate-pulse rounded-xl border border-line/30 bg-surface motion-reduce:animate-none"
+                        />
+                      ))}
+                      <span className="sr-only">載入新聞中...</span>
+                    </div>
+                  ) : postsError ? (
+                    <div role="alert" className="rounded-xl border border-line/40 bg-elevated p-4 text-sm text-up">
+                      <p>{postsError}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLoading(true);
+                          void fetchPosts();
+                        }}
+                        className="mt-3 rounded text-xs font-semibold text-up underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      >
+                        再試一次
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      {renderPostCards()}
+                      {postsHasMore && (
+                        <div className="mt-4 flex justify-center">
+                          <button
+                            type="button"
+                            onClick={() => void fetchPosts(queriedCount.current)}
+                            disabled={postsLoadingMore}
+                            className="inline-flex min-h-[40px] items-center rounded-lg border border-line/45 bg-surface px-4 py-2 text-xs font-medium text-accent transition hover:border-accent hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+                          >
+                            {postsLoadingMore ? '載入中...' : '載入更多新聞'}
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </main>
+          </div>
         </FeedErrorBoundary>
       </div>
+
+      <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }

@@ -26,7 +26,7 @@ function subscribe(onStoreChange: () => void) {
 
 export function HolidayPrompt() {
   const dismissed = useSyncExternalStore(subscribe, readDismiss, () => "");
-  const theme = useSyncExternalStore(subscribe, () => readStoredTheme(localStorage), () => "system" as const);
+  const theme = useSyncExternalStore(subscribe, () => readStoredTheme(localStorage), () => "dark" as const);
   const suggestion = holidaySuggestion(new Date());
   if (!suggestion || dismissed === suggestion.id || theme === suggestion.theme) return null;
 
