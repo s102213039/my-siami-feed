@@ -7,7 +7,7 @@ vi.mock('@/lib/market/stockQuotes', () => ({
   fetchStockQuotes: (...args: unknown[]) => fetchStockQuotes(...args),
 }));
 
-const { GET, revalidate } = await import('@/app/api/market-quotes/route');
+const { GET, dynamic } = await import('@/app/api/market-quotes/route');
 
 describe('market quotes route', () => {
   beforeEach(() => {
@@ -15,7 +15,7 @@ describe('market quotes route', () => {
     resetCommentPostLimit();
   });
 
-  it('returns quotes with a shared cache header', async () => {
+  it('returns quotes with a short shared cache header and force-dynamic', async () => {
     fetchStockQuotes.mockResolvedValueOnce([{ symbol: '2330.TW' }]);
 
     const response = await GET(new Request('http://localhost/api/market-quotes', {
@@ -25,9 +25,21 @@ describe('market quotes route', () => {
 
     expect(response.status).toBe(200);
     expect(body.quotes[0]?.symbol).toBe('2330.TW');
-    expect(revalidate).toBe(60);
-    expect(response.headers.get('cache-control')).toContain('s-maxage=60');
-    expect(response.headers.get('cache-control')).toContain('stale-while-revalidate=120');
+    expect(dynamic).toBe('force-dynamic');
+    expect(fetchStockQuotes).toHaveBeenCalledWith(expect.any(Number), { force: false });
+    expect(response.headers.get('cache-control')).toContain('s-maxage=15');
+  });
+
+  it('bypasses cache when refresh=1 is requested', async () => {
+    fetchStockQuotes.mockResolvedValueOnce([{ symbol: '2330.TW' }]);
+
+    const response = await GET(new Request('http://localhost/api/market-quotes?refresh=1', {
+      headers: { 'x-forwarded-for': '203.0.113.10' },
+    }));
+
+    expect(response.status).toBe(200);
+    expect(fetchStockQuotes).toHaveBeenCalledWith(expect.any(Number), { force: true });
+    expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
   it('rejects unexpected query parameters', async () => {

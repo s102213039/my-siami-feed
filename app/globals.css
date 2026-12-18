@@ -21,40 +21,40 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #F7F4EF;
-  --surface: #FFFCF8;
-  --elevated: #EFE8DF;
-  --ink: #1F1712;
-  --muted: #5C5148;
-  --line: #8A7B6E;
-  --accent: #B33B0B;
-  --accent-fill: #FF7447;
-  --on-accent: #110E0C;
-  --up: #B91C1C;
-  --down: #065F46;
-  --shadow-sm-value: 0 1px 2px rgb(31 23 18 / 0.08);
-  --shadow-md-value: 0 4px 10px rgb(31 23 18 / 0.1);
-  --shadow-lg-value: 0 16px 32px rgb(31 23 18 / 0.14);
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%235C5148' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --bg: #F8FAFC;
+  --surface: #FFFFFF;
+  --elevated: #F1F5F9;
+  --ink: #0F172A;
+  --muted: #475569;
+  --line: #CBD5E1;
+  --accent: #1D4ED8;
+  --accent-fill: #2563EB;
+  --on-accent: #FFFFFF;
+  --up: #C81E1E;
+  --down: #047857;
+  --shadow-sm-value: 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-md-value: 0 4px 12px rgb(15 23 42 / 0.08);
+  --shadow-lg-value: 0 16px 32px rgb(15 23 42 / 0.12);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%23475569' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #110E0C;
-  --surface: #1C1814;
-  --elevated: #27211C;
-  --ink: #F6F1EA;
-  --muted: #D0C3B6;
-  --line: #8A7B6E;
-  --accent: #FFB199;
-  --accent-fill: #FF7447;
-  --on-accent: #110E0C;
-  --up: #FCA5A5;
-  --down: #6EE7B7;
+  --bg: #0B0F17;
+  --surface: #121824;
+  --elevated: #1B2333;
+  --ink: #F1F5F9;
+  --muted: #94A3B8;
+  --line: #2B3648;
+  --accent: #60A5FA;
+  --accent-fill: #2563EB;
+  --on-accent: #FFFFFF;
+  --up: #F87171;
+  --down: #34D399;
   --shadow-sm-value: 0 1px 2px rgb(0 0 0 / 0.45);
   --shadow-md-value: 0 6px 16px rgb(0 0 0 / 0.5);
   --shadow-lg-value: 0 18px 40px rgb(0 0 0 / 0.62);
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%23D0C3B6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%2394A3B8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 [data-theme="contrast"] {
@@ -176,21 +176,21 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]):not([data-theme="contrast"]):not([data-theme="aaa"]):not([data-theme="paper"]):not([data-theme="night"]):not([data-theme="christmas"]):not([data-theme="lunar"]) {
     color-scheme: dark;
-    --bg: #110E0C;
-    --surface: #1C1814;
-    --elevated: #27211C;
-    --ink: #F6F1EA;
-    --muted: #D0C3B6;
-    --line: #8A7B6E;
-    --accent: #FFB199;
-    --accent-fill: #FF7447;
-    --on-accent: #110E0C;
-    --up: #FCA5A5;
-    --down: #6EE7B7;
+    --bg: #0B0F17;
+    --surface: #121824;
+    --elevated: #1B2333;
+    --ink: #F1F5F9;
+    --muted: #94A3B8;
+    --line: #2B3648;
+    --accent: #60A5FA;
+    --accent-fill: #2563EB;
+    --on-accent: #FFFFFF;
+    --up: #F87171;
+    --down: #34D399;
     --shadow-sm-value: 0 1px 2px rgb(0 0 0 / 0.45);
     --shadow-md-value: 0 6px 16px rgb(0 0 0 / 0.5);
     --shadow-lg-value: 0 18px 40px rgb(0 0 0 / 0.62);
-    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%23D0C3B6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5,7.5L10,12.5L15,7.5' stroke='%2394A3B8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
 

@@ -53,9 +53,9 @@ export default function XMuteBar({ onChange }: { onChange: (mutes: Mutes) => voi
             value={author}
             onChange={(event) => setAuthor(event.target.value)}
             placeholder="作者"
-            className="w-32 rounded-xl border border-[#332721] bg-[#0d0a09] px-3 py-2 text-sm text-zinc-100 outline-none focus:border-[#ff7447]"
+            className="w-32 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none placeholder:text-muted focus:border-accent"
           />
-          <button type="submit" className="rounded-full border border-[#332721] px-3 py-2 text-xs text-zinc-300">
+          <button type="submit" className="rounded-full border border-line bg-surface px-3 py-2 text-xs text-ink transition hover:border-accent hover:text-accent">
             加入作者
           </button>
         </form>
@@ -72,9 +72,9 @@ export default function XMuteBar({ onChange }: { onChange: (mutes: Mutes) => voi
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             placeholder="關鍵字"
-            className="w-32 rounded-xl border border-[#332721] bg-[#0d0a09] px-3 py-2 text-sm text-zinc-100 outline-none focus:border-[#ff7447]"
+            className="w-32 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none placeholder:text-muted focus:border-accent"
           />
-          <button type="submit" className="rounded-full border border-[#332721] px-3 py-2 text-xs text-zinc-300">
+          <button type="submit" className="rounded-full border border-line bg-surface px-3 py-2 text-xs text-ink transition hover:border-accent hover:text-accent">
             加入關鍵字
           </button>
         </form>
@@ -86,7 +86,7 @@ export default function XMuteBar({ onChange }: { onChange: (mutes: Mutes) => voi
               type="button"
               aria-label={`解除作者 ${item}`}
               onClick={() => setMutes(writeMutes(removeMute(mutes, 'authors', item)))}
-              className="rounded-full bg-[#2b2420] px-3 py-1 text-xs text-[#ffb199]"
+              className="rounded-full bg-elevated px-3 py-1 text-xs text-accent"
             >
               @{item} 解除
             </button>
@@ -98,7 +98,7 @@ export default function XMuteBar({ onChange }: { onChange: (mutes: Mutes) => voi
               type="button"
               aria-label={`解除關鍵字 ${item}`}
               onClick={() => setMutes(writeMutes(removeMute(mutes, 'keywords', item)))}
-              className="rounded-full bg-[#2b2420] px-3 py-1 text-xs text-[#ffb199]"
+              className="rounded-full bg-elevated px-3 py-1 text-xs text-accent"
             >
               {item} 解除
             </button>

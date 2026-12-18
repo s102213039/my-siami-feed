@@ -6,8 +6,8 @@ import { TREND_TOPICS, topicTrend } from '@/lib/x/topicTrend.mjs';
 import { MUTE_EVENT, MUTE_STORAGE_KEY, emptyMutes, isMuted, parseMutes } from '@/lib/x/mute.mjs';
 
 const COLORS = {
-  'ai-latest': '#ff7447',
-  'ai-trending': '#ffb199',
+  'ai-latest': 'var(--accent)',
+  'ai-trending': 'var(--down)',
 };
 
 const LABELS = {
@@ -62,8 +62,8 @@ export default function XTopicTrend() {
 
   return (
     <section className="mb-6" aria-label="走勢">
-      <h2 className="mb-2 text-base font-semibold text-zinc-50">走勢</h2>
-      <p className="mb-3 text-xs text-zinc-500">過去 48 小時，每小時的主題貼文數。</p>
+      <h2 className="mb-1 text-base font-semibold text-ink">走勢</h2>
+      <p className="mb-3 text-xs text-muted">過去 48 小時，每小時的主題貼文數。</p>
       <svg role="img" aria-label="過去 48 小時各主題每小時貼文數" viewBox={`0 0 ${width} ${height + 16}`} className="w-full">
         {TREND_TOPICS.map((topic) => (
           <polyline
@@ -75,10 +75,10 @@ export default function XTopicTrend() {
           />
         ))}
       </svg>
-      <ul className="mt-2 flex gap-4 text-xs text-zinc-400">
+      <ul className="mt-2 flex gap-4 text-xs text-muted">
         {TREND_TOPICS.map((topic) => (
           <li key={topic} className="flex items-center gap-2">
-            <span className="inline-block h-2 w-4" style={{ backgroundColor: COLORS[topic as keyof typeof COLORS] }} />
+            <span className="inline-block h-2 w-4 rounded-sm" style={{ backgroundColor: COLORS[topic as keyof typeof COLORS] }} />
             {LABELS[topic as keyof typeof LABELS]}
           </li>
         ))}

@@ -6,13 +6,14 @@ import { allowRateLimit } from '@/lib/comments/sharedRateLimit';
 import { clientAddress } from '@/lib/http/clientAddress';
 import { fetchStockQuotes } from '@/lib/market/stockQuotes';
 
-// Same payload for every caller. The handler still runs for rate limits;
-// a CDN that honors s-maxage can skip it for 60 seconds.
-export const revalidate = 60;
+// Always execute dynamically on the server; freshness is controlled by
+// fetchStockQuotes and Cache-Control headers.
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   const params = Object.fromEntries(new URL(request.url).searchParams);
-  if (!marketQuoteQuerySchema.safeParse(params).success) {
+  const parsed = marketQuoteQuerySchema.safeParse(params);
+  if (!parsed.success) {
     return apiError('GET /api/market-quotes', 'VALIDATION', 'Invalid query', 400);
   }
 
@@ -23,8 +24,10 @@ export async function GET(request: Request) {
     });
   }
 
+  const force = parsed.data.refresh === '1';
+
   try {
-    const quotes = await fetchStockQuotes();
+    const quotes = await fetchStockQuotes(Date.now(), { force });
 
     return NextResponse.json(
       {
@@ -33,7 +36,9 @@ export async function GET(request: Request) {
       },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+          'Cache-Control': force
+            ? 'no-store'
+            : 'public, max-age=0, s-maxage=15, stale-while-revalidate=15',
         },
       },
     );

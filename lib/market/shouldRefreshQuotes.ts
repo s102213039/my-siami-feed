@@ -29,13 +29,9 @@ export function isTaiwanEquitySessionOpen(now = new Date()): boolean {
 }
 
 export function shouldRefreshStockQuotes(quotes: StockQuote[], now = new Date()): boolean {
-  if (quotes.some((quote) => quote.status === 'regular' || quote.status === 'prepost')) {
+  if (isTaiwanEquitySessionOpen(now)) {
     return true;
   }
 
-  if (quotes.length > 0 && quotes.every((quote) => quote.status === 'closed')) {
-    return false;
-  }
-
-  return isTaiwanEquitySessionOpen(now);
+  return quotes.some((quote) => quote.status === 'regular' || quote.status === 'prepost');
 }

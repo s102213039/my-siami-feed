@@ -33,6 +33,32 @@ function themeBlock(css: string, name: string): Record<string, string> {
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 
+for (const name of ["light", "dark"]) {
+  test(`${name} text pairs meet WCAG AA (4.5:1)`, () => {
+    const tokens = themeBlock(css, name);
+    const pairs: Array<[string, string]> = [
+      ["ink", "bg"],
+      ["ink", "surface"],
+      ["ink", "elevated"],
+      ["muted", "bg"],
+      ["muted", "surface"],
+      ["muted", "elevated"],
+      ["accent", "bg"],
+      ["accent", "surface"],
+      ["accent", "elevated"],
+      ["on-accent", "accent-fill"],
+      ["up", "bg"],
+      ["up", "surface"],
+      ["down", "bg"],
+      ["down", "surface"],
+    ];
+    for (const [fg, bg] of pairs) {
+      const ratio = contrast(tokens[fg] as string, tokens[bg] as string);
+      assert.ok(ratio >= 4.5, `${name} ${fg} on ${bg} is ${ratio.toFixed(2)}`);
+    }
+  });
+}
+
 for (const name of ["contrast", "aaa"]) {
   test(`${name} text pairs are at least 7:1`, () => {
     const tokens = themeBlock(css, name);

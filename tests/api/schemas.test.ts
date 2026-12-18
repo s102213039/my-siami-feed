@@ -20,6 +20,8 @@ describe('API zod schemas', () => {
     expect(cronQuerySchema.parse({ dryRun: null }).dryRun).toBe(false);
     expect(cronQuerySchema.safeParse({ dryRun: 'no' }).success).toBe(false);
     expect(marketQuoteQuerySchema.safeParse({}).success).toBe(true);
+    expect(marketQuoteQuerySchema.safeParse({ refresh: '1' }).success).toBe(true);
+    expect(marketQuoteQuerySchema.safeParse({ refresh: '0' }).success).toBe(false);
     expect(marketQuoteQuerySchema.safeParse({ debug: '1' }).success).toBe(false);
   });
 });

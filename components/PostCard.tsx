@@ -98,6 +98,7 @@ interface PostCardProps {
   showArticleBody?: boolean;
   renderMarkdown?: boolean;
   belowBody?: React.ReactNode;
+  className?: string;
   onToggle: () => void;
   children?: React.ReactNode;
 }
@@ -118,6 +119,7 @@ export default function PostCard({
   showArticleBody = true,
   renderMarkdown = false,
   belowBody,
+  className,
   onToggle,
   children,
 }: PostCardProps) {
@@ -134,7 +136,7 @@ export default function PostCard({
   return (
     <article
       aria-labelledby={headingId}
-      className="group relative break-inside-avoid rounded-xl border border-line/40 bg-surface px-3.5 py-3 transition-colors hover:border-accent/60 hover:bg-elevated/40 sm:px-4 sm:py-3.5"
+      className={`group relative break-inside-avoid rounded-xl border border-line/70 bg-surface px-4 py-3.5 transition-colors hover:border-accent/60 sm:px-5 sm:py-4${className ? ` ${className}` : ''}`}
     >
       <div className="flex items-start gap-3">
         <UpvoteColumn />
@@ -183,14 +185,14 @@ export default function PostCard({
           )}
 
           {showArticleBody && renderMarkdown && bodies.insight && (
-            <div className="mt-2.5 rounded-lg border border-line/40 bg-elevated/70 px-3 py-2.5">
+            <div className="mt-3 border-l-2 border-accent/60 bg-elevated/45 py-2 pl-3.5 pr-3 rounded-r-lg">
               <p className="mb-1.5 text-[11px] font-semibold text-accent">文章整理</p>
               <MarkdownContent source={bodies.insight} />
             </div>
           )}
 
           {showArticleBody && !renderMarkdown && bodies.detail && (
-            <div className="mt-2.5 rounded-lg border border-line/35 bg-elevated/60 px-3 py-2">
+            <div className="mt-3 border-l-2 border-line bg-elevated/40 py-2 pl-3.5 pr-3 rounded-r-lg">
               <p className="reading-body whitespace-pre-line break-words text-ink/90">
                 {bodies.detail}
               </p>
@@ -198,7 +200,7 @@ export default function PostCard({
           )}
 
           {showArticleBody && !renderMarkdown && bodies.insight && (
-            <div className="mt-2 rounded-lg border border-accent/25 bg-elevated/70 px-3 py-2">
+            <div className="mt-2.5 border-l-2 border-accent/60 bg-elevated/50 py-2 pl-3.5 pr-3 rounded-r-lg">
               <p className="mb-1 text-[11px] font-semibold text-accent">AI 整理</p>
               <p className="reading-body whitespace-pre-line break-words text-ink/90">
                 {bodies.insight}

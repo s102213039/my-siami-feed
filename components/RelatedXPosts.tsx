@@ -70,7 +70,7 @@ export default function RelatedXPosts({ title }: { title: string }) {
 
   return (
     <section
-      className="mt-2.5 rounded-lg border border-line/40 bg-elevated/60 px-3 py-2"
+      className="mt-2.5 rounded-r-lg border-l-2 border-accent/60 bg-elevated/45 py-2 pl-3.5 pr-3"
       aria-label="相關 X 討論"
     >
       <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-accent">
@@ -81,7 +81,7 @@ export default function RelatedXPosts({ title }: { title: string }) {
           const href = httpUrl(post.url);
           const who = post.author_name || (post.author_username ? `@${post.author_username}` : '未知作者');
           return (
-            <li key={post.id} className="border-t border-line/25 pt-1.5 first:border-t-0 first:pt-0">
+            <li key={post.id} className="border-t border-line/40 pt-1.5 first:border-t-0 first:pt-0">
               <p className="text-[11px] text-muted">{who}</p>
               {href ? (
                 <a

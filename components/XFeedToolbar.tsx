@@ -5,10 +5,8 @@ import React from 'react';
 type XSort = 'latest' | 'hot';
 type XRange = '24h' | '7d' | 'all';
 
-const selectClass = 'w-full appearance-none rounded-xl border border-[#332721] bg-[#0d0a09] bg-[length:12px_8px] bg-[position:right_18px_center] bg-no-repeat px-4 py-3 pr-10 text-sm text-zinc-100 outline-none focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20';
-const selectStyle = {
-  backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23a1a1aa' d='M1 1l5 5 5-5'/%3E%3C/svg%3E\")",
-};
+const selectClass =
+  'select-field w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20';
 
 export default function XFeedToolbar({
   updatedLabel,
@@ -49,14 +47,14 @@ export default function XFeedToolbar({
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-zinc-50">即時 X</h2>
-          <p className="mt-1 text-xs text-zinc-500">
+          <h2 className="text-lg font-semibold text-ink">即時 X</h2>
+          <p className="mt-1 text-xs text-muted">
             {updatedLabel
               ? `最後更新時間 ${updatedLabel}（台北時間）`
               : '尚無更新時間。外部排程約每 30 分鐘寫入一次。'}
             {live ? ' 即時更新已連線。' : ' 即時更新未連線。'}
           </p>
-          <p className="mt-1 text-xs text-zinc-500">鍵盤：j、k 移動，o 開啟，s 收藏，? 說明</p>
+          <p className="mt-1 text-xs text-muted">鍵盤：j、k 移動，o 開啟，s 收藏，? 說明</p>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="排序">
           {([
@@ -68,10 +66,10 @@ export default function XFeedToolbar({
               type="button"
               aria-pressed={sort === value}
               onClick={() => onSort(value)}
-              className={`rounded-full px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447] ${
+              className={`rounded-full px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 sort === value
-                  ? 'bg-[#ff7447] text-white'
-                  : 'border border-[#332721] bg-[#14100f] text-zinc-300 hover:border-[#ff7447]/50'
+                  ? 'bg-accent-fill text-on-accent'
+                  : 'border border-line bg-surface text-ink hover:border-accent hover:text-accent'
               }`}
             >
               {label}
@@ -80,7 +78,7 @@ export default function XFeedToolbar({
           <button
             type="button"
             onClick={onExport}
-            className="rounded-full border border-[#332721] px-4 py-2 text-sm text-zinc-300 hover:border-[#ff7447]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]"
+            className="rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink transition hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             匯出 Markdown
           </button>
@@ -95,26 +93,28 @@ export default function XFeedToolbar({
             value={query}
             onChange={(event) => onQuery(event.target.value)}
             placeholder="搜尋內文或作者"
-            className="w-full rounded-xl border border-[#332721] bg-[#0d0a09] px-4 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#ff7447] focus:ring-2 focus:ring-[#ff7447]/20"
+            className="w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
-          <label className="mt-2 flex items-center gap-2 text-xs text-zinc-400">
-            <input
-              type="checkbox"
-              checked={followedOnly}
-              onChange={(event) => onFollowedOnly(event.target.checked)}
-              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]"
-            />
-            只看我追蹤的作者
-          </label>
-          <label className="mt-2 flex items-center gap-2 text-xs text-zinc-400">
-            <input
-              type="checkbox"
-              checked={savedOnly}
-              onChange={(event) => onSavedOnly(event.target.checked)}
-              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]"
-            />
-            我的收藏
-          </label>
+          <div className="mt-2 flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-2 text-xs text-muted">
+              <input
+                type="checkbox"
+                checked={followedOnly}
+                onChange={(event) => onFollowedOnly(event.target.checked)}
+                className="accent-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              />
+              只看我追蹤的作者
+            </label>
+            <label className="flex items-center gap-2 text-xs text-muted">
+              <input
+                type="checkbox"
+                checked={savedOnly}
+                onChange={(event) => onSavedOnly(event.target.checked)}
+                className="accent-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              />
+              我的收藏
+            </label>
+          </div>
         </div>
         <div>
           <label className="sr-only" htmlFor="x-topic">主題</label>
@@ -123,7 +123,6 @@ export default function XFeedToolbar({
             value={topic}
             onChange={(event) => onTopic(event.target.value)}
             className={selectClass}
-            style={selectStyle}
           >
             <option value="all">全部主題</option>
             <option value="ai-latest">主題 ai-latest</option>
@@ -137,7 +136,6 @@ export default function XFeedToolbar({
             value={range}
             onChange={(event) => onRange(event.target.value as XRange)}
             className={selectClass}
-            style={selectStyle}
           >
             <option value="all">全部時間</option>
             <option value="24h">24 小時</option>

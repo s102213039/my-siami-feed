@@ -38,8 +38,10 @@ describe('Taiwan session and quote refresh', () => {
     expect(shouldRefreshStockQuotes([quote('prepost')], saturday)).toBe(true);
   });
 
-  it('does not refresh when every quote is closed', () => {
-    expect(shouldRefreshStockQuotes([quote('closed'), quote('closed')], mondayOpen)).toBe(false);
+  it('refreshes during Taiwan cash session even if cached quotes say closed', () => {
+    expect(shouldRefreshStockQuotes([quote('closed'), quote('closed')], mondayOpen)).toBe(true);
+    expect(shouldRefreshStockQuotes([quote('closed'), quote('closed')], mondayClose)).toBe(false);
+    expect(shouldRefreshStockQuotes([quote('closed'), quote('closed')], saturday)).toBe(false);
   });
 
   it('closes the session when the clock parts are incomplete', () => {

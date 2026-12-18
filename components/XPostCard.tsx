@@ -49,7 +49,7 @@ function Avatar({ name, url }: { name: string; url: string | null }) {
   const initial = name.trim().slice(0, 1) || '?';
   if (!url || failed) {
     return (
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#2b2420] text-sm font-semibold text-[#ffb199]">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-elevated text-sm font-semibold text-accent">
         {initial}
       </span>
     );
@@ -68,7 +68,7 @@ function Avatar({ name, url }: { name: string; url: string | null }) {
 
 function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
   return (
-    <span className="inline-flex items-center gap-1 text-xs text-zinc-500" title={label}>
+    <span className="inline-flex items-center gap-1 text-xs text-muted" title={label}>
       {icon}
       <span className="sr-only">{label}</span>
       {formatCount(value)}
@@ -118,17 +118,17 @@ export default function XPostCard({
       tabIndex={active ? 0 : -1}
       aria-current={active ? 'true' : undefined}
       aria-label={`貼文，${name}`}
-      className={`rounded-2xl border bg-[#1b1715] p-5 shadow-[0_18px_60px_rgba(0,0,0,0.24)] outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447] ${
-        active ? 'border-[#ff7447] ring-2 ring-[#ff7447]/40' : 'border-[#2a201c]'
+      className={`rounded-2xl border bg-surface p-5 shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-accent ${
+        active ? 'border-accent ring-2 ring-accent/30' : 'border-line/70'
       }`}
     >
       <div className="flex gap-3">
         <Avatar name={name} url={post.author_avatar_url} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="text-sm font-semibold text-zinc-50">{name}</p>
+            <p className="text-sm font-semibold text-ink">{name}</p>
             {post.author_username && (
-              <p className="text-xs text-zinc-500">@{post.author_username}</p>
+              <p className="text-xs text-muted">@{post.author_username}</p>
             )}
             {post.author_username && onFollow && (
               <button
@@ -136,19 +136,19 @@ export default function XPostCard({
                 aria-pressed={followed}
                 aria-label={followed ? `取消追蹤 ${post.author_username}` : `追蹤 ${post.author_username}`}
                 onClick={() => onFollow(post.author_username || '')}
-                className="rounded text-xs font-medium text-[#ffb199] hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]"
+                className="rounded text-xs font-medium text-accent transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 {followed ? '已追蹤' : '追蹤'}
               </button>
             )}
-            <span className="rounded-full bg-[#2b2420] px-2 py-0.5 text-[10px] font-medium text-[#ffb199]">
+            <span className="rounded-full bg-elevated px-2 py-0.5 text-[10px] font-medium text-accent">
               {topicLabel(post.topic)}
             </span>
-            <time className="text-xs text-zinc-500" dateTime={post.created_at ?? undefined}>
+            <time className="text-xs text-muted" dateTime={post.created_at ?? undefined}>
               {formatTaipeiTime(post.created_at)}
             </time>
           </div>
-          <p className="mt-2 whitespace-pre-line text-sm leading-6 text-zinc-200">{post.text}</p>
+          <p className="mt-2 whitespace-pre-line text-sm leading-6 text-ink/90">{post.text}</p>
           {preview.image && !imageFailed && (
             <a href={preview.image} target="_blank" rel="noopener noreferrer" className="mt-3 block">
               {/* 網址來自貼文內文，不經過圖片代理。 */}
@@ -169,10 +169,10 @@ export default function XPostCard({
                     href={link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block rounded-xl bg-[#120f0e] px-3 py-2"
+                    className="block rounded-xl bg-elevated px-3 py-2 transition hover:bg-elevated/80"
                   >
-                    <span className="block text-xs text-zinc-500">{hostLabel(link)}</span>
-                    <span className="block truncate text-sm text-[#ff7447]">{link}</span>
+                    <span className="block text-xs text-muted">{hostLabel(link)}</span>
+                    <span className="block truncate text-sm text-accent">{link}</span>
                   </a>
                 </li>
               ))}
@@ -186,11 +186,11 @@ export default function XPostCard({
             {post.view_count != null && (
               <Metric icon={<Eye size={13} />} label="瀏覽" value={post.view_count} />
             )}
-            <a href={`/x/${encodeURIComponent(post.id)}`} className="rounded text-xs font-medium text-[#ff7447] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]">
+            <a href={`/x/${encodeURIComponent(post.id)}`} className="rounded text-xs font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
               永久連結
             </a>
             {originalUrl && (
-              <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-[#ff7447] hover:underline">
+              <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
                 原文
                 <ExternalLink size={12} />
               </a>
@@ -201,41 +201,41 @@ export default function XPostCard({
                 aria-pressed={saved}
                 aria-label={saved ? '取消收藏' : '收藏'}
                 onClick={() => onSave(post.id)}
-                className="rounded text-xs font-medium text-[#ffb199] hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]"
+                className="rounded text-xs font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 {saved ? '已收藏' : '收藏'}
               </button>
             )}
-            <button type="button" aria-expanded={expanded} onClick={onToggle} className="rounded text-xs font-medium text-zinc-400 hover:text-[#ff7447] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]">
+            <button type="button" aria-expanded={expanded} onClick={onToggle} className="rounded text-xs font-medium text-muted hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
               {expanded ? '收合留言' : '展開留言'}
             </button>
           </div>
         </div>
       </div>
       {expanded && (
-        <div className="mt-4 space-y-3 border-t border-[#2a201c] pt-4">
+        <div className="mt-4 space-y-3 border-t border-line/60 pt-4">
           {repliesLoading && !replies ? (
-            <p className="text-sm text-zinc-500">讀取留言中...</p>
+            <p className="text-sm text-muted">讀取留言中...</p>
           ) : replies && replies.length > 0 ? (
             replies.map((reply) => {
               const replyName = displayName(reply);
               const replyUrl = safeHttpUrl(reply.url);
               return (
-                <div key={reply.id} className="rounded-xl border border-[#2a201c] bg-[#120f0e] p-4">
+                <div key={reply.id} className="rounded-xl bg-elevated/70 p-4">
                   <div className="flex gap-3">
                     <Avatar name={replyName} url={reply.author_avatar_url} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold text-zinc-100">{replyName}</p>
-                        {reply.author_username && <p className="text-xs text-zinc-500">@{reply.author_username}</p>}
-                        <time className="text-xs text-zinc-600">{formatTaipeiTime(reply.created_at)}</time>
+                        <p className="text-sm font-semibold text-ink">{replyName}</p>
+                        {reply.author_username && <p className="text-xs text-muted">@{reply.author_username}</p>}
+                        <time className="text-xs text-muted">{formatTaipeiTime(reply.created_at)}</time>
                       </div>
-                      <p className="mt-2 whitespace-pre-line text-sm leading-6 text-zinc-300">{reply.text}</p>
+                      <p className="mt-2 whitespace-pre-line text-sm leading-6 text-ink/90">{reply.text}</p>
                       <div className="mt-2 flex flex-wrap items-center gap-3">
                         <Metric icon={<Heart size={12} />} label="喜歡" value={reply.like_count} />
                         <Metric icon={<Repeat2 size={12} />} label="轉貼" value={reply.repost_count} />
                         {replyUrl && (
-                          <a href={replyUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-[#ff7447] hover:underline">
+                          <a href={replyUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
                             原文
                             <ExternalLink size={12} />
                           </a>
@@ -247,7 +247,7 @@ export default function XPostCard({
               );
             })
           ) : (
-            <p className="rounded-xl border border-[#2a201c] bg-[#120f0e] p-4 text-sm text-zinc-500">
+            <p className="rounded-xl bg-elevated/60 p-4 text-sm text-muted">
               這則貼文目前沒有留言。
             </p>
           )}

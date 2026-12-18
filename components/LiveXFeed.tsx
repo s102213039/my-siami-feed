@@ -406,7 +406,7 @@ export default function LiveXFeed() {
       aria-busy={loading}
       tabIndex={0}
       onKeyDown={onFeedKeyDown}
-      className="outline-none focus-visible:ring-2 focus-visible:ring-[#ff7447]/40"
+      className="outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
     >
       <XShortcutHelp onNext={() => moveCursor(1)} onPrev={() => moveCursor(-1)} onOpen={openActive} onSave={() => changeBookmark(activeId || '')} />
       <XFeedToolbar
@@ -428,14 +428,14 @@ export default function LiveXFeed() {
         onRange={setRange}
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <a href="/authors" className="rounded-full border border-[#332721] px-3 py-1 text-xs text-[#ffb199] hover:border-[#ff7447]/50">
+        <a href="/authors" className="rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-accent transition hover:border-accent">
           作者排行
         </a>
         <button
           type="button"
           aria-pressed={category === 'all'}
           onClick={() => setCategory('all')}
-          className={`rounded-full px-3 py-1 text-xs ${category === 'all' ? 'bg-[#ff7447] text-white' : 'bg-[#1b1715] text-zinc-300'}`}
+          className={`rounded-full px-3 py-1 text-xs font-medium transition ${category === 'all' ? 'bg-accent-fill text-on-accent' : 'bg-elevated text-ink hover:text-accent'}`}
         >
           全部分類
         </button>
@@ -445,7 +445,7 @@ export default function LiveXFeed() {
             type="button"
             aria-pressed={category === item.id}
             onClick={() => setCategory(item.id)}
-            className={`rounded-full px-3 py-1 text-xs ${category === item.id ? 'bg-[#ff7447] text-white' : 'bg-[#1b1715] text-zinc-300'}`}
+            className={`rounded-full px-3 py-1 text-xs font-medium transition ${category === item.id ? 'bg-accent-fill text-on-accent' : 'bg-elevated text-ink hover:text-accent'}`}
           >
             {item.label}
           </button>
@@ -454,83 +454,82 @@ export default function LiveXFeed() {
       <XMuteBar onChange={setMutes} />
       <XTopicTrend />
       <XDailyDigest posts={highlights} />
-      <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-6">
-        <XTopicSidebar
-          posts={visiblePosts}
-          activeQuery={query}
-          onPick={(label) => {
-            setQuery(label);
-            setDebouncedQuery(label);
-          }}
-        />
-        <div>
-          <p className="sr-only">{loading ? '讀取貼文中' : ''}</p>
-      {loading ? (
-        <XFeedSkeleton />
-      ) : error && posts.length === 0 ? (
-        <div className="rounded-2xl border border-[#2a201c] bg-[#1b1715] px-6 py-16 text-center text-sm text-zinc-400">
-          {error}
-        </div>
-      ) : posts.length === 0 ? (
-        <div className="rounded-2xl border border-[#2a201c] bg-[#1b1715] px-6 py-16 text-center">
-          <p className="text-sm text-zinc-300">
-            {noFollows
-              ? '尚未追蹤作者。'
-              : noSaves
-                ? '尚未收藏貼文。'
-              : filteredEmpty
-                ? '沒有符合條件的貼文。'
-                : '目前還沒有即時 X 貼文。'}
-          </p>
-          <p className="mt-2 text-xs text-zinc-500">
-            {noFollows
-              ? '在貼文上按追蹤後，再打開這個篩選。'
-              : noSaves
-                ? '先在貼文上按收藏。'
-              : filteredEmpty
-                ? '可以放寬主題、時間或關鍵字。'
-                : '外部排程寫入後，這裡會列出貼文。'}
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {error && <p className="text-xs text-red-400">{error}</p>}
-          {visiblePosts.length === 0 ? (
-            <p className="rounded-2xl border border-[#2a201c] bg-[#1b1715] px-6 py-10 text-center text-sm text-zinc-400">
-              {audiblePosts.length === 0
-                ? '目前的貼文都被靜音規則藏起來了。'
-                : '已載入的貼文裡還沒有這個分類。可以載入更多，或改選全部分類。'}
+      <XTopicSidebar
+        posts={visiblePosts}
+        activeQuery={query}
+        onPick={(label) => {
+          setQuery(label);
+          setDebouncedQuery(label);
+        }}
+      />
+      <div>
+        <p className="sr-only">{loading ? '讀取貼文中' : ''}</p>
+        {loading ? (
+          <XFeedSkeleton />
+        ) : error && posts.length === 0 ? (
+          <div className="rounded-2xl border border-line/70 bg-surface px-6 py-16 text-center text-sm text-muted">
+            {error}
+          </div>
+        ) : posts.length === 0 ? (
+          <div className="rounded-2xl border border-line/70 bg-surface px-6 py-16 text-center">
+            <p className="text-sm text-ink">
+              {noFollows
+                ? '尚未追蹤作者。'
+                : noSaves
+                  ? '尚未收藏貼文。'
+                : filteredEmpty
+                  ? '沒有符合條件的貼文。'
+                  : '目前還沒有即時 X 貼文。'}
             </p>
-          ) : visiblePosts.map((post) => (
-            <XPostCard
-              key={post.id}
-              post={post}
-              replies={repliesByParent[post.id]}
-              expanded={expandedId === post.id}
-              repliesLoading={replyLoadingId === post.id}
-              active={activeId === post.id}
-              followed={isFollowed(followed, post.author_username || '')}
-              saved={isBookmarked(bookmarks, post.id)}
-              onToggle={() => togglePost(post.id)}
-              onFollow={changeFollow}
-              onSave={changeBookmark}
-            />
-          ))}
-          {hasMore && (
-            <div ref={sentinelRef} className="flex justify-center py-2">
-              <button
-                type="button"
-                onClick={() => void loadPage(false)}
-                disabled={loadingMore}
-                className="rounded-full border border-[#332721] px-4 py-2 text-sm text-zinc-300 hover:border-[#ff7447]/50 disabled:opacity-60"
-              >
-                {loadingMore ? '載入中...' : '載入更多'}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-        </div>
+            <p className="mt-2 text-xs text-muted">
+              {noFollows
+                ? '在貼文上按追蹤後，再打開這個篩選。'
+                : noSaves
+                  ? '先在貼文上按收藏。'
+                : filteredEmpty
+                  ? '可以放寬主題、時間或關鍵字。'
+                  : '外部排程寫入後，這裡會列出貼文。'}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start">
+            {error && <p className="text-xs text-up xl:col-span-2">{error}</p>}
+            {visiblePosts.length === 0 ? (
+              <p className="rounded-2xl border border-line/70 bg-surface px-6 py-10 text-center text-sm text-muted xl:col-span-2">
+                {audiblePosts.length === 0
+                  ? '目前的貼文都被靜音規則藏起來了。'
+                  : '已載入的貼文裡還沒有這個分類。可以載入更多，或改選全部分類。'}
+              </p>
+            ) : visiblePosts.map((post) => (
+              <div key={post.id} className={expandedId === post.id ? 'xl:col-span-2' : undefined}>
+                <XPostCard
+                  post={post}
+                  replies={repliesByParent[post.id]}
+                  expanded={expandedId === post.id}
+                  repliesLoading={replyLoadingId === post.id}
+                  active={activeId === post.id}
+                  followed={isFollowed(followed, post.author_username || '')}
+                  saved={isBookmarked(bookmarks, post.id)}
+                  onToggle={() => togglePost(post.id)}
+                  onFollow={changeFollow}
+                  onSave={changeBookmark}
+                />
+              </div>
+            ))}
+            {hasMore && (
+              <div ref={sentinelRef} className="flex justify-center py-2 xl:col-span-2">
+                <button
+                  type="button"
+                  onClick={() => void loadPage(false)}
+                  disabled={loadingMore}
+                  className="rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink transition hover:border-accent hover:text-accent disabled:opacity-60"
+                >
+                  {loadingMore ? '載入中...' : '載入更多'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

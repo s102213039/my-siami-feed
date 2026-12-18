@@ -17,4 +17,6 @@ export const cronQuerySchema = z.object({
   dryRun: query.dryRun === '1',
 }));
 
-export const marketQuoteQuerySchema = z.object({}).strict();
+export const marketQuoteQuerySchema = z.object({
+  refresh: z.enum(['1']).optional(),
+}).strict();
