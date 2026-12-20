@@ -1,12 +1,13 @@
 # My Siami Feed - Cursor 開發規格書
 
-最後更新：2026-05-21
+最後更新：2026-12-20
 
 ## 1. 專案基本資訊與現狀
 
 - 專案名稱：My Siami Feed
 - 線上預覽：https://my-siami-feed.vercel.app/
-- 當前進度：約 40%
+- 當前進度：約 65%（核心 feed、X 分頁、音訊朗讀、行情與新聞 cron、設定抽屜與導覽重構已上 main；待辦以 RWD、分類自動化、AI 品質與營運可觀測性為主）
+- 目前 `main` 最新功能提交：`5796191`（2026-12-18）
 - 專案角色分工：
   - PM / 需求提出：Yanli
   - 開發執行：Cursor Agent
@@ -19,7 +20,7 @@
 - 狀態管理：React hooks（`useState`、`useEffect`、`useMemo`、`useCallback`）
 - 資料庫與即時資料：Supabase Database、Supabase Realtime
 - AI 回覆：Vercel AI SDK + `@ai-sdk/google`，只允許直接呼叫 Google Gemini API，不使用 Vercel AI Gateway、不使用 OpenAI
-- 股價資料：目前已有 Yahoo Finance chart endpoint 作為免費行情資料來源雛形
+- 股價資料：TWSE MIS 即時行情為優先來源，Yahoo Finance chart 為 fallback；首頁 `StockTicker` 依盤勢輪詢更新
 - 部署平台：Vercel production deployment，GitHub main branch push 觸發部署
 
 ### 目前主要檔案
@@ -103,14 +104,16 @@ Cursor Agent 幾乎可以操作專案內程式碼與一般部署流程，但以�
 
 ### 未完成 / 待調整
 
-- [ ] 頁面細節優化：資訊密度、手機版、文章列表視覺層次
+- [ ] 頁面細節優化：手機版 `NewsArchiveSidebar` 抽屜、`StockTicker` 橫向捲動與資訊密度（頂部導覽已取代舊側欄，小螢幕仍需收尾）
 - [x] 展開討論筆數：列表初始狀態應直接顯示實際留言數，而不是打開後才更新
-- [x] 即時股價展示元件
+- [x] 即時股價展示元件（含 TWSE 輪詢與單元測試）
 - [x] 每日上午 08:55（台灣時間）自動抓取台股相關重大新聞
 - [x] 新聞資料來源策略與去重策略
-- [ ] 新聞分類自動化
+- [ ] 新聞分類自動化（建議先做關鍵字規則，避免額外 Gemini 費用）
 - [ ] AI 回覆品質提升：需要更多文章上下文、可引用來源、避免只根據單篇短內容回答
-- [ ] 測試策略：目前尚無正式 test script / e2e test
+- [x] 測試策略：`npm test`（Vitest + 覆蓋率門檻）、`npm run test:e2e`（Playwright）；持續補齊行情與新聞路徑
+- [x] 即時 X 分頁、AI 趨勢文章、Web Audio 朗讀、無障礙 landmarks、SSR 效能調校（2026-12-15～16 合併至 main）
+- [x] 設定抽屜、預設深色主題、內文去重、相關 X 貼文與 UX 色票對齊（2026-12-18）
 
 ### 可以碰的範圍
 
@@ -207,6 +210,30 @@ Cursor Agent 幾乎可以操作專案內程式碼與一般部署流程，但以�
      - 首頁標題下方、搜尋區上方新增五檔股價卡片。
      - 已確認五個 Yahoo symbol 都可讀取，其中萬海為 `2615.TW`、`00403A` 使用 `00403A.TW`。
      - 已驗證本地 API、頁面位置、`npm run lint`、`npm run build`。
+   - 2026-12-18 增補：TWSE MIS 即時行情、盤中輪詢、`shouldRefreshQuotes` 與相關測試；Yahoo 仍為 fallback。
+
+3. `[todo]` 手機版 RWD 收尾
+   - `NewsArchiveSidebar`：小螢幕抽屜手勢、焦點陷阱、與頂部導覽不重疊。
+   - `StockTicker`：五檔卡片在窄螢幕可橫向捲動或收合，避免裁切。
+   - 驗收：`npm run test:e2e` 或手動 375px 寬度抽查。
+
+4. `[todo]` 新聞關鍵字分類（零 API 成本）
+   - 在寫入 `posts` 前或 cron 後處理，依標題/摘要關鍵字對應既有 `categories`。
+   - 與 RSS 去重邏輯分離，需單元測試覆蓋邊界（空分類、多關鍵字命中）。
+
+5. `[todo]` Cron 健康與可觀測性
+   - 定期確認 Vercel Cron 日誌與 Supabase `posts` 是否有 08:55 寫入。
+   - 本機／手動觸發：`Authorization: Bearer <CRON_SECRET>` 呼叫 `/api/cron/fetch-news?dryRun=1`（預期 `candidates` > 0；未授權為 401）。
+
+6. `[todo]` AI 留言回覆上下文
+   - 展開討論時帶入貼文全文、`source_url`、相關 X 摘要（若已有）。
+   - 維持「無金鑰則明確 fallback」，禁止假裝已推理。
+
+7. `[todo]` 新聞封存檢索
+   - 封存側欄／頂部導覽下的日期與分類篩選與主 feed 搜尋一致。
+
+8. `[done]` 規格書與進度同步（2026-12-20）
+   - 本文件與 `main` 實際功能對齊；每日 cron 自動化檢視後更新第 4、6 節。
 
 ## 5. 完成定義（Definition of Done）
 
@@ -222,6 +249,31 @@ Cursor Agent 幾乎可以操作專案內程式碼與一般部署流程，但以�
 8. 完成後更新本文件的開發日誌。
 
 ## 6. 開發日誌
+
+### 2026-12-20
+
+- 每日進度檢視：`main` 自 12/18 起無新 commit；12/19 無程式變更（可視為驗收／觀察日）。
+- 更新本規格書進度約 65%、待辦 3～7 與 12/16～18 日誌摘要。
+- **今日建議優先順序**（可各開一小 PR，每項符合第 5 節 DoD）：
+  1. 手機版 RWD（項目 3）— 使用者可見面最大。
+  2. Cron dryRun／生產日誌抽查（項目 5）— 確認每日新聞管線仍活。
+  3. 關鍵字新聞分類（項目 4）— 不依賴 Gemini。
+  4. AI 回覆上下文（項目 6）— 需確認 `GOOGLE_GENERATIVE_AI_API_KEY` 仍有效。
+  5. 封存檢索（項目 7）— 與頂部導覽資訊架構連動。
+
+### 2026-12-19
+
+- `main` 無新提交；線上應仍為 12/18 部署內容。
+- 建議 PM／Agent 手動：打開正式站確認股價輪詢、設定抽屜、頂部導覽；必要時對 production 執行一次授權 dryRun。
+
+### 2026-12-18
+
+- `43b638f`：新增 `SettingsDrawer`、預設深色主題；`lib/posts/dedupeText.ts` 內文去重；行情與 `RelatedXPosts` 調整；新增 `dedupeText` 等單元測試。
+- `5796191`：行情改 TWSE MIS 即時資料並輪詢；`globals.css` 與多處元件 UX 色票對齊；`NewsArchiveSidebar` 與 feed 改為頂部導覽架構；擴充 `stockQuotes`、`market-quotes` route 與對比度／行情測試。
+
+### 2026-12-16
+
+- 合併多支 PR 至 `main`：SSR 快取與 bundle 效能、AI 趨勢 seed、X AI digest、無障礙 landmarks／對比、站點 audit 打磨、Web Audio 朗讀與播放清單。
 
 ### 2026-12-15
 
