@@ -192,7 +192,7 @@ export async function loadInitialFeedData(options?: {
   }
 
   const postsHasMore = initialDataLoaded
-    ? morePostsRemain(0, posts.length, postsResult.count ?? null)
+    ? morePostsRemain(0, rawPosts.length, postsResult.count ?? null)
     : false;
 
   const initialCategoriesLoaded = !categoriesResult.error && Array.isArray(categoriesResult.data);

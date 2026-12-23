@@ -25,6 +25,10 @@ export function formatPostRow(value: unknown): Post | undefined {
     return undefined;
   }
 
+  if (Number.isNaN(Date.parse(row.created_at))) {
+    return undefined;
+  }
+
   if (row.type !== 'news' && row.type !== 'message') return undefined;
 
   const category = readCategory(row.categories);

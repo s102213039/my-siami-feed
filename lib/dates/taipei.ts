@@ -10,8 +10,15 @@ const monthDayFormatter = new Intl.DateTimeFormat('zh-TW', {
   day: 'numeric',
 });
 
+function asValidDate(iso: string | Date): Date | null {
+  const date = typeof iso === 'string' ? new Date(iso) : iso;
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function getTaipeiDateKey(iso: string | Date): string {
-  return dateKeyFormatter.format(typeof iso === 'string' ? new Date(iso) : iso);
+  const date = asValidDate(iso);
+  if (!date) return '';
+  return dateKeyFormatter.format(date);
 }
 
 export function getTodayTaipeiDateKey(): string {
@@ -20,6 +27,7 @@ export function getTodayTaipeiDateKey(): string {
 
 export function formatTaipeiMonthDay(dateKey: string): string {
   const date = new Date(`${dateKey}T12:00:00+08:00`);
+  if (Number.isNaN(date.getTime())) return dateKey;
   return monthDayFormatter.format(date);
 }
 

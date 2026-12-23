@@ -125,19 +125,13 @@ function StockTicker({ quotes, loading, refreshing, error, onRefresh }: StockTic
             const cardTitle = getCardTitle(quote);
             const statusLabel = getStatusLabel(quote.status);
             const isRegular = quote.status === 'regular';
+            const windowHint = sourceUrl ? '（另開新視窗）' : '';
             const ariaLabel = quote.error
-              ? `${cardTitle}（${quote.symbol}），${statusLabel}，讀取失敗，稍後重試（另開新視窗）`
-              : `${cardTitle}（${quote.symbol}），${statusLabel}，價格 ${formatNumber(quote.price)}，漲跌 ${changePrefix}${formatNumber(quote.change)}，幅度 ${changePrefix}${formatNumber(quote.changePercent)}%（另開新視窗）`;
-
-            return (
-              <a
-                key={quote.symbol}
-                href={sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={ariaLabel}
-                className="flex min-h-[68px] min-w-0 flex-col justify-between rounded-xl border border-line/70 bg-surface px-3.5 py-2.5 transition hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              >
+              ? `${cardTitle}（${quote.symbol}），${statusLabel}，讀取失敗，稍後重試${windowHint}`
+              : `${cardTitle}（${quote.symbol}），${statusLabel}，價格 ${formatNumber(quote.price)}，漲跌 ${changePrefix}${formatNumber(quote.change)}，幅度 ${changePrefix}${formatNumber(quote.changePercent)}%${windowHint}`;
+            const cardClass = 'flex min-h-[68px] min-w-0 flex-col justify-between rounded-xl border border-line/70 bg-surface px-3.5 py-2.5 transition hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+            const cardBody = (
+              <>
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="truncate text-xs font-semibold text-ink">
                     {cardTitle}
@@ -167,6 +161,27 @@ function StockTicker({ quotes, loading, refreshing, error, onRefresh }: StockTic
                     </p>
                   </div>
                 )}
+              </>
+            );
+
+            if (!sourceUrl) {
+              return (
+                <div key={quote.symbol} aria-label={ariaLabel} className={cardClass}>
+                  {cardBody}
+                </div>
+              );
+            }
+
+            return (
+              <a
+                key={quote.symbol}
+                href={sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={ariaLabel}
+                className={cardClass}
+              >
+                {cardBody}
               </a>
             );
           })

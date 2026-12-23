@@ -29,6 +29,7 @@ export default function XTopicTrend() {
   const [mutes, setMutes] = useState<{ authors: string[]; keywords: string[] }>(emptyMutes());
 
   useEffect(() => {
+    let cancelled = false;
     const timer = window.setTimeout(() => {
       const supabase = getSupabase();
       const since = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
@@ -39,10 +40,13 @@ export default function XTopicTrend() {
         .gte('created_at', since)
         .limit(1000)
         .then(({ data }) => {
-          setPosts(data ?? []);
+          if (!cancelled) setPosts(data ?? []);
         });
     }, 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {

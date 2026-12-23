@@ -25,6 +25,13 @@ describe('Taipei dates', () => {
     expect(formatTaipeiDateTime('not-a-date')).toBe('not-a-date');
   });
 
+  it('does not throw when the Taipei date key input is invalid', () => {
+    expect(getTaipeiDateKey('not-a-date')).toBe('');
+    expect(getTaipeiDateKey('')).toBe('');
+    expect(getTaipeiDateKey(new Date('nope'))).toBe('');
+    expect(formatTaipeiMonthDay('bad')).toBe('bad');
+  });
+
   it('formats a valid timestamp in Taipei time', () => {
     expect(formatTaipeiDate('2026-12-14T16:30:00Z')).toMatch(/2026/);
     expect(formatTaipeiDate('2026-12-14T16:30:00Z')).toMatch(/15/);

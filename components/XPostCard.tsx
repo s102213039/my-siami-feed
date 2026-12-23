@@ -47,7 +47,8 @@ function displayName(post: XPost) {
 function Avatar({ name, url }: { name: string; url: string | null }) {
   const [failed, setFailed] = useState(false);
   const initial = name.trim().slice(0, 1) || '?';
-  if (!url || failed) {
+  const imageUrl = safeHttpUrl(url);
+  if (!imageUrl || failed) {
     return (
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-elevated text-sm font-semibold text-accent">
         {initial}
@@ -58,7 +59,7 @@ function Avatar({ name, url }: { name: string; url: string | null }) {
     // 頭像網址來自外部貼文，網域不固定，不走 Next 圖片最佳化。
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={url}
+      src={imageUrl}
       alt=""
       className="h-10 w-10 shrink-0 rounded-full object-cover"
       onError={() => setFailed(true)}

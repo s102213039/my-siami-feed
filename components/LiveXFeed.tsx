@@ -1,5 +1,6 @@
 'use client';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase';
 import type { XPost } from '@/lib/types';
 import XDailyDigest from '@/components/XDailyDigest';
@@ -50,6 +51,7 @@ function formatTaipeiTime(value: string | null) {
   });
 }
 export default function LiveXFeed() {
+  const router = useRouter();
   const [sort, setSort] = useState<XSort>('latest');
   const [topic, setTopic] = useState('all');
   const [range, setRange] = useState<XRange>('all');
@@ -84,6 +86,7 @@ export default function LiveXFeed() {
   const hasMoreRef = useRef(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const shareReady = useRef(false);
+  const replyRequestRef = useRef(0);
   useEffect(() => {
     filtersRef.current = { topic, range, query: debouncedQuery, sort };
     followRef.current = { enabled: followedOnly, names: followed };
@@ -121,6 +124,7 @@ export default function LiveXFeed() {
     return () => window.clearTimeout(timer);
   }, [query]);
   useEffect(() => {
+    let cancelled = false;
     const timer = window.setTimeout(() => {
       const supabase = getSupabase();
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -132,11 +136,14 @@ export default function LiveXFeed() {
         .order('hot_score', { ascending: false, nullsFirst: false })
         .limit(30)
         .then(({ data, error: queryError }) => {
-          if (queryError || !data) return;
+          if (cancelled || queryError || !data) return;
           setHighlights(selectDailyHighlights((data as Record<string, unknown>[]).map(mapDbPost)));
         });
     }, 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, []);
   const loadPage = useCallback(async (replace: boolean) => {
     if (!replace && (busyRef.current || !hasMoreRef.current)) return;
@@ -295,6 +302,7 @@ export default function LiveXFeed() {
     return () => observer.disconnect();
   }, [hasMore, loadPage, loading, posts.length]);
   const loadReplies = useCallback(async (postId: string) => {
+    const requestId = ++replyRequestRef.current;
     setReplyLoadingId(postId);
     try {
       const supabase = getSupabase();
@@ -306,15 +314,17 @@ export default function LiveXFeed() {
         .order('created_at', { ascending: true })
         .limit(50);
       if (queryError) throw queryError;
+      if (requestId !== replyRequestRef.current) return;
       setRepliesByParent((current) => ({
         ...current,
         [postId]: ((data ?? []) as Record<string, unknown>[]).map(mapDbPost),
       }));
     } catch (caught) {
+      if (requestId !== replyRequestRef.current) return;
       console.error('Error fetching x post replies:', caught);
       setRepliesByParent((current) => ({ ...current, [postId]: [] }));
     } finally {
-      setReplyLoadingId(null);
+      if (requestId === replyRequestRef.current) setReplyLoadingId(null);
     }
   }, []);
   const updatedLabel = useMemo(
@@ -377,8 +387,8 @@ export default function LiveXFeed() {
   }, [activeId, visiblePosts]);
   const openActive = useCallback(() => {
     if (!activeId) return;
-    window.location.assign(`/x/${encodeURIComponent(activeId)}`);
-  }, [activeId]);
+    router.push(`/x/${encodeURIComponent(activeId)}`);
+  }, [activeId, router]);
   const onFeedKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     const target = event.target as HTMLElement;
     const inControl = Boolean(target.closest('input, textarea, select, button, a'));
