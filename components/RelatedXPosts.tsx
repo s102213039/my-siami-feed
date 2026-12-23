@@ -24,6 +24,37 @@ function httpUrl(value: string | null) {
   }
 }
 
+const relatedCache = new Map<string, RelatedPost[]>();
+const relatedInflight = new Map<string, Promise<RelatedPost[]>>();
+
+async function loadRelatedPosts(title: string, keywords: string[]) {
+  const cached = relatedCache.get(title);
+  if (cached) return cached;
+
+  const pending = relatedInflight.get(title);
+  if (pending) return pending;
+
+  const request = (async () => {
+    const { getSupabase } = await import('@/lib/supabase');
+    const supabase = getSupabase();
+    const { data } = await supabase
+      .from('x_posts')
+      .select('id, text, url, created_at, author_name, author_username, kind')
+      .eq('kind', 'post')
+      .or(relatedOrFilter(keywords))
+      .order('created_at', { ascending: false })
+      .limit(30);
+    const posts = pickRelatedPosts(Array.isArray(data) ? data : [], title, 5) as RelatedPost[];
+    relatedCache.set(title, posts);
+    return posts;
+  })().finally(() => {
+    relatedInflight.delete(title);
+  });
+
+  relatedInflight.set(title, request);
+  return request;
+}
+
 export default function RelatedXPosts({ title }: { title: string }) {
   const keywords = useMemo(() => titleKeywords(title), [title]);
   const [posts, setPosts] = useState<RelatedPost[]>([]);
@@ -39,26 +70,14 @@ export default function RelatedXPosts({ title }: { title: string }) {
         window.clearTimeout(timer);
       };
     }
-    const filter = relatedOrFilter(keywords);
     const timer = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const { getSupabase } = await import('@/lib/supabase');
-          const supabase = getSupabase();
-          const { data } = await supabase
-            .from('x_posts')
-            .select('id, text, url, created_at, author_name, author_username, kind')
-            .eq('kind', 'post')
-            .or(filter)
-            .order('created_at', { ascending: false })
-            .limit(30);
-          if (!cancelled) {
-            setPosts(pickRelatedPosts(Array.isArray(data) ? data : [], title, 5) as RelatedPost[]);
-          }
-        } catch {
+      void loadRelatedPosts(title, keywords)
+        .then((next) => {
+          if (!cancelled) setPosts(next);
+        })
+        .catch(() => {
           // 忽略靜態預覽或離線情境的載入失敗
-        }
-      })();
+        });
     }, 0);
     return () => {
       cancelled = true;
