@@ -126,11 +126,11 @@ test('首頁、分類、文章與留言都使用 mock 資料', async ({ page }) 
   await expect(page.getByRole('button', { name: '台積電法說重點' })).toBeVisible();
   await expect(page.getByRole('button', { name: '航運運價回升' })).toBeVisible();
 
-  await page.getByLabel('分類').selectOption(shippingId);
+  await page.getByRole('combobox', { name: '分類', exact: true }).selectOption(shippingId);
   await expect(page.getByRole('button', { name: '航運運價回升' })).toBeVisible();
   await expect(page.getByRole('button', { name: '台積電法說重點' })).toHaveCount(0);
 
-  await page.getByLabel('分類').selectOption('all');
+  await page.getByRole('combobox', { name: '分類', exact: true }).selectOption('all');
   await page.getByRole('button', { name: '台積電法說重點' }).click();
   await expect(page.getByText('法說會提到資本支出。')).toBeVisible();
 

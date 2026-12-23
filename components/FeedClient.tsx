@@ -775,10 +775,11 @@ export default function FeedClient({
                 type="button"
                 onClick={handleGoToday}
                 className="inline-flex min-h-[38px] items-center gap-2 rounded-lg pr-1.5 transition hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                aria-label="Siami Feed，回到今日新聞"
+                aria-label="SF Siami Feed，回到今日新聞"
                 title="回到今日新聞並在盤中更新股價"
               >
                 <BrandBadge />
+                {' '}
                 <span>Siami Feed</span>
               </button>
             </h1>
@@ -879,7 +880,7 @@ export default function FeedClient({
                   className="mb-5 space-y-2.5 border-b border-line/60 pb-4"
                 >
                   {categories.length > 0 && (
-                    <div aria-label="分類快速篩選" className="flex flex-wrap items-center gap-1.5">
+                    <div role="group" aria-label="分類快速篩選" className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         aria-pressed={selectedCategory === 'all'}
