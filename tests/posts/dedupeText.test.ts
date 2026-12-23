@@ -4,6 +4,7 @@ import {
   isDuplicateText,
   resolveCardBodies,
   stripPlaceholder,
+  stripSourceSuffix,
 } from '@/lib/posts/dedupeText';
 
 describe('dedupeText', () => {
@@ -64,6 +65,26 @@ describe('dedupeText', () => {
     expect(extractSourceLabel('https://news.cnyes.com/news/id/123')).toBe('鉅亨網');
     expect(extractSourceLabel('https://money.udn.com/money/story/123')).toBe('經濟日報');
     expect(extractSourceLabel('https://example.com/post')).toBe('example.com');
+    expect(extractSourceLabel('https://finance.ettoday.net/news/1')).toBe('ETtoday 財經');
+    expect(extractSourceLabel('not-a-url')).toBeNull();
     expect(extractSourceLabel(undefined)).toBeNull();
   });
+
+  it('strips a trailing source suffix and keeps markdown insight', () => {
+    expect(stripPlaceholder(undefined)).toBe('');
+    expect(stripSourceSuffix('短標題 - 經濟日報')).toBe('短標題 - 經濟日報');
+    expect(stripSourceSuffix('台積電法說會報喜 資本支出上調 - 經濟日報')).toBe('台積電法說會報喜 資本支出上調');
+    expect(isDuplicateText('', ['台積電'])).toBe(true);
+    expect(isDuplicateText('先進製程擴產進度說明', [undefined, ''])).toBe(false);
+
+    const markdown = resolveCardBodies({
+      title: 'Qwen4 開放權重',
+      summary: '模型卡更新',
+      content: '## 重點\n權重已公開。',
+      renderMarkdown: true,
+    });
+    expect(markdown.detail).toBe('');
+    expect(markdown.insight).toContain('權重已公開');
+  });
 });
+
