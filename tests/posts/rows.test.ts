@@ -26,6 +26,12 @@ describe('row guards', () => {
   it('drops rows that are not posts', () => {
     expect(formatPostRow({ id: 'p1', title: '缺欄位' })).toBeUndefined();
     expect(formatPostRow(null)).toBeUndefined();
+    expect(formatPostRow({
+      id: 'p1',
+      title: '壞時間',
+      type: 'news',
+      created_at: 'not-a-date',
+    })).toBeUndefined();
   });
 
   it('uses the uncategorized fallback', () => {

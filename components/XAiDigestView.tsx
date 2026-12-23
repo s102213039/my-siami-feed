@@ -16,6 +16,7 @@ import {
   Repeat2,
 } from 'lucide-react';
 import type { DigestWindowMode, RankedXPost, XAiDigestResult } from '@/lib/x-ai-digest/types';
+import { safeHttpUrl } from '@/lib/url/safeHttpUrl';
 
 interface XAiDigestViewProps {
   result: XAiDigestResult;
@@ -465,6 +466,7 @@ export default function XAiDigestView({
                       {group.posts.map((post, index) => {
                         const author = renderAuthorLabel(post);
                         const rankLabel = String(index + 1).padStart(2, '0');
+                        const originalUrl = safeHttpUrl(post.url);
 
                         return (
                           <article
@@ -545,9 +547,9 @@ export default function XAiDigestView({
                                 )}
                               </div>
 
-                              {post.url && (
+                              {originalUrl && (
                                 <a
-                                  href={post.url}
+                                  href={originalUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 font-medium text-[#ff7447] hover:underline"

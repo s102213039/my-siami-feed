@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
+import { safeHttpUrl } from '@/lib/url/safeHttpUrl';
 
 const COLUMNS = 'id, author_username, author_name, text, url, created_at, like_count, repost_count, reply_count';
 
@@ -53,7 +54,11 @@ export default async function XPostPage({ params }: PageProps) {
   if (!post) notFound();
 
   const name = post.author_name || post.author_username || '未知作者';
-  const when = post.created_at ? new Date(post.created_at).toLocaleString('zh-Hant-TW') : '';
+  const createdAt = post.created_at ? new Date(post.created_at) : null;
+  const when = createdAt && !Number.isNaN(createdAt.getTime())
+    ? createdAt.toLocaleString('zh-Hant-TW')
+    : '';
+  const originalUrl = safeHttpUrl(post.url);
 
   return (
     <main className="min-h-screen bg-[#080604] px-4 py-10 text-zinc-100">
@@ -68,8 +73,8 @@ export default async function XPostPage({ params }: PageProps) {
         <p className="mt-6 text-sm text-zinc-400">
           喜歡 {post.like_count ?? 0} · 轉貼 {post.repost_count ?? 0} · 回覆 {post.reply_count ?? 0}
         </p>
-        {post.url && (
-          <a href={post.url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm font-medium text-[#ff7447]">
+        {originalUrl && (
+          <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm font-medium text-[#ff7447]">
             原文
           </a>
         )}

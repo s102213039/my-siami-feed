@@ -45,6 +45,7 @@ export default function ListenArticle({ title, summary }: { title: string; summa
 
   useEffect(() => () => {
     if (owned.current !== null && isCurrentSpeech(owned.current)) {
+      window.speechSynthesis?.cancel();
       void loadAudioEngine().then((engine) => engine.setNarrationDuck(false));
     }
   }, []);

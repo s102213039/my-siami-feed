@@ -28,6 +28,7 @@ import {
   isTaiwanEquitySessionOpen,
   shouldRefreshStockQuotes,
 } from '@/lib/market/shouldRefreshQuotes';
+import { displayCommentCount, resolveCommentCount } from '@/lib/comments/paging';
 import { morePostsRemain, postRange, readEmbeddedCommentCount } from '@/lib/posts/paging';
 import { formatCategoryRow, formatPostRow, isComment } from '@/lib/posts/rows';
 import type { Category, Comment, Post } from '@/lib/types';
@@ -146,15 +147,25 @@ export default function FeedClient({
   const [postsLoadingMore, setPostsLoadingMore] = useState(false);
   const queriedCount = useRef(initialPosts.length);
   const stockQuotesRef = useRef(stockQuotes);
+  const commentsByPostRef = useRef(commentsByPost);
+  const commentRequestRef = useRef<Record<string, number>>({});
+  const quoteRequestRef = useRef(0);
+  const quoteInFlightRef = useRef(false);
+  const postsRequestRef = useRef(0);
 
   useEffect(() => {
     stockQuotesRef.current = stockQuotes;
   }, [stockQuotes]);
 
+  useEffect(() => {
+    commentsByPostRef.current = commentsByPost;
+  }, [commentsByPost]);
+
   useSyncStoredAccent();
   useMarketAudioCues(stockQuotes);
 
   const fetchPosts = useCallback(async (offset = 0) => {
+    const requestId = ++postsRequestRef.current;
     if (offset > 0) setPostsLoadingMore(true);
 
     const { from, to } = postRange(offset);
@@ -169,6 +180,7 @@ export default function FeedClient({
         .range(from, to);
 
       if (error) throw error;
+      if (requestId !== postsRequestRef.current) return;
 
       const rows = data ?? [];
       const formattedData = rows.flatMap((row) => {
@@ -189,14 +201,17 @@ export default function FeedClient({
       setCommentCountsByPost((current) => (
         offset === 0 ? counts : { ...current, ...counts }
       ));
-      setPostsHasMore(morePostsRemain(offset, formattedData.length, count));
-      queriedCount.current = offset + formattedData.length;
+      setPostsHasMore(morePostsRemain(offset, rows.length, count));
+      queriedCount.current = offset + rows.length;
     } catch (error) {
+      if (requestId !== postsRequestRef.current) return;
       console.error('Error fetching posts:', error);
       if (offset === 0) setPostsError('新聞暫時讀取失敗，請稍後再試。');
     } finally {
-      setLoading(false);
-      setPostsLoadingMore(false);
+      if (requestId === postsRequestRef.current) {
+        setLoading(false);
+        setPostsLoadingMore(false);
+      }
     }
   }, []);
 
@@ -257,6 +272,8 @@ export default function FeedClient({
   }, []);
 
   const fetchStockQuotes = useCallback(async (force = false) => {
+    const requestId = ++quoteRequestRef.current;
+    quoteInFlightRef.current = true;
     setStockQuotesLoading(true);
     setStockQuotesError(undefined);
 
@@ -272,16 +289,24 @@ export default function FeedClient({
         throw new Error(errorText(payload.error, '股價讀取失敗'));
       }
 
+      if (requestId !== quoteRequestRef.current) return;
       setStockQuotes(payload.quotes ?? []);
     } catch (error) {
+      if (requestId !== quoteRequestRef.current) return;
       setStockQuotesError(error instanceof Error ? error.message : '股價讀取失敗');
       publishAudioBus({ type: 'cue', id: 'error' });
     } finally {
-      setStockQuotesLoading(false);
+      if (requestId === quoteRequestRef.current) {
+        quoteInFlightRef.current = false;
+        setStockQuotesLoading(false);
+      }
     }
   }, []);
 
   const fetchComments = useCallback(async (postId: string, offset = 0) => {
+    const requestId = (commentRequestRef.current[postId] ?? 0) + 1;
+    commentRequestRef.current[postId] = requestId;
+
     if (offset === 0) {
       setCommentLoadingByPost((current) => ({ ...current, [postId]: true }));
     }
@@ -300,23 +325,28 @@ export default function FeedClient({
         throw new Error(errorText(payload.error, '留言讀取失敗'));
       }
 
+      if (commentRequestRef.current[postId] !== requestId) return;
+
       const comments = (payload.comments ?? []).filter(isComment);
+      const previous = offset === 0 ? [] : (commentsByPostRef.current[postId] ?? []);
+      const merged = offset === 0
+        ? comments
+        : [...previous, ...comments].filter((comment, index, all) =>
+          all.findIndex((item) => item.id === comment.id) === index
+        );
+
       setCommentErrors((current) => {
         const next = { ...current };
         delete next[postId];
         return next;
       });
       setCommentsByPost((current) => {
-        const merged = offset === 0
-          ? comments
-          : [...(current[postId] ?? []), ...comments].filter((comment, index, all) =>
-            all.findIndex((item) => item.id === comment.id) === index
-          );
-
-        return {
+        const next = {
           ...current,
           [postId]: merged,
         };
+        commentsByPostRef.current = next;
+        return next;
       });
       setCommentHasMore((current) => ({
         ...current,
@@ -324,18 +354,23 @@ export default function FeedClient({
       }));
       setCommentCountsByPost((current) => ({
         ...current,
-        [postId]: offset === 0
-          ? comments.length
-          : (current[postId] ?? 0) + comments.length,
+        [postId]: resolveCommentCount({
+          stored: current[postId],
+          loaded: merged.length,
+          hasMore: Boolean(payload.hasMore),
+        }),
       }));
     } catch (error) {
+      if (commentRequestRef.current[postId] !== requestId) return;
       console.error('Error fetching comments:', error);
       setCommentErrors((current) => ({
         ...current,
         [postId]: '留言暫時讀取失敗，請稍後再試。',
       }));
     } finally {
-      setCommentLoadingByPost((current) => ({ ...current, [postId]: false }));
+      if (commentRequestRef.current[postId] === requestId) {
+        setCommentLoadingByPost((current) => ({ ...current, [postId]: false }));
+      }
     }
   }, []);
 
@@ -497,14 +532,21 @@ export default function FeedClient({
       throw new Error(errorText(payload.error, '留言送出失敗'));
     }
 
-    setCommentsByPost((current) => ({
-      ...current,
-      [post.id]: mergeComments(current[post.id] ?? [], comment),
-    }));
-    setCommentCountsByPost((current) => ({
-      ...current,
-      [post.id]: (current[post.id] ?? commentsByPost[post.id]?.length ?? 0) + 1,
-    }));
+    const alreadyHave = commentsByPostRef.current[post.id]?.some((item) => item.id === comment.id) ?? false;
+    setCommentsByPost((current) => {
+      const next = {
+        ...current,
+        [post.id]: mergeComments(current[post.id] ?? [], comment),
+      };
+      commentsByPostRef.current = next;
+      return next;
+    });
+    if (!alreadyHave) {
+      setCommentCountsByPost((current) => ({
+        ...current,
+        [post.id]: (current[post.id] ?? commentsByPostRef.current[post.id]?.length ?? 0) + 1,
+      }));
+    }
     publishAudioBus({ type: 'cue', id: 'success' });
   };
 
@@ -573,20 +615,27 @@ export default function FeedClient({
               if (!isComment(payload.new)) return;
 
               const comment = payload.new;
+              const alreadyHave = commentsByPostRef.current[comment.post_id]?.some(
+                (item) => item.id === comment.id,
+              ) ?? false;
               setCommentsByPost((current) => {
                 if (!(comment.post_id in current)) {
                   return current;
                 }
 
-                return {
+                const next = {
                   ...current,
                   [comment.post_id]: mergeComments(current[comment.post_id] ?? [], comment),
                 };
+                commentsByPostRef.current = next;
+                return next;
               });
-              setCommentCountsByPost((current) => ({
-                ...current,
-                [comment.post_id]: (current[comment.post_id] ?? 0) + 1,
-              }));
+              if (!alreadyHave) {
+                setCommentCountsByPost((current) => ({
+                  ...current,
+                  [comment.post_id]: (current[comment.post_id] ?? 0) + 1,
+                }));
+              }
             }
           )
           .subscribe();
@@ -616,6 +665,7 @@ export default function FeedClient({
   useEffect(() => {
     const intervalId = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
+      if (quoteInFlightRef.current) return;
       if (shouldRefreshStockQuotes(stockQuotesRef.current)) {
         void fetchStockQuotes(true);
       }
@@ -623,6 +673,7 @@ export default function FeedClient({
 
     const handleVisibilityChange = () => {
       if (document.visibilityState !== 'visible') return;
+      if (quoteInFlightRef.current) return;
       if (shouldRefreshStockQuotes(stockQuotesRef.current)) {
         void fetchStockQuotes(true);
       }
@@ -668,9 +719,10 @@ export default function FeedClient({
       >
         {mainPosts.map((post) => {
           const comments = commentsByPost[post.id] ?? [];
-          const commentCount = commentsByPost[post.id]?.length
-            ?? commentCountsByPost[post.id]
-            ?? 0;
+          const commentCount = displayCommentCount(
+            commentCountsByPost[post.id],
+            commentsByPost[post.id]?.length,
+          );
           const isExpanded = isArchiveView || expandedPostId === post.id;
 
           return (
