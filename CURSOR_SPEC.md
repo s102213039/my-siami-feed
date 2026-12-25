@@ -1,6 +1,6 @@
 # My Siami Feed - Cursor 開發規格書
 
-最後更新：2026-12-24
+最後更新：2026-12-25
 
 ## 1. 專案基本資訊與現狀
 
@@ -234,7 +234,7 @@ Cursor Agent 幾乎可以操作專案內程式碼與一般部署流程，但以�
 
 8. `[doing]` 規格書與進度同步（2026-12-20 起）
    - 本文件與 `main` 實際功能對齊；每日 cron 自動化檢視後更新第 4、6 節。
-   - [PR #103](https://github.com/s102213039/my-siami-feed/pull/103)（12/20～21）與 [PR #104](https://github.com/s102213039/my-siami-feed/pull/104)（12/22～23 草稿）仍待 merge；本日排程分支 `7387` 已含 12/23 實際 main 動態與 12/24 日誌，建議合併為單一 docs PR 後關閉重複項。
+   - [PR #103](https://github.com/s102213039/my-siami-feed/pull/103)～[PR #104](https://github.com/s102213039/my-siami-feed/pull/104) 為早期草稿；[PR #107](https://github.com/s102213039/my-siami-feed/pull/107) 已含 12/24 校正。本日（12/25）排程分支 `1e7b` 追加 12/25 日誌後應 **merge 單一 docs PR 並關閉 #103／#104／#107 重複項**，讓 `main` 規格書可讀。
 
 ## 5. 完成定義（Definition of Done）
 
@@ -251,16 +251,23 @@ Cursor Agent 幾乎可以操作專案內程式碼與一般部署流程，但以�
 
 ## 6. 開發日誌
 
+### 2026-12-25
+
+- 每日進度檢視：`main` 仍為 `5a34a9d`（2026-12-23）；`CURSOR_SPEC.md` 在 `main` 仍為 2026-05-21 舊版。本日排程於分支 `cursor/development-progress-and-plan-update-1e7b` 接續 PR #107 內容並更新本節。
+- **昨日（12/24）實際產出**：`main` 無應用程式 commit；實質工作為規格書與優先序對齊——開啟 [PR #107](https://github.com/s102213039/my-siami-feed/pull/107)（含 12/23 PR #105／#106 摘要、進度約 68%、待辦 3～8）。待辦 3～7（RWD、分類、cron 驗證、AI 上下文、封存）**尚未在 main 落地**。
+- 台灣 12/24、12/25 的 08:55 新聞 Cron 理論上已各觸發一次；待辦 5 仍待 PM 查 Vercel Cron／Supabase 當日 `finance` 新帖，或授權 `dryRun=1` 驗證 route（Agent 無 Dashboard 時無法代查寫入筆數）。
+- **今日建議優先順序**（功能主線不變；假日本可先合併 docs，再開一項小 PR）：
+  1. **合併規格書** — merge 含 12/25 日誌的單一 docs PR（本分支），關閉重複的 #103／#104／#107。
+  2. **手機版 RWD（項目 3）** — `NewsArchiveSidebar` 抽屜 + `StockTicker` 窄螢幕橫捲；體感最大、可獨立 PR。
+  3. **Cron 健康（項目 5）** — 抽查 12/24～12/25 08:55 寫入；異常查 `CRON_SECRET` 與 `/api/cron/fetch-news` runtime log。
+  4. **關鍵字新聞分類（項目 4）** — `lib/news` 規則 + Vitest，不依賴 Gemini。
+  5. **AI 留言上下文（項目 6）** → **封存檢索（項目 7）**。
+
 ### 2026-12-24
 
-- 每日進度檢視：`main` 為 `5a34a9d`；`CURSOR_SPEC.md` 在 `main` 仍為舊版（2026-05-21），本日排程更新本文件至約 68% 進度與 12/16～24 日誌。
-- 台灣 08:55 新聞 Cron 應已於今日觸發；待辦 5 建議 PM 查 Vercel Cron 紀錄與 Supabase 當日 `finance` 新帖，Agent 無 Dashboard 時用授權 `dryRun=1` 驗證 route。
-- **今日建議優先順序**（待辦 3～7 仍為主線；規格書合併不擋功能開發但應本週收尾）：
-  1. **合併規格書 PR** — 優先 rebase/合併含 12/24 內容的 docs PR（關閉重複的 #103／#104），讓 `main` 第 4 節看板可讀。
-  2. **手機版 RWD（項目 3）** — `NewsArchiveSidebar` 抽屜 + `StockTicker` 窄螢幕；使用者體感最大。
-  3. **Cron 健康（項目 5）** — 確認 12/24 08:55 寫入；異常則查 `CRON_SECRET` 與 `/api/cron/fetch-news` 日誌。
-  4. **關鍵字新聞分類（項目 4）** — `lib/news` 規則 + Vitest，零 Gemini 成本。
-  5. **AI 留言上下文（項目 6）** → **封存檢索（項目 7）**。
+- 每日進度檢視：`main` 為 `5a34a9d`；`CURSOR_SPEC.md` 在 `main` 仍為舊版（2026-05-21），排程更新本文件至約 68% 進度與 12/16～24 日誌（見 PR #107）。
+- `main` 無新 merge；待辦 3～7 維持 `[todo]`。
+- 台灣 08:55 新聞 Cron 應已觸發；寫入驗證列入待辦 5（見 12/25 優先序）。
 
 ### 2026-12-23
 
