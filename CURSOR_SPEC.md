@@ -1,6 +1,6 @@
 # My Siami Feed - Cursor 開發規格書
 
-最後更新：2026-12-25
+最後更新：2026-12-26
 
 ## 1. 專案基本資訊與現狀
 
@@ -234,7 +234,7 @@ Cursor Agent 幾乎可以操作專案內程式碼與一般部署流程，但以�
 
 8. `[doing]` 規格書與進度同步（2026-12-20 起）
    - 本文件與 `main` 實際功能對齊；每日 cron 自動化檢視後更新第 4、6 節。
-   - [PR #103](https://github.com/s102213039/my-siami-feed/pull/103)～[PR #104](https://github.com/s102213039/my-siami-feed/pull/104) 為早期草稿；[PR #107](https://github.com/s102213039/my-siami-feed/pull/107) 已含 12/24 校正。本日（12/25）排程分支 `1e7b` 追加 12/25 日誌後應 **merge 單一 docs PR 並關閉 #103／#104／#107 重複項**，讓 `main` 規格書可讀。
+   - [PR #103](https://github.com/s102213039/my-siami-feed/pull/103)～[PR #104](https://github.com/s102213039/my-siami-feed/pull/104)、[PR #107](https://github.com/s102213039/my-siami-feed/pull/107) 為早期／重複草稿；**以 [PR #108](https://github.com/s102213039/my-siami-feed/pull/108)**（分支 `cursor/development-progress-and-plan-update-1e7b`，含 12/25～12/26 日誌）為單一合併目標，merge 後關閉 #103／#104／#107。
 
 ## 5. 完成定義（Definition of Done）
 
@@ -250,6 +250,18 @@ Cursor Agent 幾乎可以操作專案內程式碼與一般部署流程，但以�
 8. 完成後更新本文件的開發日誌。
 
 ## 6. 開發日誌
+
+### 2026-12-26
+
+- 每日進度檢視：`main` 仍為 `5a34a9d`（2026-12-23）；`main` 上 `CURSOR_SPEC.md` 仍為 2026-05-21 舊版。本日排程於分支 `cursor/development-progress-and-plan-update-1e7b` 接續 [PR #108](https://github.com/s102213039/my-siami-feed/pull/108) 追加本節。
+- **昨日（12/25）實際產出**：無應用程式 commit 進 `main`。排程自動化提交 `6c8f5ce`（`docs(spec): 同步 12/25 開發日誌與今日優先序`）並開啟 PR #108，將進度校正為約 **68%**、待辦 3～7 標為 `[todo]`、補齊 12/16～12/25 日誌與第 4 節清單。**PR #108 尚未 merge**；待辦 3～7 仍**未在 main 落地**。
+- 台灣 **12/25、12/26** 每日 08:55（UTC 00:55）新聞 Cron 理論上已各觸發；待辦 5 仍待 PM 查 Vercel Cron／Supabase 當日 `finance` 新帖筆數，或授權 `GET /api/cron/fetch-news?dryRun=1` 驗證 route（Agent 無 Dashboard／`CRON_SECRET` 時無法代查 production 寫入）。
+- **今日建議優先順序**（功能主線與 12/25 相同；差別在 Cron 抽查範圍涵蓋 12/25～12/26）：
+  1. **合併規格書** — merge [PR #108](https://github.com/s102213039/my-siami-feed/pull/108)，關閉重複 docs PR #103／#104／#107。
+  2. **手機版 RWD（項目 3）** — `NewsArchiveSidebar` 抽屜 + `StockTicker` 窄螢幕橫捲；體感最大、可獨立一小 PR。
+  3. **Cron 健康（項目 5）** — 抽查 **12/25～12/26** 08:55 後是否有新 `posts`；異常查 `CRON_SECRET` 與 `/api/cron/fetch-news` runtime log。
+  4. **關鍵字新聞分類（項目 4）** — `lib/news` 規則 + Vitest，不依賴 Gemini。
+  5. **AI 留言上下文（項目 6）** → **封存檢索（項目 7）**。
 
 ### 2026-12-25
 
