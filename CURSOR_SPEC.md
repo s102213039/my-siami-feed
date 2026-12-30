@@ -1,6 +1,6 @@
 # My Siami Feed - Cursor 開發規格書
 
-最後更新：2026-12-29
+最後更新：2026-12-30
 
 ## 1. 專案基本資訊與現狀
 
@@ -250,6 +250,18 @@ Cursor Agent 幾乎可以操作專案內程式碼與一般部署流程，但以�
 8. 完成後更新本文件的開發日誌。
 
 ## 6. 開發日誌
+
+### 2026-12-30
+
+- 每日進度檢視：`main` 仍為 `5a34a9d`（2026-12-23）；`main` 上 `CURSOR_SPEC.md` 仍為 2026-05-21 舊版。本日排程於分支 `cursor/development-progress-and-plan-update-1e7b` 接續 [PR #108](https://github.com/s102213039/my-siami-feed/pull/108) 追加本節。
+- **昨日（12/29）實際產出**：**無**應用程式進 `main`；僅 docs——提交 `8618861`（2026-12-29 開發日誌與優先序）推送至 PR #108。待辦 3～7 **仍未在 main 落地**；連續第五個「功能空窗日」（12/25～12/29 僅累積規格／排程日誌，**合併規格書**已拖五日）。
+- 台灣 **12/29** 08:55（UTC 12/29 00:55）新聞 Cron 理論上已觸發；待辦 5 建議一次抽查 **12/25～12/29** 五日 `finance` 新帖（Agent 仍無 Vercel Dashboard／`CRON_SECRET` 時無法代查 production）。
+- **今日建議優先順序**（主線不變；若 12/30 仍僅更新 spec，應在同日由 PM merge PR #108，避免進入第六個空窗日）：
+  1. **合併規格書** — merge [PR #108](https://github.com/s102213039/my-siami-feed/pull/108)（含本節），關閉重複 docs PR #103／#104／#107。
+  2. **手機版 RWD（項目 3）** — `NewsArchiveSidebar` 抽屜 + `StockTicker` 窄螢幕橫捲；merge spec 後**當日**應開第一支功能 PR（建議先做 `StockTicker` 橫捲，改動面小、易驗收）。
+  3. **Cron 健康（項目 5）** — 抽查 **12/25～12/29** 08:55 後新 `posts`；異常查 `CRON_SECRET` 與 `/api/cron/fetch-news` runtime log。
+  4. **關鍵字新聞分類（項目 4）** — `lib/news` 規則 + Vitest，不依賴 Gemini。
+  5. **AI 留言上下文（項目 6）** → **封存檢索（項目 7）**。
 
 ### 2026-12-29
 
